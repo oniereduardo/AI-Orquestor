@@ -15,7 +15,9 @@ backend/.venv/bin/pip install -q -r backend/requirements.txt
 echo "→ Dependencias y compilación del panel…"
 (cd frontend && npm ci --no-audit --no-fund --silent && npm run build --silent >/dev/null)
 after="$(cat VERSION 2>/dev/null || echo '?')"
-if curl -fsS -m 2 http://127.0.0.1:8000/api/health >/dev/null 2>&1; then
+# Solo se reinicia si el backend que escucha en :8000 ejecuta este mismo código (no otra instalación).
+running_app="$(curl -fsS -m 2 http://127.0.0.1:8000/api/health 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("app",""))' 2>/dev/null || true)"
+if [[ -n "$running_app" && "$(cd "$running_app" 2>/dev/null && pwd -P)" == "$(pwd -P)" ]]; then
   echo "→ Reiniciando el backend…"
   "$APP/stop.sh" >/dev/null 2>&1 || true
   "$APP/start.sh" --api >/dev/null
