@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 
-from ..config import APP_ROOT, ORCH_ROOT, PROJECTS_DIR
+from ..config import APP_ROOT, ORCH_ROOT, PROJECTS_DIR, port
 from ..db import get_conn, now, row, rows
 from ..events import publish
 from ..schemas import ClaimIn, HandoffIn, MonthlyReportIn, NotifyIn, ProjectMapIn
@@ -152,7 +152,7 @@ def regenerate_project_map(body: ProjectMapIn):
     root = Path(p["path"])
     if not root.exists():
         raise HTTPException(404, f"No existe la ruta {root}")
-    hint = f"`curl -X POST localhost:8000/api/actions/project-map -H 'content-type: application/json' " \
+    hint = f"`curl -X POST localhost:{port()}/api/actions/project-map -H 'content-type: application/json' " \
            f"-d '{{\"project_id\":\"{p['id']}\"}}'`"
     content = project_map.generate_tree(root, hint)
     out = PROJECTS_DIR / p["id"] / "context" / "PROJECT_MAP.md"

@@ -12,10 +12,9 @@ import subprocess
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from ..config import APP_ROOT, ORCH_ROOT
+from ..config import APP_ROOT, ORCH_ROOT, port
 
 LABEL = "com.ai-orchestrator.backend"
-PORT = "8000"
 
 
 def system() -> str:
@@ -44,7 +43,7 @@ def _uvicorn() -> Path:
 
 
 def _args() -> list[str]:
-    return [str(_uvicorn()), "app.main:app", "--host", "127.0.0.1", "--port", PORT, "--timeout-graceful-shutdown", "3"]
+    return [str(_uvicorn()), "app.main:app", "--host", "127.0.0.1", "--port", str(port()), "--timeout-graceful-shutdown", "3"]
 
 
 def render() -> str:
@@ -99,7 +98,8 @@ WantedBy=default.target
 """
     if s == "Windows":
         return ("@echo off\r\nrem Creado por AI Orchestrator: arranca el backend al iniciar sesión.\r\n"
-                f'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{ORCH_ROOT / "start.ps1"}"\r\n')
+                f'set "ORCH_ROOT={ORCH_ROOT}"\r\n'
+                f'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{APP_ROOT / "start.ps1"}"\r\n')
     raise ValueError(f"El arranque automático no está disponible en {s}")
 
 

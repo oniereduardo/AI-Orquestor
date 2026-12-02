@@ -3,6 +3,7 @@
 # recompila el panel y reinicia el backend si estaba corriendo. Los datos del usuario no se tocan.
 set -euo pipefail
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$APP/bin/_env.sh"
 cd "$APP"
 before="$(cat VERSION 2>/dev/null || echo '?')"
 if [[ -n "$(git status --porcelain)" ]]; then
@@ -15,8 +16,8 @@ backend/.venv/bin/pip install -q -r backend/requirements.txt
 echo "→ Dependencias y compilación del panel…"
 (cd frontend && npm ci --no-audit --no-fund --silent && npm run build --silent >/dev/null)
 after="$(cat VERSION 2>/dev/null || echo '?')"
-# Solo se reinicia si el backend que escucha en :8000 ejecuta este mismo código (no otra instalación).
-running_app="$(curl -fsS -m 2 http://127.0.0.1:8000/api/health 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("app",""))' 2>/dev/null || true)"
+# Solo se reinicia si el backend que escucha en el puerto ejecuta este mismo código (no otra instalación).
+running_app="$(curl -fsS -m 2 "$ORCH_API/api/health" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("app",""))' 2>/dev/null || true)"
 if [[ -n "$running_app" && "$(cd "$running_app" 2>/dev/null && pwd -P)" == "$(pwd -P)" ]]; then
   echo "→ Reiniciando el backend…"
   "$APP/stop.sh" >/dev/null 2>&1 || true

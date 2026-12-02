@@ -6,13 +6,13 @@ import threading
 import time
 from typing import Any
 
-from .config import ORCH_ROOT, PROJECTS_DIR
+from .config import ORCH_ROOT, PROJECTS_DIR, port
 
 CONFIG_FILE = ORCH_ROOT / "config.json"
 _lock = threading.Lock()
 
 DEFAULTS: dict[str, Any] = {
-    "backend_url": "http://127.0.0.1:8000",
+    "backend_url": f"http://127.0.0.1:{port()}",
     "transport": "sse",          # sse | poll
     "poll_s": 3,                 # 2 | 3 | 5
     "confirm_run": True,         # confirmar antes de ejecutar conectores y acciones

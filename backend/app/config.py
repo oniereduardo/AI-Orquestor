@@ -8,6 +8,19 @@ APP_ROOT = Path(__file__).resolve().parents[2]
 ORCH_ROOT = Path(os.environ.get("ORCH_ROOT", HOME / ".ai-orchestrator")).resolve()
 
 
+def port() -> int:
+    """Puerto del backend: ORCH_PORT, «port» en config.json o 8000."""
+    env = os.environ.get("ORCH_PORT", "").strip()
+    if env.isdigit():
+        return int(env)
+    try:
+        import json
+        value = json.loads((ORCH_ROOT / "config.json").read_text(encoding="utf-8")).get("port")
+        return int(value) if value else 8000
+    except (OSError, ValueError, TypeError):
+        return 8000
+
+
 def app_version() -> str:
     """Versión instalada (archivo VERSION del repositorio)."""
     try:
@@ -44,5 +57,5 @@ EDGE_TYPES = ("belongs_to", "depends_on", "triggers", "cross_project_link")
 CORS_ORIGINS = [
     "http://localhost:5173", "http://127.0.0.1:5173",
     "http://localhost:4173", "http://127.0.0.1:4173",
-    "http://localhost:8000", "http://127.0.0.1:8000",
+    f"http://localhost:{port()}", f"http://127.0.0.1:{port()}",
 ]

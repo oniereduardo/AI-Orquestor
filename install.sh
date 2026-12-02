@@ -6,6 +6,7 @@
 # Opciones (variables de entorno o argumentos):
 #   ORCH_ROOT=~/.ai-orchestrator   carpeta de datos (el código va en $ORCH_ROOT/app)
 #   ORCH_REPO=<url git>            repositorio a clonar
+#   ORCH_PORT=8000                 puerto del backend (se guarda en config.json)
 #   --branch <rama>                rama a instalar (por defecto main)
 #   --no-start                     no arrancar ni abrir el panel al terminar
 #   --no-path                      no añadir $ORCH_ROOT/bin al PATH
@@ -19,7 +20,7 @@ while [[ $# -gt 0 ]]; do
     --branch) BRANCH="$2"; shift 2 ;;
     --no-start) START=0; shift ;;
     --no-path) ADD_PATH=0; shift ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "Opción desconocida: $1" >&2; exit 2 ;;
   esac
 done
@@ -71,7 +72,9 @@ for f in orch orch-open orch-test orch-update; do
   cat > "$ORCH_ROOT/bin/$f" <<EOF
 #!/usr/bin/env bash
 # Lanzador: el código vive en $APP (repositorio de AI Orchestrator).
-exec "\$(cd "\$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)/app/bin/$f" "\$@"
+ROOT="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+export ORCH_ROOT="\${ORCH_ROOT:-\$ROOT}"
+exec "\$ROOT/app/bin/$f" "\$@"
 EOF
   chmod +x "$ORCH_ROOT/bin/$f"
 done
@@ -79,10 +82,29 @@ for f in start.sh stop.sh; do
   cat > "$ORCH_ROOT/$f" <<EOF
 #!/usr/bin/env bash
 # Lanzador: el código vive en $APP (repositorio de AI Orchestrator).
-exec "\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)/app/$f" "\$@"
+ROOT="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+export ORCH_ROOT="\${ORCH_ROOT:-\$ROOT}"
+exec "\$ROOT/app/$f" "\$@"
 EOF
   chmod +x "$ORCH_ROOT/$f"
 done
+
+# --- Puerto -----------------------------------------------------------------
+if [[ -n "${ORCH_PORT:-}" ]]; then
+  "$APP/backend/.venv/bin/python" - "$ORCH_ROOT/config.json" "$ORCH_PORT" <<'PY'
+import json, os, sys
+path, port = sys.argv[1], int(sys.argv[2])
+try:
+    cfg = json.load(open(path, encoding="utf-8"))
+except (OSError, ValueError):
+    cfg = {}
+cfg["port"] = port
+with open(path, "w", encoding="utf-8") as fh:
+    json.dump(cfg, fh, indent=2, ensure_ascii=False)
+os.chmod(path, 0o600)
+PY
+  say "→ Puerto $ORCH_PORT guardado en $ORCH_ROOT/config.json"
+fi
 
 # --- PATH -------------------------------------------------------------------
 if [[ $ADD_PATH == 1 ]]; then
@@ -104,10 +126,8 @@ say "  Datos:  $ORCH_ROOT"
 
 # --- Arranque ---------------------------------------------------------------
 if [[ $START == 1 ]]; then
-  ORCH_ROOT="$ORCH_ROOT" "$APP/start.sh" --api
-  url="http://127.0.0.1:8000/"
-  if command -v open >/dev/null 2>&1; then open "$url"
-  elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$url" >/dev/null 2>&1 || true
-  fi
+  ORCH_ROOT="$ORCH_ROOT" "$APP/start.sh"
+  source "$APP/bin/_env.sh"; url="$ORCH_API/"
+  open_url "$url"
   say "→ Panel: $url (el asistente de primer uso te guiará)"
 fi
