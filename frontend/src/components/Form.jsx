@@ -94,11 +94,50 @@ export function Field({ label, hint, children, error, errorKey = 0, style, group
 }
 
 export function Seg({ value, options, onChange, label }) {
+  const groupRef = useRef(null)
+  const btnRefs = useRef({})
+  const [pill, setPill] = useState(null)
+
+  const measure = useCallback(() => {
+    const el = btnRefs.current[value]
+    if (!el || !groupRef.current) return
+    setPill({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })
+  }, [value])
+
+  useEffect(() => {
+    measure()
+    if (typeof ResizeObserver === 'undefined' || !groupRef.current) return undefined
+    const ro = new ResizeObserver(measure)
+    ro.observe(groupRef.current)
+    return () => ro.disconnect()
+  }, [measure, options.length])
+
   return (
-    <div role="radiogroup" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }}>
+    <div
+      ref={groupRef}
+      role="radiogroup"
+      aria-label={label}
+      className={`seg-group ${pill ? 'has-pill' : ''}`}
+      style={{ display: 'flex', flexWrap: 'wrap', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }}
+    >
+      {pill && (
+        <span
+          className="seg-pill glass-pill"
+          aria-hidden="true"
+          style={{ width: pill.w, height: pill.h, transform: `translate3d(${pill.x}px, ${pill.y}px, 0)` }}
+        />
+      )}
       {options.map(([v, l, c]) => (
-        <button type="button" key={v} role="radio" aria-checked={value === v} className={`seg ${value === v ? 'on' : ''}`} onClick={() => onChange(v)}
-          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 6, fontSize: 12, color: value === v ? 'var(--fg)' : 'var(--muted)' }}>
+        <button
+          ref={(el) => { if (el) btnRefs.current[v] = el; else delete btnRefs.current[v] }}
+          type="button"
+          key={v}
+          role="radio"
+          aria-checked={value === v}
+          className={`seg ${value === v ? 'on' : ''}`}
+          onClick={() => onChange(v)}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 6, fontSize: 12, color: value === v ? 'var(--fg)' : 'var(--muted)' }}
+        >
           {c && <span style={{ width: 7, height: 7, borderRadius: '50%', background: c }} />}{l}
         </button>
       ))}

@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { jsonToks, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
-import { useShake } from '../lib/motion'
+import { useReducedMotion, useShake } from '../lib/motion'
 import Icon from './Icons'
 
 // ── Primitivas compartidas (ComponentsNew.dc.html) ──────────────────────────
@@ -105,10 +105,26 @@ export function Empty({ text }) {
 }
 
 export function Switch({ on, onToggle, label, locked }) {
+  const reduced = useReducedMotion()
+  const prevOn = useRef(!!on)
+  const [anim, setAnim] = useState('')
+  useEffect(() => {
+    const cur = !!on
+    if (cur !== prevOn.current) {
+      prevOn.current = cur
+      if (!locked && !reduced) {
+        setAnim(cur ? 'anim-on' : 'anim-off')
+        const t = setTimeout(() => setAnim(''), 340)
+        return () => clearTimeout(t)
+      }
+    }
+    return undefined
+  }, [on, locked, reduced])
+  const cls = ['sw', on ? 'on' : '', locked ? 'locked' : '', anim].filter(Boolean).join(' ')
   return (
-    <button type="button" className="sw" role="switch" aria-checked={!!on} aria-disabled={locked || undefined} aria-label={label} onClick={onToggle}
+    <button type="button" className={cls} role="switch" aria-checked={!!on} aria-disabled={locked || undefined} aria-label={label} onClick={onToggle}
       style={{ background: on ? 'var(--acc)' : 'var(--line)', opacity: locked ? 0.55 : 1 }}>
-      <span style={{ transform: `translateX(${on ? 16 : 0}px)` }} />
+      <span style={anim ? undefined : { transform: `translateX(${on ? 16 : 0}px)` }} />
     </button>
   )
 }

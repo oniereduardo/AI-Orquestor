@@ -6,6 +6,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Sin publicar]
 
 ### Añadido
+- **Interruptor de vidrio líquido, selector segmentado deslizante y casillas animadas (S2S-024 · Fase 4):** `Switch` incorpora pomo de vidrio con efecto squash & stretch y resplandor en el carril (sin animación cuando está bloqueado), `Seg` desliza una `.glass-pill` entre opciones, y casillas/radios dibujan su marca con transición suave.
 - **Banners con entrada/salida fluida y toasts de vidrio con progreso (S2S-024 · Fase 8):** el aviso de conexión perdida, `PairBanner` e `InfoNote` entran y colapsan con `grid-template-rows` vía `usePresence`; al reconectar se muestra un destello verde («Conexión recuperada»); los toasts incorporan superficie `.glass`, barra de tiempo restante y pausa al pasar el ratón.
 - **Temblor de error, mensajes deslizantes y check de éxito en formularios (S2S-024 · Fase 5):** `Field` y `ErrorLine` reinician un temblor amortiguado (`useShake`) en cada validación o error del servidor, los mensajes `role="alert"` entran deslizándose, el foco en campos transiciona suavemente y `Btn` admite `success` (morph de spinner a check verde al guardar).
 - **Modales y ventanas emergentes con vidrio líquido y escala de entrada/salida (S2S-024 · Fase 2):** `Modal`, `Confirm`, `Palette` (⌘K) y `Onboarding` adoptan `.glass-strong`, fondo desenfocado progresivo, animación de escala al abrir (`--ease-spring`) y al cerrar (`usePresence`), y devolución del foco al elemento anterior.
