@@ -4,6 +4,13 @@
   --acc: #7C7CF0; --accfg: #0B0D11; --hov: #1A1E26;
   --hl-k: #C792EA; --hl-s: #A5D6A7; --hl-n: #F5B17A; --hl-f: #82AAFF; --hl-c: #7A8291;
   --ok: #2FB67C; --bad: #F05252; --warn: #D29922; --info: #4C8DFF;
+  /* Tokens de movimiento (Fase 0 · S2S-024) */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-in: cubic-bezier(.5,0,.9,.4);
+  --ease-spring: cubic-bezier(.34,1.56,.64,1);
   font-family: Inter, system-ui, sans-serif; font-size: 13px; color: var(--fg); background: var(--bg); color-scheme: dark;
 }
 html.light, .orch.light {
@@ -60,7 +67,68 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 .edge { transition: opacity .2s; }
 
 @media (prefers-reduced-motion: reduce) {
-  .flash, .slide, .pop, .fade, .flow, .pulse, .skel { animation: none; }
+  :root, .orch {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+    --dur-slow: 0ms;
+  }
+  .orch *, .orch *::before, .orch *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .flash, .slide, .pop, .fade, .flow, .pulse, .skel, .spin { animation: none !important; }
+}
+
+/* ---- Utilidades compartidas de vidrio líquido (reutilizan la estética de .side) ---- */
+.glass {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,.025) 35%, rgba(255,255,255,.015) 75%, rgba(255,255,255,.05) 100%),
+    rgba(19,22,28,.72);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,.025) 35%, rgba(255,255,255,.015) 75%, rgba(255,255,255,.05) 100%),
+    color-mix(in srgb, var(--card) 74%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(255,255,255,.11);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 14px 36px rgba(0,0,0,.36);
+}
+.glass-strong {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,.02) 26%, rgba(255,255,255,.01) 75%, rgba(255,255,255,.045) 100%),
+    rgba(19,22,28,.86);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,.02) 26%, rgba(255,255,255,.01) 75%, rgba(255,255,255,.045) 100%),
+    color-mix(in srgb, var(--card) 86%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.13);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 30px 80px rgba(0,0,0,.5);
+}
+.glass-pill {
+  background: linear-gradient(180deg, rgba(255,255,255,.15), rgba(255,255,255,.055));
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.1), 0 4px 14px rgba(0,0,0,.22);
+}
+.orch.light .glass, html.light .glass {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.84) 0%, rgba(255,255,255,.52) 40%, rgba(255,255,255,.68) 100%),
+    rgba(255,255,255,.72);
+  border-color: rgba(20,23,28,.1);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 14px 34px rgba(20,23,28,.12);
+}
+.orch.light .glass-strong, html.light .glass-strong {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.92) 0%, rgba(255,255,255,.74) 40%, rgba(255,255,255,.84) 100%),
+    rgba(255,255,255,.86);
+  border-color: rgba(20,23,28,.12);
+  box-shadow: inset 0 1px 0 #fff, 0 28px 72px rgba(20,23,28,.18);
+}
+.orch.light .glass-pill, html.light .glass-pill {
+  background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(255,255,255,.68));
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(20,23,28,.08), 0 4px 12px rgba(20,23,28,.1);
 }
 
 /* Estados nuevos del diseño: sin conexión (último estado conocido), densidad compacta, interruptores. */

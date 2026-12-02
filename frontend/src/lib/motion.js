@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from 'react'
+
+/** Curva cúbica suave de frenado para interpolaciones con requestAnimationFrame. */
+export function easeOutCubic(t) {
+  const x = Math.max(0, Math.min(1, t))
+  return 1 - (1 - x) ** 3
+}
+
+/** Detecta prefers-reduced-motion: reduce y escucha cambios en vivo (seguro en SSR/Node). */
+export function getReducedMotion() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+export function useReducedMotion() {
+  const [reduced, setReduced] = useState(getReducedMotion)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setReduced(mq.matches)
+    update()
+    if (mq.addEventListener) mq.addEventListener('change', update)
+    else if (mq.addListener) mq.addListener(update)
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', update)
+      else if (mq.removeListener) mq.removeListener(update)
+    }
+  }, [])
+  return reduced
+}
+
+/**
+ * Mantiene montado un elemento durante su transición de salida.
+ * Devuelve { mounted, state } con state ∈ 'entering' | 'open' | 'exiting' | 'exited'.
+ * Con movimiento reducido o ms <= 0 no retrasa el desmontaje.
+ */
+export function usePresence(open, ms = 200) {
+  const reduced = useReducedMotion()
+  const [mounted, setMounted] = useState(!!open)
+  const [state, setState] = useState(open ? (reduced ? 'open' : 'entering') : 'exited')
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true)
+      if (reduced || ms <= 0) {
+        setState('open')
+        return undefined
+      }
+      setState('entering')
+      let raf2 = 0
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setState('open'))
+      })
+      return () => {
+        cancelAnimationFrame(raf1)
+        cancelAnimationFrame(raf2)
+      }
+    }
+    if (!mounted) {
+      setState('exited')
+      return undefined
+    }
+    if (reduced || ms <= 0) {
+      setState('exited')
+      setMounted(false)
+      return undefined
+    }
+    setState('exiting')
+    const id = setTimeout(() => {
+      setState('exited')
+      setMounted(false)
+    }, ms)
+    return () => clearTimeout(id)
+  }, [open, ms, reduced, mounted])
+
+  return { mounted, state }
+}
+
+/**
+ * Anima la diferencia entre el valor numérico anterior y el nuevo con requestAnimationFrame.
+ * Conserva enteros o decimales según `decimals`. Con movimiento reducido devuelve el valor directo.
+ */
+export function useCountUp(value, { duration = 420, decimals = 0, animateOnMount = false } = {}) {
+  const reduced = useReducedMotion()
+  const isNum = typeof value === 'number' && Number.isFinite(value)
+  const [display, setDisplay] = useState(isNum ? value : 0)
+  const prevRef = useRef(isNum ? (animateOnMount ? 0 : value) : 0)
+  const mountedRef = useRef(false)
+
+  useEffect(() => {
+    if (!isNum) return undefined
+    const target = value
+    const startVal = !mountedRef.current && animateOnMount ? 0 : prevRef.current
+    mountedRef.current = true
+    if (reduced || duration <= 0 || startVal === target || typeof requestAnimationFrame !== 'function') {
+      prevRef.current = target
+      setDisplay(target)
+      return undefined
+    }
+    let raf = 0
+    const t0 = performance.now()
+    const factor = 10 ** decimals
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / duration)
+      const cur = startVal + (target - startVal) * easeOutCubic(p)
+      const rounded = decimals > 0 ? Math.round(cur * factor) / factor : Math.round(cur)
+      prevRef.current = rounded
+      setDisplay(rounded)
+      if (p < 1) {
+        raf = requestAnimationFrame(step)
+      } else {
+        prevRef.current = target
+        setDisplay(target)
+      }
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [value, isNum, duration, decimals, reduced, animateOnMount])
+
+  if (!isNum) return value
+  return reduced ? value : display
+}

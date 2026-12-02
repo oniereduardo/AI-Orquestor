@@ -6,6 +6,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Sin publicar]
 
 ### Añadido
+- **Tokens de movimiento y utilidades de vidrio líquido (S2S-024 · Fase 0):** duraciones (`--dur-fast`, `--dur`, `--dur-slow`), curvas (`--ease-out`, `--ease-in`, `--ease-spring`), clases `.glass`, `.glass-strong` y `.glass-pill` para tema oscuro y claro, bloqueo global de `prefers-reduced-motion` y hooks `useReducedMotion`, `usePresence` y `useCountUp` en `src/lib/motion.js`.
 - **Barra lateral contraíble:** se reduce a una columna de iconos y muestra el nombre y el contador al pasar el ratón. Se alterna con el tirador redondo del borde, con el botón «Contraer menú» o con ⌘B / Ctrl+B, y el navegador lo recuerda.
 - **Vidrio líquido en la barra lateral:**
   - La barra es translúcida y desenfoca y satura unas manchas de color de la marca que se mueven despacio detrás.
