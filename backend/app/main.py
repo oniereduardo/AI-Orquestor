@@ -20,6 +20,8 @@ FRONTEND_DIST = APP_ROOT / "frontend" / "dist"
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     events.bind_loop(asyncio.get_running_loop())
+    from .services import defaults
+    defaults.seed()  # instalación nueva: reglas, habilidades y registro MCP iniciales
     init_db()
     trash.purge_expired()
     settings.load()  # crea config.json (600) con token si no existe
