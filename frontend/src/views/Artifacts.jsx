@@ -101,20 +101,24 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
   return (
     <section className="fill-view split-view" style={{ display: 'flex', minHeight: 0 }}>
       <div style={{ flex: '1 1 360px', minWidth: 360, height: '100%', display: 'flex', flexDirection: 'column', borderRight: '1px solid var(--line)', minHeight: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 20px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', height: 32, borderRadius: 8, border: '1px solid var(--line)', background: 'var(--card)', flex: '1 1 220px', maxWidth: 320 }}>
-            <Icon name="search" size={14} stroke={2} style={{ color: 'var(--muted)' }} />
-            <span className="sr-only">{L('Buscar artefactos', 'Search artifacts')}</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Buscar por título, tarea o ruta…', 'Search by title, task, or path…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', height: '100%' }} />
-          </label>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {[['all', L('Todos', 'All')], ...kinds.map((k) => [k, kindOf(k, en)[0]])].map(([k, l]) => (
-              <button key={k} className={`pill ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)} style={{ padding: '4px 10px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 11.5 }}>{l}</button>
-            ))}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 20px', borderBottom: '1px solid var(--line)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', height: 32, borderRadius: 8, border: '1px solid var(--line)', background: 'var(--card)', flex: 1, minWidth: 0 }}>
+              <Icon name="search" size={14} stroke={2} style={{ color: 'var(--muted)', flex: 'none' }} />
+              <span className="sr-only">{L('Buscar artefactos', 'Search artifacts')}</span>
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Buscar por título, tarea o ruta…', 'Search by title, task, or path…')} style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', height: '100%' }} />
+            </label>
+            <button className="btnp" onClick={() => setEditor({})} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 12px', height: 32, borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12, flex: 'none', whiteSpace: 'nowrap' }}><Icon name="plus" size={12} stroke={2.2} />{L('Nuevo', 'New')}</button>
           </div>
-          <button className="btnp" onClick={() => setEditor({})} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12, marginLeft: 'auto' }}><Icon name="plus" size={12} stroke={2.2} />{L('Nuevo', 'New')}</button>
-          {examples > 0 && <button className="hv" onClick={async () => { const r = await api.del('/api/artifacts/seed-examples'); toast(L(`${r.deleted} artefactos de ejemplo eliminados`, `${r.deleted} sample artifacts removed`), 'DELETE /api/artifacts/seed-examples') }} style={{ padding: '3px 9px', borderRadius: 999, border: '1px dashed var(--line)', fontSize: 11, color: 'var(--muted)' }}>{L('Quitar ejemplos', 'Remove samples')}</button>}
-          <span className="mono tnum" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)' }}><CountUp value={list.length} duration={260} /> {L('de', 'of')} <CountUp value={pool.length} duration={260} /> {L('artefactos', 'artifacts')}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', flex: '1 1 200px', minWidth: 0 }}>
+              {[['all', L('Todos', 'All')], ...kinds.map((k) => [k, kindOf(k, en)[0]])].map(([k, l]) => (
+                <button key={k} className={`pill ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)} style={{ padding: '4px 10px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 11.5 }}>{l}</button>
+              ))}
+            </div>
+            {examples > 0 && <button className="hv" onClick={async () => { const r = await api.del('/api/artifacts/seed-examples'); toast(L(`${r.deleted} artefactos de ejemplo eliminados`, `${r.deleted} sample artifacts removed`), 'DELETE /api/artifacts/seed-examples') }} style={{ padding: '3px 9px', borderRadius: 999, border: '1px dashed var(--line)', fontSize: 11, color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{L('Quitar ejemplos', 'Remove samples')}</button>}
+            <span className="mono tnum" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}><CountUp value={list.length} duration={260} /> {L('de', 'of')} <CountUp value={pool.length} duration={260} /> {L('artefactos', 'artifacts')}</span>
+          </div>
         </div>
         <div className="scroll-shadows" style={{ '--scroll-bg': 'transparent', flex: 1, overflowY: 'auto' }}>
           {error && <div style={{ padding: 16 }}><ErrorLine text={error} /></div>}
@@ -125,14 +129,14 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
             const on = sel && `${sel.project_id}/${sel.name}` === `${a.project_id}/${a.name}`
             return (
               <div key={a.path} className={list.length <= 60 ? 'stagger-item' : undefined} style={{ '--i': idx, display: 'flex', alignItems: 'center', gap: 4, padding: '0 12px 0 0', borderBottom: '1px solid var(--line)', background: on ? 'var(--elev)' : 'transparent', boxShadow: `inset 2px 0 0 ${on ? 'var(--acc)' : 'transparent'}` }}>
-                <button className="hv" onClick={() => go('artifacts', `${a.project_id}/${a.name}`)} aria-current={on || undefined} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '11px 8px 11px 20px', textAlign: 'left', background: 'transparent' }}>
+                <button className="hv" onClick={() => go('artifacts', `${a.project_id}/${a.name}`)} aria-current={on || undefined} style={{ flex: 1, minWidth: 0, overflow: 'hidden', display: 'flex', alignItems: 'center', gap: 12, padding: '11px 8px 11px 20px', textAlign: 'left', background: 'transparent' }}>
                   <DocIcon kind="document" size={28} />
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0, overflow: 'hidden' }}>
                     <span className="trunc" style={{ fontWeight: 500 }}>{a.title}</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                      <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, flex: 'none' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: p.color }} />{p.short}</span>
-                      <span className="mono" style={{ fontSize: 10.5, padding: '0 6px', borderRadius: 4, border: '1px solid var(--line)', color: 'var(--muted)', flex: 'none' }}>{k[0]}</span>
-                      <span className="mono trunc" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{a.task ? `${a.task} · ` : ''}{ago(a.updated, Date.now(), lang)}</span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, overflow: 'hidden' }}>
+                      <span className="mono trunc" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, flex: '0 1 auto', minWidth: 0 }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: p.color, flex: 'none' }} /><span className="trunc">{p.short}</span></span>
+                      <span className="mono trunc" style={{ fontSize: 10.5, padding: '0 6px', borderRadius: 4, border: '1px solid var(--line)', color: 'var(--muted)', flex: '0 1 auto', minWidth: 0 }}>{k[0]}</span>
+                      <span className="mono trunc" style={{ fontSize: 10.5, color: 'var(--muted)', flex: '0 10 auto', minWidth: 0 }}>{a.task ? `${a.task} · ` : ''}{ago(a.updated, Date.now(), lang)}</span>
                     </span>
                   </span>
                 </button>
