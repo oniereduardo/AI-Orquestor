@@ -199,7 +199,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
       </Card>
 
       <Card>
-        <CardHead title={L('Proyectos del workspace', 'Workspace projects')} sub={L('Ocultar un proyecto lo saca del tablero y de los filtros, no lo borra.', 'Hiding a project removes it from the board and filters without deleting it.')}
+        <CardHead title={L('Proyectos', 'Projects')} sub={L('Ocultar un proyecto lo saca del tablero y de los filtros, no lo borra.', 'Hiding a project removes it from the board and filters without deleting it.')}
           right={<button type="button" className="hv" onClick={openOnboarding} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}><Icon name="plus" size={12} stroke={2.2} />{L('Añadir proyecto', 'Add project')}</button>} />
         {allProjects.map((p, i) => {
           const visible = !hidden.has(p.id)
