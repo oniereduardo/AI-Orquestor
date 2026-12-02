@@ -1,0 +1,547 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useAnalyzers } from '../lib/analyzers'
+import { api } from '../lib/api'
+import { useToast } from '../lib/live'
+import { useSettings } from '../lib/settings'
+import { useT } from '../lib/i18n'
+import { PROJECT_PALETTE, home, tint } from '../lib/util'
+import { useScrollLock } from '../lib/scroll'
+import Icon from './Icons'
+import Markdown from './Markdown'
+import ConnectorModal from './ConnectorModal'
+import { AgentModal, HookPreviewModal } from './AgentModals'
+import { AGENT_PRESETS, AgentAvatar, DeliveryBadge, IntegrationItem } from './Shared'
+
+const STEP_NAMES_ES = ['Bienvenida', 'Proyectos', 'Agentes', 'Integraciones', 'Reglas', 'Listo']
+const STEP_NAMES_EN = ['Welcome', 'Projects', 'Agents', 'Integrations', 'Rules', 'All set']
+const PACK_EN = {
+  neutral: ['Neutral', 'Phases, commits, and when to stop. Works for any project.'],
+  flutter: ['Flutter', 'Neutral + feature-first architecture, BLoC, l10n, and Flutter checks.'],
+  web: ['Web (JS/TS)', 'Neutral + src/features modules, TypeScript, accessibility, and build.'],
+  python: ['Python', 'Neutral + domain packages, typing, and pytest.'],
+  empty: ['Start empty', 'No rules: you will write them yourself in Guides & rules.'],
+}
+
+export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
+  const { settings, update, reload } = useSettings()
+  const { en, L } = useT()
+  const toast = useToast()
+  useScrollLock()
+
+  const [step, setStep] = useState(initialStep)
+  const [lang, setLang] = useState(settings.language === 'en' ? 'en' : 'es')
+  const [path, setPath] = useState(home(settings.workspace || '~/dev'))
+  const [scanning, setScanning] = useState(false)
+
+  const [found, setFound] = useState([])
+  const [sel, setSel] = useState({})
+  const [analyzers, setAnalyzers] = useState({})
+  const [registering, setRegistering] = useState(false)
+  const [registeredCount, setRegisteredCount] = useState(0)
+
+  const [agentsCfg, setAgentsCfg] = useState([])
+  const [agentModal, setAgentModal] = useState(null)
+  const [hookModal, setHookModal] = useState(null)
+  const [modifiedFiles, setModifiedFiles] = useState([])
+
+  const [integrations, setIntegrations] = useState([])
+  const [connModal, setConnModal] = useState(null)
+  const [testingInt, setTestingInt] = useState('')
+
+  const [packs, setPacks] = useState([])
+  const [selectedPack, setSelectedPack] = useState('neutral')
+  const [ruleScope, setRuleScope] = useState('all')
+  const [ruleProject, setRuleProject] = useState(projects[0]?.id ?? '')
+  const [applyingRules, setApplyingRules] = useState(false)
+  const [rulesSummary, setRulesSummary] = useState({ pack: '', created: 0, skipped: 0 })
+
+  const stepNames = (lang === 'en' || en) ? STEP_NAMES_EN : STEP_NAMES_ES
+  const { list: analyzerList, labels: apiLabels } = useAnalyzers()
+  const analyzerLabels = { ...apiLabels, manual: L('ninguno', 'none') }
+
+  const refreshAgents = () => api.get('/api/agents/config').then((r) => setAgentsCfg(r.agents ?? [])).catch(() => {})
+  const refreshIntegrations = () => api.get('/api/integrations').then((r) => setIntegrations(r.integrations ?? [])).catch(() => {})
+
+  useEffect(() => {
+    refreshAgents()
+    refreshIntegrations()
+    api.get('/api/onboarding/rule-packs').then((r) => {
+      const list = r.packs ?? []
+      setPacks(list)
+      if (list.length && !list.some((p) => p.id === selectedPack)) setSelectedPack(list[0].id)
+    }).catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!ruleProject && projects.length) setRuleProject(projects[0].id)
+  }, [projects, ruleProject])
+
+  const usedColors = projects.map((p) => p.color)
+  const freeColors = PROJECT_PALETTE.filter((c) => !usedColors.includes(c))
+  const rows = useMemo(() => {
+    let k = 0
+    return found.map((f) => {
+      const reg = projects.find((p) => p.path === f.path)
+      const color = reg?.color ?? freeColors[k++ % Math.max(1, freeColors.length)] ?? PROJECT_PALETTE[k % PROJECT_PALETTE.length]
+      return { ...f, color, reg }
+    })
+  }, [found, projects]) // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = rows.filter((r) => !r.reg && sel[r.path])
+
+  const pickLang = (code) => {
+    setLang(code)
+    update({ language: code }).catch(() => {})
+  }
+
+  const continueFromWelcome = async () => {
+    await update({ language: lang }).catch(() => {})
+    setScanning(true)
+    try {
+      const r = await api.post('/api/onboarding/scan', { path })
+      setFound(r.found)
+      setSel(Object.fromEntries(r.found.map((f) => [f.path, !f.registered && f.markers.length > 0])))
+      setAnalyzers(Object.fromEntries(r.found.map((f) => [f.path, 'auto'])))
+      setStep(1)
+    } catch (e) {
+      toast(L('No se pudo escanear la carpeta', 'Could not scan folder'), e.message, true)
+    } finally { setScanning(false) }
+  }
+
+  const registerProjects = async () => {
+    setRegistering(true)
+    try {
+      if (chosen.length) {
+        const r = await api.post('/api/onboarding/register', {
+          workspace: path,
+          projects: chosen.map((c) => ({ name: c.name, path: c.path, stack: c.stack, analyzer: analyzers[c.path] || 'auto' })),
+        })
+        setRegisteredCount((n) => n + r.created.length)
+        toast(
+          L(`${r.created.length} proyecto${r.created.length === 1 ? '' : 's'} registrado${r.created.length === 1 ? '' : 's'}`, `${r.created.length} project${r.created.length === 1 ? '' : 's'} registered`),
+          L('colores asignados', 'colors assigned')
+        )
+        api.post('/api/graph/sync', {}).catch(() => {})
+        if (!ruleProject && r.created[0]) setRuleProject(r.created[0].id)
+      }
+      setStep(2)
+    } catch (e) { toast(L('No se pudo registrar', 'Could not register'), e.message, true) } finally { setRegistering(false) }
+  }
+
+  const testIntegration = async (item) => {
+    setTestingInt(item.id)
+    try {
+      const r = await api.post(`/api/integrations/${item.id}/test`, {})
+      setIntegrations((list) => list.map((x) => (x.id === item.id ? r : x)))
+      toast(r.last_test?.ok ? L(`${item.name} conectada`, `${item.name} connected`) : L(`${item.name} con error`, `${item.name} error`), r.last_test?.detail, !r.last_test?.ok)
+    } catch (e) { toast(L('Error al probar', 'Test failed'), e.message, true) } finally { setTestingInt('') }
+  }
+
+  const packName = (p) => (en && PACK_EN[p?.id] ? PACK_EN[p.id][0] : p?.name ?? '')
+  const packDesc = (p) => (en && PACK_EN[p?.id] ? PACK_EN[p.id][1] : p?.description ?? '')
+
+  const applyRulesAndContinue = async () => {
+    const packObj = packs.find((p) => p.id === selectedPack)
+    if (!selectedPack || selectedPack === 'empty') {
+      setRulesSummary({ pack: packName(packObj) || L('Empezar vacío', 'Start empty'), created: 0, skipped: 0 })
+      setStep(5)
+      return
+    }
+    setApplyingRules(true)
+    try {
+      const body = { pack: selectedPack, project_id: ruleScope === 'project' ? (ruleProject || null) : null }
+      const r = await api.post('/api/onboarding/rule-packs/apply', body)
+      setRulesSummary({ pack: packName(packObj) || selectedPack, created: r.created.length, skipped: r.skipped.length })
+      toast(L('Reglas aplicadas', 'Rules applied'), L(`${r.created.length} creadas · ${r.skipped.length} ya existían`, `${r.created.length} created · ${r.skipped.length} already existed`))
+      setStep(5)
+    } catch (e) { toast(L('No se pudieron aplicar las reglas', 'Could not apply rules'), e.message, true) } finally { setApplyingRules(false) }
+  }
+
+  const finish = async (dest = 'dashboard') => {
+    await update({ onboarded: true, language: lang }).catch(() => {})
+    reload()
+    onClose()
+    go(dest)
+  }
+
+  const skipAll = async () => {
+    await update({ onboarded: true }).catch(() => {})
+    onClose()
+  }
+
+  const curPack = packs.find((p) => p.id === selectedPack)
+  const previewFile = curPack?.files?.[0]
+  const totalProjects = projects.length + registeredCount
+  const configuredIntegrations = integrations.filter((i) => i.configured)
+
+  return (
+    <div className="fade" style={{ position: 'fixed', inset: 0, zIndex: 65, background: 'rgba(5,6,9,.82)', backdropFilter: 'blur(4px)', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
+      <div role="dialog" aria-modal="true" aria-label={L('Asistente de configuración inicial', 'Setup wizard')} style={{ flex: 1, display: 'flex', flexDirection: 'column', maxWidth: 1040, width: '100%', margin: '0 auto', padding: '18px 24px 28px', gap: 18 }}>
+        {/* Barra superior */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ width: 30, height: 30, borderRadius: 8, display: 'grid', placeItems: 'center', background: 'rgba(124,124,240,.16)', color: 'var(--acc)' }}>
+              <Icon name="hex" size={16} stroke={2} />
+            </span>
+            <span style={{ fontWeight: 600, fontSize: 14.5 }}>Mission Control</span>
+          </div>
+
+          <div style={{ flex: 1, minWidth: 260, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5 }}>
+              <span className="mono" style={{ color: 'var(--muted)' }}>{L(`Paso ${step + 1} de 6`, `Step ${step + 1} of 6`)}</span>
+              <span style={{ fontWeight: 500 }}>{stepNames[step]}</span>
+            </div>
+            <div style={{ height: 4, borderRadius: 999, background: 'var(--elev)', overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${((step + 1) / 6) * 100}%`, background: 'var(--acc)', transition: 'width .2s ease' }} />
+            </div>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11 }}>
+              {stepNames.map((label, i) => (
+                <button key={label} type="button" onClick={() => i <= step && setStep(i)} disabled={i > step}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: i === step ? 'var(--fg)' : i < step ? '#2FB67C' : 'var(--muted)', opacity: i > step ? 0.55 : 1, cursor: i <= step ? 'pointer' : 'default' }}>
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: i === step ? 'var(--acc)' : i < step ? '#2FB67C' : 'var(--line)' }} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {step < 5 && (
+            <button type="button" className="hv" onClick={skipAll} style={{ padding: '6px 11px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12, color: 'var(--muted)' }}>
+              {L('Saltar el asistente', 'Skip wizard')}
+            </button>
+          )}
+        </div>
+
+        {/* Contenido del paso */}
+        <div style={{ flex: 1, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 16, padding: '26px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {step === 0 && (
+            <>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-.015em' }}>{L('Te damos la bienvenida', 'Welcome')}</h2>
+                <p style={{ margin: '6px 0 0', color: 'var(--muted)', lineHeight: 1.6, maxWidth: 640 }}>
+                  {L('En unos minutos el panel estará listo para seguir tus proyectos y tus agentes. Todo lo que elijas aquí se puede cambiar después en Ajustes.', 'In a few minutes the dashboard will be ready to track your projects and agents. Everything you pick here can be changed later in Settings.')}
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontWeight: 500, fontSize: 12.5 }}>{L('Idioma', 'Language')}</span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, maxWidth: 520 }}>
+                  {[['es', 'Español', 'Usar el panel en español'], ['en', 'English', 'Use the panel in English']].map(([code, title, sub]) => {
+                    const on = lang === code
+                    return (
+                      <button key={code} type="button" onClick={() => pickLang(code)} role="radio" aria-checked={on}
+                        style={{ textAlign: 'left', padding: '12px 14px', borderRadius: 10, border: `1px solid ${on ? 'var(--acc)' : 'var(--line)'}`, background: on ? 'rgba(124,124,240,.08)' : 'var(--bg)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                        <span style={{ width: 16, height: 16, borderRadius: '50%', border: `2px solid ${on ? 'var(--acc)' : 'var(--subtle)'}`, display: 'grid', placeItems: 'center', marginTop: 2, flex: 'none' }}>
+                          {on && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--acc)' }} />}
+                        </span>
+                        <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                          <span style={{ fontWeight: 600 }}>{title}</span>
+                          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{sub}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 7, maxWidth: 580 }}>
+                <label htmlFor="ob-folder" style={{ fontWeight: 500, fontSize: 12.5 }}>{L('¿Dónde están tus proyectos?', 'Where are your projects?')}</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <span style={{ flex: 1, display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--bg)', overflow: 'hidden' }}>
+                    <span style={{ padding: '0 10px', color: 'var(--muted)', display: 'grid', placeItems: 'center' }}><Icon name="folder" size={15} /></span>
+                    <input id="ob-folder" className="mono" value={path} onChange={(e) => setPath(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && continueFromWelcome()}
+                      style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', padding: '10px 10px 10px 0', fontSize: 13 }} />
+                  </span>
+                </div>
+                <span style={{ fontSize: 12, color: 'var(--muted)' }}>{L('Buscaremos un nivel dentro de esta carpeta. Nada sale de tu equipo.', 'We will scan one level inside this folder. Nothing leaves your machine.')}</span>
+              </div>
+            </>
+          )}
+
+          {step === 1 && (
+            <>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-.015em' }}>{L('Elige tus proyectos', 'Choose your projects')}</h2>
+                <p style={{ margin: '6px 0 0', color: 'var(--muted)', lineHeight: 1.5 }}>
+                  {L(`${found.length} carpetas en `, `${found.length} folders in `)}<span className="mono">{path}</span>{L(` · ${chosen.length} seleccionadas para registrar.`, ` · ${chosen.length} selected to register.`)}
+                </p>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10, maxHeight: 420, overflowY: 'auto', paddingRight: 2 }}>
+                {rows.map((r) => {
+                  const on = r.reg ? true : !!sel[r.path]
+                  const det = r.detected_analyzer || 'manual'
+                  const an = analyzers[r.path] || 'auto'
+                  const noAnalyzer = an === 'manual' || (an === 'auto' && det === 'manual')
+                  return (
+                    <div key={r.path} style={{ padding: 13, borderRadius: 11, border: `1px solid ${on ? 'var(--acc)' : 'var(--line)'}`, background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 9, opacity: on ? 1 : 0.72 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <input type="checkbox" disabled={!!r.reg} checked={on} onChange={() => setSel((x) => ({ ...x, [r.path]: !x[r.path] }))} style={{ accentColor: 'var(--acc)', width: 15, height: 15 }} />
+                        <span style={{ fontWeight: 600, flex: 1 }} className="trunc">{r.name}</span>
+                        <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, padding: '2px 7px', borderRadius: 999, background: tint(r.color, 0.14), color: 'var(--fg)' }}>
+                          <span style={{ width: 6, height: 6, borderRadius: '50%', background: r.color }} />{r.stack || L('Otra', 'Other')}
+                        </span>
+                      </div>
+                      <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }} title={r.path}>{home(r.path)}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{L('Analizador', 'Analyzer')}</span>
+                        <select disabled={!!r.reg} value={an} onChange={(e) => setAnalyzers((a) => ({ ...a, [r.path]: e.target.value }))}
+                          style={{ flex: 1, padding: '4px 7px', borderRadius: 6, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 11.5 }}>
+                          <option value="auto">{L(`Automático (detectado: ${analyzerLabels[det] ?? det})`, `Automatic (detected: ${analyzerLabels[det] ?? det})`)}</option>
+                          {analyzerList.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                          <option value="manual">Manual</option>
+                        </select>
+                      </div>
+                      {r.reg ? (
+                        <span className="mono" style={{ fontSize: 11, color: '#2FB67C' }}>{L('✓ ya registrado', '✓ already registered')}</span>
+                      ) : noAnalyzer && (
+                        <span style={{ fontSize: 11.5, color: '#D29922' }}>{L('Sin analizador: casos de uso a mano', 'No analyzer: add use cases manually')}</span>
+                      )}
+                    </div>
+                  )
+                })}
+                {!rows.length && <div style={{ color: 'var(--muted)', padding: 16 }}>{L('No se encontraron subcarpetas en esa ruta.', 'No subfolders found in that path.')}</div>}
+              </div>
+            </>
+          )}
+
+          {step === 2 && (
+            <>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-.015em' }}>{L('¿Con qué agentes trabajas?', 'Which agents do you work with?')}</h2>
+                <p style={{ margin: '6px 0 0', color: 'var(--muted)', lineHeight: 1.5 }}>
+                  {L('Elige los que usas. De cada uno te pediremos un nombre, su rol y cómo quieres que le lleguen tus mensajes.', 'Pick the ones you use. For each one we will ask for a name, role, and how messages should be delivered.')}
+                </p>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 10 }}>
+                {AGENT_PRESETS.map((p) => {
+                  const already = agentsCfg.some((a) => a.name.toLowerCase() === p.name.toLowerCase())
+                  return (
+                    <button key={p.id} type="button" className="card hv" onClick={() => setAgentModal({ preset: p })}
+                      style={{ textAlign: 'left', padding: 13, borderRadius: 11, border: `1px solid ${already ? '#2FB67C' : 'var(--line)'}`, background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                        <AgentAvatar name={p.name} color={p.color} size={30} />
+                        <span style={{ fontWeight: 600, flex: 1 }}>{p.name}</span>
+                        {already && <span className="mono" style={{ fontSize: 10, color: '#2FB67C' }}>✓</span>}
+                      </div>
+                      <span style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.45, flex: 1 }}>{en ? p.roleEn : p.role}</span>
+                      <span className="mono" style={{ fontSize: 10.5, color: p.autoDelivery ? '#2FB67C' : '#D29922' }}>
+                        {p.autoDelivery ? L('Entrega automática', 'Automatic delivery') : L('Entrega manual', 'Manual delivery')}
+                      </span>
+                    </button>
+                  )
+                })}
+                <button type="button" className="hv" onClick={() => setAgentModal({ preset: { id: 'custom', name: '', role: '', roleEn: '', color: '#7C7CF0', autoDelivery: null } })}
+                  style={{ padding: 13, borderRadius: 11, border: '1.5px dashed var(--line)', background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, color: 'var(--muted)', minHeight: 116 }}>
+                  <Icon name="plus" size={18} />
+                  <span style={{ fontWeight: 500, color: 'var(--fg)' }}>{L('Agente personalizado', 'Custom agent')}</span>
+                </button>
+              </div>
+
+              <div style={{ border: '1px solid var(--line)', borderRadius: 11, background: 'var(--bg)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 600 }}>{L('Tus agentes', 'Your agents')} <span className="mono" style={{ color: 'var(--muted)' }}>({agentsCfg.length})</span></span>
+                {!agentsCfg.length ? (
+                  <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{L('Ninguno todavía. Puedes seguir sin agentes y añadirlos después.', 'None yet. You can continue without agents and add them later.')}</span>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {agentsCfg.map((a) => (
+                      <div key={a.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderRadius: 8, background: 'var(--card)', border: '1px solid var(--line)' }}>
+                        <AgentAvatar name={a.name} color={a.color || '#8B93A1'} size={26} />
+                        <span style={{ fontWeight: 500 }}>{a.name}</span>
+                        <span className="trunc" style={{ fontSize: 12, color: 'var(--muted)', flex: 1 }}>{a.role}</span>
+                        <DeliveryBadge delivery={a.delivery} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-.015em' }}>{L('Integraciones · opcional', 'Integrations · optional')}</h2>
+                <p style={{ margin: '6px 0 0', color: 'var(--muted)', lineHeight: 1.5 }}>
+                  {L('Conecta las herramientas donde ya trabajas. Las claves se guardan solo en este equipo y puedes saltarte este paso.', 'Connect the tools you already use. Keys stay on this machine and you can skip this step.')}
+                </p>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+                {integrations.map((item) => (
+                  <IntegrationItem key={item.id} item={item} variant="card" onConfigure={setConnModal} onTest={testIntegration} testing={testingInt === item.id} />
+                ))}
+              </div>
+            </>
+          )}
+
+          {step === 4 && (
+            <>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-.015em' }}>{L('Reglas de partida', 'Starter rules')}</h2>
+                <p style={{ margin: '6px 0 0', color: 'var(--muted)', lineHeight: 1.5 }}>
+                  {L('Un punto de partida para que los agentes trabajen igual en todos tus proyectos. Podrás editarlas en Guías y reglas.', 'A starting point so agents follow the same standards across your projects. You can edit them later in Guides & rules.')}
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, color: 'var(--muted)' }}>{L('Dónde aplicarlas', 'Where to apply')}</span>
+                <div role="radiogroup" style={{ display: 'flex', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }}>
+                  {[['all', L('Para todos los proyectos', 'For all projects')], ['project', L('Solo para un proyecto', 'Single project only')]].map(([v, l]) => (
+                    <button key={v} type="button" role="radio" aria-checked={ruleScope === v} className={`seg ${ruleScope === v ? 'on' : ''}`} onClick={() => setRuleScope(v)}
+                      style={{ padding: '5px 11px', borderRadius: 6, fontSize: 12, color: ruleScope === v ? 'var(--fg)' : 'var(--muted)' }}>{l}</button>
+                  ))}
+                </div>
+                {ruleScope === 'project' && (
+                  <select value={ruleProject} onChange={(e) => setRuleProject(e.target.value)}
+                    style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--bg)', fontSize: 12.5 }}>
+                    {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                )}
+              </div>
+
+              <div style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--elev)', fontSize: 12, color: 'var(--muted)' }}>
+                {L('Nunca se sobrescriben tus archivos: los que ya existan se dejan como están.', 'Existing files are never overwritten: anything already present is left untouched.')}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 1fr) minmax(300px, 1.35fr)', gap: 14, alignItems: 'start' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {packs.map((p) => {
+                    const on = selectedPack === p.id
+                    return (
+                      <button key={p.id} type="button" role="radio" aria-checked={on} onClick={() => setSelectedPack(p.id)}
+                        style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 10, border: `1px solid ${on ? 'var(--acc)' : 'var(--line)'}`, background: on ? 'rgba(124,124,240,.08)' : 'var(--bg)', display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                        <span style={{ width: 15, height: 15, borderRadius: '50%', border: `2px solid ${on ? 'var(--acc)' : 'var(--subtle)'}`, display: 'grid', placeItems: 'center', marginTop: 2, flex: 'none' }}>
+                          {on && <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--acc)' }} />}
+                        </span>
+                        <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                          <span style={{ fontWeight: 600 }}>{packName(p)}</span>
+                          <span style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.45 }}>{packDesc(p)}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <div style={{ border: '1px solid var(--line)', borderRadius: 10, background: 'var(--bg)', overflow: 'hidden', maxHeight: 340, display: 'flex', flexDirection: 'column' }}>
+                  <div className="mono" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderBottom: '1px solid var(--line)', background: 'var(--elev)', fontSize: 11, color: 'var(--muted)' }}>
+                    <span className="trunc" style={{ flex: 1 }}>{L('Vista previa', 'Preview')} · {previewFile?.name ?? L('sin archivos', 'no files')} · {packName(curPack)}</span>
+                    {previewFile && (
+                      <button type="button" className="hv" onClick={() => { try { navigator.clipboard.writeText(previewFile.preview) } catch { /* */ } toast(L('Vista previa copiada', 'Preview copied')) }} style={{ padding: '2px 7px', borderRadius: 5, border: '1px solid var(--line)' }}>{L('Copiar', 'Copy')}</button>
+                    )}
+                  </div>
+                  <div style={{ padding: 14, overflowY: 'auto', fontSize: 12 }}>
+                    {previewFile ? <Markdown source={previewFile.preview} /> : <span style={{ color: 'var(--muted)' }}>{L('No se añadirá ningún archivo de reglas.', 'No rule files will be added.')}</span>}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === 5 && (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, padding: '12px 0' }}>
+              <span style={{ width: 48, height: 48, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'rgba(47,182,124,.16)', color: '#2FB67C', border: '1px solid rgba(47,182,124,.35)' }}>
+                <Icon name="check" size={24} stroke={2.5} />
+              </span>
+              <div style={{ textAlign: 'center' }}>
+                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>{L('Todo listo', 'All set')}</h2>
+                <p style={{ margin: '5px 0 0', color: 'var(--muted)' }}>{L('Esto es lo que configuraste. Puedes cambiarlo cuando quieras en Ajustes.', 'Here is what you configured. You can change any of this in Settings.')}</p>
+              </div>
+
+              <div style={{ width: '100%', maxWidth: 640, border: '1px solid var(--line)', borderRadius: 12, background: 'var(--bg)', overflow: 'hidden' }}>
+                {[
+                  [L('Idioma', 'Language'), lang === 'en' ? 'English' : 'Español'],
+                  [L('Carpeta', 'Folder'), path],
+                  [L('Proyectos', 'Projects'), L(`${totalProjects} registrados`, `${totalProjects} registered`)],
+                  [L('Agentes', 'Agents'), agentsCfg.length ? agentsCfg.map((a) => a.name).join(', ') : L('ninguno (puedes añadirlos luego)', 'none (you can add them later)')],
+                  [L('Integraciones', 'Integrations'), configuredIntegrations.length ? configuredIntegrations.map((i) => i.name).join(', ') : L('ninguna', 'none')],
+                  [L('Reglas', 'Rules'), rulesSummary.pack || L('ninguna', 'none')],
+                  [L('Archivos modificados (.orch-bak)', 'Modified config files (.orch-bak)'), modifiedFiles.length ? modifiedFiles.join(', ') : L('ninguno', 'none')],
+                  [L('Reglas creadas · ya existían', 'Rules created · already existed'), L(`${rulesSummary.created} creadas · ${rulesSummary.skipped} ya existían`, `${rulesSummary.created} created · ${rulesSummary.skipped} already existed`)],
+                ].map(([k, v], i, arr) => (
+                  <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '10px 14px', borderBottom: i === arr.length - 1 ? 0 : '1px solid var(--line)', fontSize: 12.5 }}>
+                    <span style={{ color: 'var(--muted)' }}>{k}</span>
+                    <span className="mono" style={{ textAlign: 'right', color: 'var(--fg)' }}>{v}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 }}>
+                <button type="button" className="btnp" onClick={() => finish('dashboard')} style={{ padding: '9px 18px', borderRadius: 8, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500 }}>
+                  {L('Abrir el panel', 'Open dashboard')}
+                </button>
+                <button type="button" className="hv" onClick={() => finish('agents')} style={{ padding: '9px 16px', borderRadius: 8, border: '1px solid var(--line)', fontWeight: 500 }}>
+                  {L('Ver cómo trabajan los agentes', 'See how agents work')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Barra inferior (Pasos 1–5) */}
+          {step < 5 && (
+            <div style={{ marginTop: 'auto', paddingTop: 14, borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              {step > 0 && (
+                <button type="button" className="hv" onClick={() => setStep((s) => Math.max(0, s - 1))} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid var(--line)' }}>
+                  {L('Atrás', 'Back')}
+                </button>
+              )}
+              <span style={{ marginLeft: 'auto' }} />
+              <button type="button" className="hv" onClick={() => setStep((s) => Math.min(5, s + 1))} style={{ padding: '8px 12px', borderRadius: 8, color: 'var(--muted)' }}>
+                {L('Saltar este paso', 'Skip this step')}
+              </button>
+              {step === 0 && (
+                <button type="button" className="btnp" disabled={scanning} onClick={continueFromWelcome} style={{ padding: '8px 16px', borderRadius: 8, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500 }}>
+                  {scanning ? L('Escaneando…', 'Scanning…') : L('Continuar', 'Continue')}
+                </button>
+              )}
+              {step === 1 && (
+                <button type="button" className="btnp" disabled={registering} onClick={registerProjects} style={{ padding: '8px 16px', borderRadius: 8, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500 }}>
+                  {registering ? L('Registrando…', 'Registering…') : chosen.length ? L(`Registrar ${chosen.length} proyecto${chosen.length === 1 ? '' : 's'}`, `Register ${chosen.length} project${chosen.length === 1 ? '' : 's'}`) : L('Continuar', 'Continue')}
+                </button>
+              )}
+              {step === 2 && (
+                <button type="button" className="btnp" onClick={() => setStep(3)} style={{ padding: '8px 16px', borderRadius: 8, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500 }}>
+                  {agentsCfg.length ? L('Continuar', 'Continue') : L('Continuar sin agentes', 'Continue without agents')}
+                </button>
+              )}
+              {step === 3 && (
+                <button type="button" className="btnp" onClick={() => setStep(4)} style={{ padding: '8px 16px', borderRadius: 8, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500 }}>
+                  {L('Continuar', 'Continue')}
+                </button>
+              )}
+              {step === 4 && (
+                <button type="button" className="btnp" disabled={applyingRules} onClick={applyRulesAndContinue} style={{ padding: '8px 16px', borderRadius: 8, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500 }}>
+                  {applyingRules ? L('Aplicando…', 'Applying…') : L('Continuar', 'Continue')}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {agentModal && (
+        <AgentModal
+          preset={agentModal.preset}
+          existingNames={agentsCfg.map((a) => a.name)}
+          onClose={() => setAgentModal(null)}
+          onSaved={(saved, meta) => {
+            refreshAgents()
+            if (meta?.hookInstalled) setModifiedFiles((f) => [...new Set([...f, saved.name])])
+          }}
+          onOpenHook={(n, act) => setHookModal({ name: n, action: act })}
+        />
+      )}
+      {hookModal && (
+        <HookPreviewModal
+          agentName={hookModal.name}
+          action={hookModal.action}
+          onClose={() => setHookModal(null)}
+          onApplied={(r) => { refreshAgents(); if (r.file) setModifiedFiles((f) => [...new Set([...f, home(r.file)])]) }}
+        />
+      )}
+      {connModal && (
+        <ConnectorModal
+          item={connModal}
+          onClose={() => setConnModal(null)}
+          onSaved={refreshIntegrations}
+        />
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,191 @@
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api'
+import { useData, useToast } from '../lib/live'
+import { useConfirm } from '../components/Confirm'
+import { useT } from '../lib/i18n'
+import Icon, { PlayIcon, Spinner } from '../components/Icons'
+import { ErrorLine, ResultConsole } from '../components/Shared'
+import McpForm from '../components/McpForm'
+import InfoNote from '../components/InfoNote'
+
+const GRID = '140px minmax(200px, 1.1fr) minmax(240px, 1.5fr) minmax(180px, 1fr) 96px 112px'
+const isScript = (s) => s.type === 'external-script'
+
+function commandOf(s) {
+  if (s.type === 'stdio') return `${s.command} ${(s.args ?? []).join(' ')}`
+  if (isScript(s)) return `${s.command} adapters/${s.script} ${(s.default_args ?? []).join(' ')}`.trim()
+  return s.url ?? '—'
+}
+function paramsOf(s, projLabel) {
+  const out = []
+  if (s.requires?.includes('PROJECT_ROOT')) out.push({ name: projLabel, req: !s.project_id })
+  ;(s.params ?? []).forEach((p) => out.push({ name: p.name, req: p.required }))
+  ;(s.headers ?? []).forEach((h) => out.push({ name: h, req: true, secret: true }))
+  return out
+}
+function splitArgs(text) {
+  return text.trim() ? text.match(/(?:[^\s"]+|"[^"]*")+/g).map((a) => a.replace(/^"|"$/g, '')) : []
+}
+
+export default function Mcps({ projects, arg, setCrumb }) {
+  const { L } = useT()
+  const { data, error } = useData('/api/mcps', ['mcp'])
+  const [kind, setKind] = useState('all')
+  const [open, setOpen] = useState(arg || null)
+  const [running, setRunning] = useState(null)
+  const [results, setResults] = useState({})
+  const [inputs, setInputs] = useState({})
+  const toast = useToast()
+  const confirm = useConfirm()
+  const [form, setForm] = useState(null)
+  const remove = async (s) => {
+    const ok = await confirm({
+      always: true, danger: true, ok: L('Eliminar', 'Remove'),
+      title: L(`¿Quitar ${s.name} del registro?`, `Remove ${s.name} from registry?`),
+      detail: L('Se guarda una copia del registro en mcps/mcps.json.bak. No se borra ningún script ni configuración de los clientes.', 'A backup is saved to mcps/mcps.json.bak. No scripts or client configs are deleted.'),
+      prefix: '✕', command: s.id,
+    })
+    if (!ok) return
+    try { await api.del(`/api/mcps/${s.id}`); toast(L('Conector eliminado', 'Connector removed'), L('copia en mcps.json.bak', 'backup in mcps.json.bak')) } catch (e) { toast(L('No se pudo eliminar', 'Could not remove'), e.message, true) }
+  }
+  useEffect(() => { setCrumb(`connectors / ${kind}`) }, [kind, setCrumb])
+  useEffect(() => { if (arg) setOpen(arg) }, [arg])
+
+  const servers = data?.servers ?? []
+  const count = (k) => servers.filter((s) => k === 'all' || (k === 'script' ? isScript(s) : !isScript(s))).length
+  const rows = servers.filter((s) => kind === 'all' || (kind === 'script' ? isScript(s) : !isScript(s)))
+  const activeN = servers.filter((s) => s.status === 'active').length
+  const inp = (id) => inputs[id] ?? {}
+  const setInp = (id, patch) => setInputs((x) => ({ ...x, [id]: { ...inp(id), ...patch } }))
+
+  const run = async (s) => {
+    if (running) return
+    const v = inp(s.id)
+    const args = splitArgs(v.args ?? '')
+    const needsConfirm = (s.confirm_flags ?? []).some((f) => args.includes(f))
+    setOpen(s.id)
+    if (needsConfirm && !v.confirm) { toast(L('Confirma el efecto externo', 'Confirm external side effect'), (s.confirm_flags ?? []).join(', '), true); return }
+    const cmd = isScript(s) ? `${commandOf(s)}${args.length ? ' ' + args.join(' ') : ''}` : `${s.type === 'stdio' ? '' : 'POST '}${commandOf(s)}  # initialize + tools/list`
+    const ok = await confirm({
+      title: isScript(s) ? L(`Ejecutar ${s.name}`, `Run ${s.name}`) : L(`Probar conexión con ${s.name}`, `Test connection to ${s.name}`),
+      detail: isScript(s) ? L('Se ejecutará este comando en tu máquina desde ~/.ai-orchestrator.', 'This command will run on your machine from ~/.ai-orchestrator.') : L('Se abre una sesión MCP y se piden sus herramientas; no se ejecuta ninguna.', 'Opens an MCP session and lists its tools without running any.'),
+      command: cmd,
+      warning: needsConfirm ? L(`Incluye ${(s.confirm_flags ?? []).filter((f) => args.includes(f)).join(', ')}: produce efectos en un servicio externo.`, `Includes ${(s.confirm_flags ?? []).filter((f) => args.includes(f)).join(', ')}: produces effects on an external service.`) : null,
+      danger: needsConfirm,
+    })
+    if (!ok) return
+    setRunning(s.id)
+    try {
+      const r = await api.post(`/api/mcps/${s.id}/run`, { args, confirm: !!v.confirm, project_id: v.project || s.project_id || null, timeout: 120 })
+      setResults((x) => ({ ...x, [s.id]: r }))
+      toast(r.ok ? L(`${s.name} respondió correctamente`, `${s.name} responded successfully`) : L(`${s.name} falló`, `${s.name} failed`), r.exit_code != null ? `exit ${r.exit_code} · ${r.duration_ms} ms` : `${r.duration_ms ?? ''} ms`, !r.ok)
+    } catch (e) {
+      setResults((x) => ({ ...x, [s.id]: { ok: false, stderr: e.message } }))
+      toast(L(`${s.name} falló`, `${s.name} failed`), e.message, true)
+    } finally { setRunning(null) }
+  }
+
+  const projTag = L('PROYECTO', 'PROJECT')
+
+  return (
+    <section style={{ padding: '16px 20px 32px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }} role="tablist">
+          {[['all', L('Todos', 'All')], ['mcp', L('MCP nativo', 'Native MCP')], ['script', L('Script externo', 'External script')]].map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={kind === k} className={`seg ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)} style={{ padding: '5px 11px', borderRadius: 6, color: 'var(--muted)' }}>{l} <span className="mono" style={{ fontSize: 10.5, opacity: 0.7 }}>{count(k)}</span></button>
+          ))}
+        </div>
+        <span className="mono" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)' }}>● {activeN} {L('activos', 'active')} · ○ {servers.length - activeN} {L('inactivos', 'inactive')}</span>
+        <button className="btnp" onClick={() => setForm({})} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12.5 }}><Icon name="plus" size={13} stroke={2.2} />{L('Nuevo conector', 'New connector')}</button>
+      </div>
+      {form && <McpForm server={form.server} onClose={() => setForm(null)} />}
+      {error && <ErrorLine text={error} />}
+      <div style={{ overflowX: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
+        <div style={{ minWidth: 1000 }}>
+          <div className="mono" style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '9px 16px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
+            <span>{L('Tipo', 'Type')}</span><span>{L('Nombre', 'Name')}</span><span>{L('Comando / endpoint', 'Command / endpoint')}</span><span>{L('Parámetros', 'Parameters')}</span><span>{L('Estado', 'Status')}</span><span />
+          </div>
+          {!data && Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ height: 40, margin: 10 }} />)}
+          {rows.map((s) => {
+            const script = isScript(s)
+            const ok = s.status === 'active'
+            const params = paramsOf(s, projTag)
+            const r = results[s.id]
+            const isRunning = running === s.id
+            const v = inp(s.id)
+            const args = splitArgs(v.args ?? '')
+            const confirmFlags = (s.confirm_flags ?? []).filter((f) => args.includes(f))
+            const cmdLine = script ? `${commandOf(s)}${args.length ? ' ' + args.join(' ') : ''}` : commandOf(s)
+            return (
+              <div key={s.id} style={{ borderBottom: '1px solid var(--line)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '12px 16px', alignItems: 'center' }}>
+                  <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '3px 8px', borderRadius: 5, width: 'fit-content', background: script ? 'rgba(229,160,75,.12)' : 'rgba(124,124,240,.12)', color: script ? '#E5A04B' : '#A5A5F5', border: `1px solid ${script ? 'rgba(229,160,75,.3)' : 'rgba(124,124,240,.3)'}` }}>{script ? '⌘ Script' : `◆ MCP ${s.type}`}</span>
+                  <button onClick={() => setOpen(open === s.id ? null : s.id)} style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, textAlign: 'left' }} aria-expanded={open === s.id}>
+                    <span style={{ fontWeight: 600 }}>{s.name}</span>
+                    <span className="trunc" style={{ fontSize: 12, color: 'var(--muted)', maxWidth: '100%' }} title={s.description}>{s.description}</span>
+                  </button>
+                  <span className="mono trunc" title={cmdLine} style={{ fontSize: 11.5, padding: '4px 8px', borderRadius: 5, background: 'var(--bg)', border: '1px solid var(--line)' }}>{commandOf(s)}</span>
+                  <span style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    {params.map((p) => <span key={p.name} className="mono" style={{ fontSize: 10.5, padding: '2px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--fg)' }} title={p.secret ? L('Se lee del archivo de origen; nunca sale del backend', 'Read from source file; never leaves the backend') : undefined}>{p.secret ? '🔒 ' : ''}{p.name}<span style={{ color: '#F05252' }}>{p.req ? '*' : ''}</span></span>)}
+                    {!params.length && <span style={{ fontSize: 12, color: 'var(--muted)' }}>—</span>}
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }} title={s.status_detail}>
+                    <span className={ok ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: ok ? '#2FB67C' : '#8B93A1', boxShadow: `0 0 0 3px ${ok ? 'rgba(47,182,124,.18)' : 'transparent'}` }} />{ok ? L('Activo', 'Active') : L('Inactivo', 'Inactive')}
+                  </span>
+                  <button className="btnp" onClick={() => run(s)} disabled={!ok || !!running} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, background: isRunning || !ok ? 'var(--elev)' : 'var(--acc)', color: isRunning || !ok ? 'var(--muted)' : 'var(--accfg)', border: '1px solid var(--line)', fontWeight: 500, fontSize: 12 }}>
+                    {isRunning ? <Spinner /> : <PlayIcon />}{isRunning ? L('Ejecutando', 'Running') : L('Probar', 'Test')}
+                  </button>
+                </div>
+                {open === s.id && (
+                  <div className="fade" style={{ padding: '0 16px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                      {!ok && <span style={{ fontSize: 12, color: '#D29922', flex: 1 }}>{s.status_detail}</span>}
+                      <button className="hv" onClick={() => setForm({ server: s })} style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12 }}><Icon name="edit" size={12} />{L('Editar', 'Edit')}</button>
+                      <button className="hv" onClick={() => remove(s)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 6, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}><Icon name="trash" size={12} />{L('Quitar', 'Remove')}</button>
+                    </div>
+                    {script && (
+                      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                        {s.requires?.includes('PROJECT_ROOT') && (
+                          <label style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 7, overflow: 'hidden', background: 'var(--bg)' }}>
+                            <span className="mono" style={{ fontSize: 11, padding: '6px 8px', background: 'var(--elev)', color: 'var(--muted)', borderRight: '1px solid var(--line)' }}>{projTag}</span>
+                            <select value={v.project || s.project_id || ''} disabled={!!s.project_id} onChange={(e) => setInp(s.id, { project: e.target.value })} className="mono" style={{ border: 0, outline: 'none', background: 'transparent', padding: '6px 8px', fontSize: 11.5 }}>
+                              <option value="">{L('elige…', 'choose…')}</option>
+                              {projects.map((p) => <option key={p.id} value={p.id}>{p.short}</option>)}
+                            </select>
+                          </label>
+                        )}
+                        <label style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 7, overflow: 'hidden', background: 'var(--bg)', flex: '1 1 280px', maxWidth: 520 }}>
+                          <span className="mono" style={{ fontSize: 11, padding: '6px 8px', background: 'var(--elev)', color: 'var(--muted)', borderRight: '1px solid var(--line)' }}>ARGS</span>
+                          <input className="mono" value={v.args ?? ''} onChange={(e) => setInp(s.id, { args: e.target.value, confirm: false })} placeholder={(s.params ?? []).map((p) => p.name).join(' ') || L('argumentos', 'arguments')} style={{ border: 0, outline: 'none', background: 'transparent', padding: '6px 8px', fontSize: 11.5, flex: 1 }} />
+                        </label>
+                        {confirmFlags.length > 0 && (
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 10px', borderRadius: 7, border: '1px solid rgba(210,153,34,.4)', background: 'rgba(210,153,34,.08)', color: '#D29922', fontSize: 12 }}>
+                            <input type="checkbox" checked={!!v.confirm} onChange={(e) => setInp(s.id, { confirm: e.target.checked })} style={{ accentColor: '#D29922' }} />
+                            {L(`Confirmo: ${confirmFlags.join(', ')} produce efectos en un servicio externo`, `I confirm: ${confirmFlags.join(', ')} affects an external service`)}
+                          </label>
+                        )}
+                      </div>
+                    )}
+                    <ResultConsole
+                      cmd={cmdLine}
+                      result={r}
+                      running={isRunning}
+                      idleHint={L('# pulsa “Probar” para ejecutar el conector', '# click “Test” to run the connector')}
+                      onClose={() => setOpen(null)}
+                      onCopy={(text) => { try { navigator.clipboard.writeText(text) } catch { /* */ } toast(L('Salida copiada', 'Output copied'), s.name) }}
+                    />
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      <InfoNote title={L('Sobre los conectores', 'About connectors')} items={[
+        { label: L('Para todos los proyectos', 'For every project'), text: L('los conectores no se filtran por proyecto.', 'connectors are not filtered by project.') },
+        { label: L('Probar', 'Test'), text: L('un MCP responde con la lista de sus herramientas; un script se ejecuta en tu equipo y muestra su salida.', 'an MCP replies with its list of tools; a script runs on your computer and shows its output.') },
+        { label: L('Registro', 'Registry'), text: <span className="mono">~/.ai-orchestrator/mcps/mcps.json</span>, color: 'var(--muted)' },
+      ]} />
+    </section>
+  )
+}

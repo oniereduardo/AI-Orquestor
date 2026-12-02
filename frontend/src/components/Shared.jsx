@@ -1,0 +1,322 @@
+import { useState } from 'react'
+import { jsonToks, tint } from '../lib/util'
+import { useT } from '../lib/i18n'
+import Icon from './Icons'
+
+// ── Primitivas compartidas (ComponentsNew.dc.html) ──────────────────────────
+
+export const AGENT_COLORS = [
+  '#D97757', // Terracota
+  '#4C8DFF', // Azul
+  '#2FB67C', // Esmeralda
+  '#7C7CF0', // Índigo
+  '#D29922', // Ámbar
+  '#4CB8C4', // Cian
+  '#E06C9F', // Rosa
+  '#8B93A1', // Pizarra
+]
+
+export const AGENT_PRESETS = [
+  { id: 'claude', name: 'Claude Code', role: 'Planifica, implementa y revisa código', roleEn: 'Plans, implements, and reviews code', color: '#D97757', autoDelivery: 'claude-hook', file: '~/.claude/settings.json' },
+  { id: 'antigravity', name: 'Antigravity', role: 'Construye interfaces y cierra QA', roleEn: 'Builds interfaces and closes QA', color: '#4C8DFF', autoDelivery: 'antigravity-hook', file: '~/.gemini/config/hooks.json' },
+  { id: 'opencode', name: 'OpenCode', role: 'Tareas de terminal y scripts', roleEn: 'Terminal tasks and scripts', color: '#2FB67C', autoDelivery: 'opencode-plugin', file: '~/.config/opencode/plugins/orch-inbox.js' },
+  { id: 'cursor', name: 'Cursor', role: 'Edición asistida en el editor', roleEn: 'Assisted editing in the IDE', color: '#7C7CF0', autoDelivery: null, file: null },
+  { id: 'codex', name: 'Codex', role: 'Refactors y pruebas', roleEn: 'Refactors and tests', color: '#4CB8C4', autoDelivery: null, file: null },
+  { id: 'gemini', name: 'Gemini CLI', role: 'Investigación y documentación', roleEn: 'Research and documentation', color: '#D29922', autoDelivery: null, file: null },
+]
+
+export const AUTO_DELIVERY_TYPES = new Set(['claude-hook', 'antigravity-hook', 'opencode-plugin'])
+
+export const DELIVERY_FILE_LABEL = {
+  'claude-hook': '~/.claude/settings.json',
+  'antigravity-hook': '~/.gemini/config/hooks.json',
+  'opencode-plugin': '~/.config/opencode/plugins/orch-inbox.js',
+}
+
+export function deliveryMeta(delivery, installed, lang = 'es') {
+  const en = lang === 'en'
+  if (AUTO_DELIVERY_TYPES.has(delivery)) {
+    return installed === false
+      ? { label: en ? 'Automatic · not installed' : 'Automático · sin instalar', short: en ? 'Automatic' : 'Automático', color: '#D29922', bg: 'rgba(210,153,34,.14)', isAuto: true }
+      : { label: en ? 'Automatic' : 'Automático', short: en ? 'Automatic' : 'Automático', color: '#2FB67C', bg: 'rgba(47,182,124,.14)', isAuto: true }
+  }
+  if (delivery === 'none') {
+    return { label: en ? 'No inbox' : 'Sin buzón', short: en ? 'No inbox' : 'Sin buzón', color: 'var(--muted)', bg: 'var(--elev)', isAuto: false }
+  }
+  return { label: 'Manual', short: 'Manual', color: '#D29922', bg: 'rgba(210,153,34,.14)', isAuto: false }
+}
+
+export const PRESENCE_META = {
+  online: { label: 'En línea', en: 'Online', c: '#2FB67C', pulse: true },
+  recent: { label: 'Reciente', en: 'Recent', c: '#D29922' },
+  idle: { label: 'Inactivo', en: 'Idle', c: '#8B93A1' },
+  never: { label: 'Nunca conectado', en: 'Never connected', c: '#6A717E' },
+}
+
+export function presenceLabel(presence, lang = 'es') {
+  const p = PRESENCE_META[presence] ?? PRESENCE_META.never
+  return lang === 'en' ? p.en : p.label
+}
+
+export function initialsOf(name = '') {
+  return name.trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || '?'
+}
+
+export function ErrorLine({ text }) {
+  return <div className="mono" style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(240,82,82,.4)', background: 'rgba(240,82,82,.08)', color: '#F05252', fontSize: 12 }}>{text}</div>
+}
+
+export function Empty({ text }) {
+  return <div style={{ border: '1px dashed var(--line)', borderRadius: 10, padding: 32, textAlign: 'center', color: 'var(--muted)' }}>{text}</div>
+}
+
+export function Switch({ on, onToggle, label, locked }) {
+  return (
+    <button type="button" className="sw" role="switch" aria-checked={!!on} aria-disabled={locked || undefined} aria-label={label} onClick={onToggle}
+      style={{ background: on ? 'var(--acc)' : 'var(--line)', opacity: locked ? 0.55 : 1 }}>
+      <span style={{ transform: `translateX(${on ? 16 : 0}px)` }} />
+    </button>
+  )
+}
+
+export function Card({ children, style }) {
+  return <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 12, ...style }}>{children}</div>
+}
+
+export function CardHead({ title, sub, right }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
+      <div style={{ flex: 1, minWidth: 200 }}>
+        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{title}</h2>
+        {sub && <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--muted)' }}>{sub}</p>}
+      </div>
+      {right}
+    </div>
+  )
+}
+
+export function CardRow({ title, sub, children, last, badge }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '14px 18px', borderBottom: last ? 0 : '1px solid var(--line)', flexWrap: 'wrap' }}>
+      <div style={{ flex: 1, minWidth: 200 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 500 }}>
+          {title}
+          {badge && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)' }}>{badge}</span>}
+        </span>
+        {sub && <span style={{ fontSize: 12, color: 'var(--muted)', display: 'block', marginTop: 2 }}>{sub}</span>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+export function AgentAvatar({ name, color = '#8B93A1', presence, size = 36 }) {
+  const p = presence ? PRESENCE_META[presence] : null
+  const radius = Math.round(size * 0.26)
+  return (
+    <span style={{ position: 'relative', width: size, height: size, borderRadius: radius, display: 'grid', placeItems: 'center', background: tint(color, 0.16), color, fontWeight: 700, fontSize: Math.max(10, Math.round(size * 0.34)), flex: 'none' }} aria-hidden="true">
+      {initialsOf(name)}
+      {p && <span className={p.pulse ? 'pulse' : ''} style={{ position: 'absolute', right: -2, bottom: -2, width: Math.max(8, Math.round(size * 0.28)), height: Math.max(8, Math.round(size * 0.28)), borderRadius: '50%', background: p.c, border: '2px solid var(--card)' }} />}
+    </span>
+  )
+}
+
+export function DeliveryBadge({ delivery, installed }) {
+  const { lang } = useT()
+  const m = deliveryMeta(delivery, installed, lang)
+  return (
+    <span className="mono" style={{ fontSize: 10.5, padding: '2px 7px', borderRadius: 999, background: m.bg, color: m.color, whiteSpace: 'nowrap' }}>
+      {m.label}
+    </span>
+  )
+}
+
+// ── Tarjeta / Fila de integración (Asistente Paso 4 + Ajustes › Integraciones) ──
+
+const INT_BRAND = {
+  gitlab: { letter: 'GL', color: '#E24329', descEn: 'Branches, merge requests, and pipelines' },
+  github: { letter: 'GH', color: '#8B93A1', descEn: 'Branches, pull requests, and GitHub Actions' },
+  basecamp: { letter: 'BC', color: '#2FB67C', descEn: 'Publish monthly reports as to-dos' },
+  jira: { letter: 'JI', color: '#4C8DFF', descEn: 'Issues and sprints' },
+}
+
+export function IntegrationStatusPill({ status }) {
+  const { en } = useT()
+  const map = {
+    ok: { label: en ? 'Configured' : 'Configurada', c: '#2FB67C', bg: 'rgba(47,182,124,.14)' },
+    error: { label: en ? 'Error' : 'Con error', c: '#F05252', bg: 'rgba(240,82,82,.14)' },
+    soon: { label: en ? 'Coming soon' : 'Próximamente', c: 'var(--muted)', bg: 'var(--elev)' },
+    off: { label: en ? 'Not configured' : 'Sin configurar', c: 'var(--muted)', bg: 'var(--elev)' },
+  }[status] ?? { label: en ? 'Not configured' : 'Sin configurar', c: 'var(--muted)', bg: 'var(--elev)' }
+  return (
+    <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, padding: '2px 8px', borderRadius: 999, background: map.bg, color: map.c, whiteSpace: 'nowrap' }}>
+      {status === 'ok' || status === 'error' ? <span style={{ width: 6, height: 6, borderRadius: '50%', background: map.c }} /> : null}
+      {map.label}
+    </span>
+  )
+}
+
+export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, onRemove, testing, last }) {
+  const { en, L } = useT()
+  const b = INT_BRAND[item.id] ?? { letter: item.name.slice(0, 2).toUpperCase(), color: '#8B93A1' }
+  const desc = en && b.descEn ? b.descEn : item.desc
+  const isSoon = item.status === 'soon'
+
+  if (variant === 'card') {
+    return (
+      <div className="card" style={{ background: 'var(--bg)', border: `1px solid ${item.status === 'error' ? 'rgba(240,82,82,.45)' : item.configured ? 'rgba(47,182,124,.4)' : 'var(--line)'}`, borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 10, opacity: isSoon ? 0.68 : 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span className="mono" style={{ width: 32, height: 32, borderRadius: 8, display: 'grid', placeItems: 'center', background: tint(b.color, 0.16), color: b.color, fontWeight: 700, fontSize: 12, flex: 'none' }}>{b.letter}</span>
+          <span style={{ fontWeight: 600, fontSize: 14, flex: 1 }}>{item.name}</span>
+          <IntegrationStatusPill status={item.status} />
+        </div>
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)', lineHeight: 1.5, flex: 1 }}>{desc}</p>
+        {item.last_test && !item.last_test.ok && (
+          <div style={{ fontSize: 11.5, color: '#F05252', lineHeight: 1.4 }}>{item.last_test.detail}</div>
+        )}
+        {!isSoon && (
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" className={item.configured ? 'hv' : 'btnp'} onClick={() => onConfigure(item)}
+              style={{ flex: 1, padding: '7px 10px', borderRadius: 7, border: item.configured ? '1px solid var(--line)' : 0, background: item.configured ? 'var(--card)' : 'var(--elev)', color: 'var(--fg)', fontWeight: 500, fontSize: 12 }}>
+              {item.configured ? L('Editar', 'Edit') : L('Configurar', 'Configure')}
+            </button>
+            {item.configured && onTest && (
+              <button type="button" className="hv" disabled={testing} onClick={() => onTest(item)} style={{ padding: '7px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+                {testing ? '…' : L('Probar', 'Test')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ padding: '14px 18px', borderBottom: last ? 0 : '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8, opacity: isSoon ? 0.65 : 1 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <span className="mono" style={{ width: 34, height: 34, borderRadius: 9, display: 'grid', placeItems: 'center', background: tint(b.color, 0.16), color: b.color, fontWeight: 700, fontSize: 12, flex: 'none' }}>{b.letter}</span>
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 600, fontSize: 14 }}>{item.name}</span>
+            <IntegrationStatusPill status={item.status} />
+            {item.legacy_keychain && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'rgba(210,153,34,.14)', color: '#D29922' }}>{L('llavero antiguo', 'legacy keychain')}</span>}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+            {desc}{item.url ? ` · ${item.url}` : item.account_id ? ` · ${L('Cuenta', 'Account')} #${item.account_id}` : ''}
+          </div>
+        </div>
+        {!isSoon && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {item.configured && onTest && (
+              <button type="button" className="hv" disabled={testing} onClick={() => onTest(item)} style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+                {testing ? L('Probando…', 'Testing…') : item.status === 'error' ? L('Reintentar', 'Retry') : L('Probar', 'Test')}
+              </button>
+            )}
+            <button type="button" className={item.configured ? 'hv' : 'btnp'} onClick={() => onConfigure(item)}
+              style={{ padding: '6px 11px', borderRadius: 7, border: item.configured ? '1px solid var(--line)' : 0, background: item.configured ? 'transparent' : 'var(--acc)', color: item.configured ? 'var(--fg)' : 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
+              {item.legacy_keychain ? L('Guardar aquí', 'Save here') : item.configured ? L('Editar', 'Edit') : L('Configurar', 'Configure')}
+            </button>
+            {item.configured && onRemove && (
+              <button type="button" className="hv" onClick={() => onRemove(item)} style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>
+                {L('Quitar', 'Remove')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {item.last_test && (
+        <div role={item.last_test.ok ? 'status' : 'alert'} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 8, fontSize: 12, border: `1px solid ${item.last_test.ok ? 'rgba(47,182,124,.35)' : 'rgba(240,82,82,.4)'}`, background: item.last_test.ok ? 'rgba(47,182,124,.08)' : 'rgba(240,82,82,.08)', color: item.last_test.ok ? '#2FB67C' : '#F05252' }}>
+          <span style={{ flex: 1 }}>{L('Última prueba', 'Last test')}: {item.last_test.detail}</span>
+          {!item.last_test.ok && onTest && (
+            <button type="button" className="hv" disabled={testing} onClick={() => onTest(item)} style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 11.5 }}>
+              {L('Reintentar', 'Retry')}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Consola de resultado reutilizable (Acciones nativas + Acciones propias) ──
+
+export function ResultConsole({ cmd, result, running, onCopy, onClose, onOpenArtifact, prefix = '$', idleHint }) {
+  const { L } = useT()
+  const hint = idleHint ?? L('# pulsa «Ejecutar» para lanzar la acción', '# click “Run” to execute this action')
+  const timedOut = result && result.exit_code === null && /tiempo l[ií]mite|timed out/i.test(result.stderr || '')
+  const ok = !!result?.ok
+  const statusLabel = running ? L('Ejecutando…', 'Running…') : !result ? L('Sin ejecutar', 'Not run') : timedOut ? L('Tiempo agotado', 'Timed out') : ok ? L('Correcto', 'Success') : L('Falló', 'Failed')
+  const statusColor = running ? 'var(--muted)' : !result ? 'var(--muted)' : timedOut ? '#D29922' : ok ? '#2FB67C' : '#F05252'
+  const statusBg = running ? 'var(--card)' : !result ? 'var(--card)' : timedOut ? 'rgba(210,153,34,.14)' : ok ? 'rgba(47,182,124,.14)' : 'rgba(240,82,82,.14)'
+
+  const summary = result ? Object.fromEntries(Object.entries(result).filter(([k]) => !['stdout', 'stderr', 'command', 'id', 'type', 'at', 'ok', 'exit_code', 'duration_ms', 'artifact'].includes(k))) : null
+  const json = summary && Object.keys(summary).length ? JSON.stringify(summary, null, 2).split('\n') : []
+  const text = result ? [result.stdout, result.stderr].filter(Boolean).join('\n').split('\n').filter((l, i, a) => l || i < a.length - 1) : []
+  const duration = result?.duration_ms != null ? (result.duration_ms >= 1000 ? `${(result.duration_ms / 1000).toFixed(1)} s` : `${result.duration_ms} ms`) : null
+
+  return (
+    <div style={{ border: '1px solid var(--line)', borderRadius: 9, overflow: 'hidden', background: 'var(--bg)' }}>
+      <div className="mono" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderBottom: '1px solid var(--line)', background: 'var(--elev)', fontSize: 11, color: 'var(--muted)', flexWrap: 'wrap' }}>
+        <span style={{ padding: '2px 7px', borderRadius: 4, background: statusBg, color: statusColor, fontWeight: 600 }}>{statusLabel}</span>
+        {result && !running && result.exit_code != null && <span>{L('código', 'exit')} {result.exit_code}</span>}
+        {duration && !running && <span>{duration}</span>}
+        {cmd && <span className="trunc" style={{ flex: 1, minWidth: 120, color: 'var(--muted)' }} title={cmd}>{prefix} {cmd}</span>}
+        {result?.artifact && onOpenArtifact && !running && (
+          <button type="button" className="hv" onClick={() => onOpenArtifact(result.artifact)} style={{ padding: '3px 9px', borderRadius: 6, border: '1px solid rgba(124,124,240,.45)', color: 'var(--acc)', fontWeight: 500 }}>
+            {L('Ver artefacto ↗', 'View artifact ↗')}
+          </button>
+        )}
+        {result && !running && onCopy && (
+          <button type="button" className="hv" onClick={() => onCopy([...text, ...json].join('\n'))} style={{ padding: '2px 8px', borderRadius: 5, border: '1px solid var(--line)' }}>{L('Copiar', 'Copy')}</button>
+        )}
+        {onClose && (
+          <button type="button" className="hv" onClick={onClose} aria-label={L('Cerrar resultado', 'Close output')} style={{ width: 22, height: 22, borderRadius: 5, display: 'grid', placeItems: 'center' }}>
+            <Icon name="close" size={12} stroke={2} />
+          </button>
+        )}
+      </div>
+      <div className="mono" style={{ padding: '10px 14px', fontSize: 12, lineHeight: 1.65, maxHeight: 300, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+        {running && <div style={{ color: 'var(--muted)' }}>{L('ejecutando…', 'running…')}</div>}
+        {!running && !result && <div style={{ color: 'var(--muted)' }}>{hint}</div>}
+        {!running && result && <>
+          {text.map((l, i) => <div key={`t${i}`} style={{ color: result.stderr && !result.stdout ? '#F05252' : 'var(--fg)' }}>{l || ' '}</div>)}
+          {text.length > 0 && json.length > 0 && <div>&nbsp;</div>}
+          {json.map((l, i) => <div key={`j${i}`}>{jsonToks(l).map((tk, j) => <span key={j} style={{ color: tk.c }}>{tk.t}</span>)}</div>)}
+          {!text.length && !json.length && <div style={{ color: 'var(--muted)' }}>{L('(sin salida)', '(no output)')}</div>}
+        </>}
+      </div>
+    </div>
+  )
+}
+
+// ── Fila de regla «palabras → grupo» y chips de exclusión ───────────────────
+
+export function ChipInput({ chips, onChange, placeholder, danger = false }) {
+  const { L } = useT()
+  const [draft, setDraft] = useState('')
+  const add = () => {
+    const v = draft.trim()
+    if (!v) return
+    if (!chips.some((c) => c.toLowerCase() === v.toLowerCase())) onChange([...chips, v])
+    setDraft('')
+  }
+  const onKey = (e) => {
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() }
+    else if (e.key === 'Backspace' && !draft && chips.length) onChange(chips.slice(0, -1))
+  }
+  const chipBg = danger ? 'rgba(240,82,82,.12)' : 'var(--elev)'
+  const chipFg = danger ? '#F05252' : 'var(--fg)'
+  const chipBorder = danger ? 'rgba(240,82,82,.35)' : 'var(--line)'
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5, padding: '5px 8px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--bg)', minHeight: 34 }}>
+      {chips.map((c) => (
+        <span key={c} className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, padding: '2px 7px', borderRadius: 5, background: chipBg, color: chipFg, border: `1px solid ${chipBorder}` }}>
+          {c}
+          <button type="button" onClick={() => onChange(chips.filter((x) => x !== c))} aria-label={L(`Quitar ${c}`, `Remove ${c}`)} style={{ color: 'inherit', opacity: 0.75, fontSize: 13, lineHeight: 1 }}>×</button>
+        </span>
+      ))}
+      <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} onBlur={add} placeholder={placeholder ?? L('palabra + Enter', 'word + Enter')}
+        style={{ flex: '1 1 110px', minWidth: 90, border: 0, outline: 'none', background: 'transparent', fontSize: 12, padding: '2px 3px' }} />
+    </div>
+  )
+}

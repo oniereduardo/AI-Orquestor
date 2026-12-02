@@ -1,0 +1,301 @@
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import { LiveProvider, ToastProvider, useData, useLive } from './lib/live'
+import { SettingsProvider, useSettings } from './lib/settings'
+import { ConfirmProvider } from './components/Confirm'
+import { projectColor, tint } from './lib/util'
+import { useT } from './lib/i18n'
+import { initialsOf } from './components/Shared'
+import Icon from './components/Icons'
+import Notifier from './components/Notifier'
+
+// Carga diferida por vista para mantener el bundle principal ligero (< 500 KB).
+const Dashboard = lazy(() => import('./views/Dashboard'))
+const Tasks = lazy(() => import('./views/Tasks'))
+const Agents = lazy(() => import('./views/Agents'))
+const Repo = lazy(() => import('./views/Repo'))
+const Docs = lazy(() => import('./views/Docs'))
+const Artifacts = lazy(() => import('./views/Artifacts'))
+const Skills = lazy(() => import('./views/Skills'))
+const Mcps = lazy(() => import('./views/Mcps'))
+const Network = lazy(() => import('./views/Network'))
+const Actions = lazy(() => import('./views/Actions'))
+const Settings = lazy(() => import('./views/Settings'))
+const Onboarding = lazy(() => import('./components/Onboarding'))
+const Palette = lazy(() => import('./components/Palette'))
+
+const VIEWS = {
+  dashboard: { label: 'Dashboard', title: 'Dashboard', icon: 'dash', C: Dashboard, noCount: true },
+  tasks: { label: 'Tablero de tareas', title: 'Tablero de orquestación', icon: 'board', C: Tasks },
+  agents: { label: 'Agentes', title: 'Agentes', icon: 'users', C: Agents, fill: true },
+  repo: { label: 'Repositorio', title: 'Repositorio', icon: 'git', C: Repo, noCount: true },
+  docs: { label: 'Guías y reglas', title: 'Guías y reglas', icon: 'doc', C: Docs, fill: true },
+  artifacts: { label: 'Artefactos', title: 'Artefactos', icon: 'archive', C: Artifacts, fill: true },
+  skills: { label: 'Habilidades', title: 'Habilidades globales', icon: 'spark', C: Skills },
+  mcp: { label: 'MCPs y conectores', title: 'MCPs y conectores', icon: 'plug', C: Mcps },
+  network: { label: 'Red de casos de uso', title: 'Red de casos de uso', icon: 'network', C: Network, fill: true },
+  actions: { label: 'Acciones', title: 'Acciones', icon: 'bolt', C: Actions },
+  settings: { label: 'Ajustes', title: 'Ajustes', icon: 'gear', C: Settings, bottom: true },
+}
+
+function usePersisted(key, initial) {
+  const [v, setV] = useState(() => {
+    try { const s = localStorage.getItem(key); return s !== null ? JSON.parse(s) : initial } catch { return initial }
+  })
+  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* sin storage */ } }, [key, v])
+  return [v, setV]
+}
+
+function parseHash() {
+  const [view, ...rest] = (typeof window !== 'undefined' ? window.location.hash : '').replace(/^#\/?/, '').split('/')
+  return { view: VIEWS[view] ? view : 'dashboard', arg: decodeURIComponent(rest.join('/')) }
+}
+
+function ViewFallback() {
+  return (
+    <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="skel" style={{ height: 34, width: '36%' }} />
+      <div className="skel" style={{ height: 140 }} />
+      <div className="skel" style={{ height: 140 }} />
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <SettingsProvider>
+      <ToastProvider>
+        <LiveProvider>
+          <ConfirmProvider>
+            <Shell />
+          </ConfirmProvider>
+        </LiveProvider>
+      </ToastProvider>
+    </SettingsProvider>
+  )
+}
+
+export function Shell() {
+  const [route, setRoute] = useState(parseHash)
+  const [theme, setTheme] = usePersisted('theme', typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+  const [project, setProject] = usePersisted('project', 'all')
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const p = url.searchParams.get('project')
+    if (p) {
+      setProject(p)
+      url.searchParams.delete('project')
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+    }
+  }, [setProject])
+  const [projMenu, setProjMenu] = useState(false)
+  const [pal, setPal] = useState(false)
+  const [crumb, setCrumb] = useState('')
+  const [obOpen, setObOpen] = useState(false)
+  const live = useLive()
+  const { settings, loaded, update: updateSettings } = useSettings()
+  const { t, L } = useT()
+  // Idioma del documento: lectores de pantalla, corrector y formatos del navegador.
+  useEffect(() => { document.documentElement.lang = settings.language === 'en' ? 'en' : 'es' }, [settings.language])
+  const offline = !!live.offline
+
+  useEffect(() => {
+    const on = () => setRoute(parseHash())
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  useEffect(() => { document.documentElement.classList.toggle('light', theme === 'light') }, [theme])
+  useEffect(() => {
+    const onKey = (e) => {
+      const k = (e.key || '').toLowerCase()
+      if ((e.metaKey || e.ctrlKey) && k === 'k') { e.preventDefault(); setPal((p) => !p) }
+      if (k === 'escape') { setPal(false); setProjMenu(false) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const go = useCallback((view, arg, proj) => {
+    if (proj) setProject(proj)
+    window.location.hash = `#/${view}${arg ? '/' + encodeURIComponent(arg) : ''}`
+  }, [setProject])
+
+  const { data: rawProjects } = useData('/api/projects', ['project', 'task'])
+  const { data: docs } = useData('/api/docs', ['doc'])
+  const { data: artifacts } = useData('/api/artifacts', ['artifact'])
+  const { data: agentsData } = useData('/api/agents', ['agent', 'message', 'settings'])
+  const { data: skills } = useData('/api/skills', [])
+  const { data: mcps } = useData('/api/mcps', ['mcp'])
+  const { data: customActionsData } = useData('/api/custom-actions', ['action'])
+
+  const allProjects = useMemo(() => (rawProjects ?? []).map((p, i) => {
+    const color = projectColor(p, i)
+    return { ...p, color, tint: tint(color, 0.14), short: p.name.replace(/_/g, ' ') }
+  }), [rawProjects])
+  const hiddenKey = (settings.hidden_projects ?? []).join('|')
+  const projects = useMemo(() => allProjects.filter((p) => !hiddenKey.split('|').includes(p.id)), [allProjects, hiddenKey])
+  const byId = useMemo(() => Object.fromEntries(projects.map((p) => [p.id, p])), [projects])
+  useEffect(() => { if (project !== 'all' && rawProjects && !byId[project]) setProject('all') }, [byId, project, rawProjects, setProject])
+  const showOb = obOpen || (loaded && settings.onboarded === false)
+  const cur = project !== 'all' && byId[project] ? byId[project] : { name: t('Todos los proyectos'), color: '#8B93A1' }
+  const active = (p) => Object.entries(p.task_counts ?? {}).reduce((n, [k, v]) => n + (k === 'done' ? 0 : v), 0)
+  const activeAll = projects.reduce((n, p) => n + active(p), 0)
+
+  const configuredAgents = useMemo(() => (agentsData?.agents ?? []).filter((a) => a.configured !== false), [agentsData])
+  const onlineAgents = configuredAgents.filter((a) => a.presence === 'online').length
+  const counts = {
+    tasks: project === 'all' ? activeAll : active(byId[project] ?? {}),
+    agents: agentsData ? configuredAgents.length : '–',
+    docs: docs?.length ?? '–',
+    artifacts: artifacts ? artifacts.filter((a) => a.project_id === 'general' || (byId[a.project_id] && (project === 'all' || a.project_id === project))).length : '–',
+    skills: skills?.length ?? '–',
+    mcp: mcps?.servers?.length ?? '–',
+    actions: 8 + (customActionsData?.actions?.length ?? 0),
+  }
+  const view = VIEWS[route.view]
+  const View = view.C
+  const ctx = { project, projects, allProjects, byId, configuredAgents, go, arg: route.arg, setCrumb, openOnboarding: () => setObOpen(true), theme, setTheme }
+  const offMin = offline ? Math.max(1, Math.round((Date.now() - live.offline.since) / 60000)) : 0
+  const backendHost = (settings.backend_url || 'http://127.0.0.1:8000').replace(/^https?:\/\//, '')
+
+  return (
+    <div className={`orch orch-shell ${theme === 'light' ? 'light' : ''} ${settings.density === 'compact' ? 'compact' : ''}`} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', position: 'relative' }}>
+      {/* ===== Sidebar ===== */}
+      <aside style={{ flex: '1 1 240px', maxWidth: 240, minWidth: 240, background: 'var(--card)', borderRight: '1px solid var(--line)', display: 'flex', flexDirection: 'column', overflowY: 'auto', zIndex: 20 }}>
+        <div style={{ padding: 12, borderBottom: '1px solid var(--line)', position: 'relative' }}>
+          <button className="hv" onClick={() => setProjMenu((m) => !m)} aria-label={t('Seleccionar proyecto')} aria-expanded={projMenu} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--elev)' }}>
+            <span style={{ width: 22, height: 22, borderRadius: 6, display: 'grid', placeItems: 'center', background: tint(cur.color, 0.16), color: cur.color, flex: 'none' }}><Icon name="hex" size={13} stroke={2.2} /></span>
+            <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, flex: 1 }}>
+              <span style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.04em', textTransform: 'uppercase' }}>{t('Proyecto')}</span>
+              <span className="trunc" style={{ fontWeight: 600, fontSize: 13, maxWidth: 150 }}>{project === 'all' ? t('Todos los proyectos') : cur.name}</span>
+            </span>
+            <Icon name="chevron" size={14} stroke={2} style={{ color: 'var(--muted)' }} />
+          </button>
+          {projMenu && (
+            <div className="pop" style={{ position: 'absolute', left: 12, right: 12, top: 62, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: 6, boxShadow: '0 18px 48px rgba(0,0,0,.35)', zIndex: 40 }}>
+              {[{ id: 'all', name: t('Todos los proyectos'), color: '#8B93A1', n: activeAll }].concat(projects.map((p) => ({ ...p, n: active(p) }))).map((o) => (
+                <button key={o.id} className={`hv ${project === o.id ? 'nav on' : ''}`} onClick={() => { setProject(o.id); setProjMenu(false) }} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 6, textAlign: 'left' }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: o.color, flex: 'none' }} />
+                  <span style={{ flex: 1 }}>{o.name}</span>
+                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{o.n} {L('activas', 'active')}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <nav style={{ padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: 2 }} aria-label={t('Secciones')}>
+          <div style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '6px 10px' }}>{t('Orquestador')}</div>
+          {Object.entries(VIEWS).filter(([, v]) => !v.bottom).map(([id, v]) => (
+            <button key={id} className={`nav hv ${route.view === id ? 'on' : ''}`} onClick={() => go(id)} aria-current={route.view === id ? 'page' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+              <Icon name={v.icon} />
+              <span style={{ flex: 1 }}>{t(v.label)}</span>
+              {id === 'network'
+                ? <span className="mono" style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--elev)', color: 'var(--acc)' }}>NEW</span>
+                : !v.noCount && <span className="mono" style={{ fontSize: 11 }}>{counts[id]}</span>}
+            </button>
+          ))}
+        </nav>
+
+        <div style={{ padding: '4px 8px' }}>
+          <div style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '6px 10px' }}>{t('Atajos')}</div>
+          <button className="hv" onClick={() => setPal(true)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+            <Icon name="search" />
+            <span style={{ flex: 1 }}>Command palette</span>
+            <span className="mono" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)' }}>⌘K</span>
+          </button>
+        </div>
+
+        <div style={{ marginTop: 'auto', padding: '4px 8px 8px' }}>
+          <button className={`nav hv ${route.view === 'settings' ? 'on' : ''}`} onClick={() => go('settings')} aria-current={route.view === 'settings' ? 'page' : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+            <Icon name="gear" /><span style={{ flex: 1 }}>{t('Ajustes')}</span>
+          </button>
+        </div>
+        <button type="button" className="hv" onClick={() => go('agents')} style={{ padding: 12, borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+              {configuredAgents.slice(0, 4).map((a, idx) => (
+                <span key={a.name} className="mono" style={{ width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 700, background: tint(a.color || '#8B93A1', 0.22), color: a.color || '#8B93A1', border: '1.5px solid var(--card)', marginLeft: idx ? -6 : 0 }}>
+                  {initialsOf(a.name)}
+                </span>
+              ))}
+              {!configuredAgents.length && <span className={live.connected && !live.paused ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: live.connected ? (live.paused ? '#8B93A1' : '#2FB67C') : '#F05252' }} />}
+            </span>
+            <span className="trunc" style={{ fontSize: 11.5, fontWeight: 500, flex: 1 }}>
+              {offline ? t('Sin conexión') : configuredAgents.length ? L(`${onlineAgents} de ${configuredAgents.length} en línea`, `${onlineAgents} of ${configuredAgents.length} online`) : t('Sin agentes')}
+            </span>
+            <span className={live.connected && !live.paused && !offline ? 'pulse' : ''} style={{ width: 6, height: 6, borderRadius: '50%', background: offline ? '#F05252' : live.paused ? '#8B93A1' : '#2FB67C', flex: 'none' }} />
+          </div>
+          <div className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }} title={live.lastEvent}>{live.lastEvent}</div>
+        </button>
+      </aside>
+
+      {/* ===== Main ===== */}
+      <main style={{ flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <header style={{ minHeight: 56, display: 'flex', alignItems: 'center', gap: 12, padding: '8px 20px', borderBottom: '1px solid var(--line)', background: 'var(--bg)', flexWrap: 'wrap', zIndex: 15, flex: 'none' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0, flex: 1 }}>
+            <h1 style={{ margin: 0, fontSize: 15, fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap' }}>{t(view.title)}</h1>
+            <span className="mono trunc" style={{ fontSize: 11.5, color: 'var(--muted)' }}>{crumb}</span>
+          </div>
+          <button className="hv" onClick={() => setPal(true)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)', color: 'var(--muted)', minWidth: 220 }}>
+            <Icon name="search" size={14} stroke={2} />
+            <span style={{ flex: 1, textAlign: 'left' }}>{t('Buscar o saltar a…')}</span>
+            <span className="mono" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)' }}>⌘K</span>
+          </button>
+          <button className="hv" onClick={() => live.setPaused((p) => !p)} aria-label={t('Pausar o reanudar actualización en vivo')} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)' }}>
+            <span className={live.connected && !live.paused ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: offline ? '#F05252' : !live.connected || live.paused ? '#8B93A1' : '#2FB67C' }} />
+            <span className="mono" style={{ fontSize: 11.5 }}>{offline ? t('Sin conexión') : !live.connected ? t('Conectando…') : live.paused ? t('Pausado') : `${t('En vivo')} · ${live.transport === 'sse' ? 'SSE' : live.pollS + 's'}`}</span>
+          </button>
+          <div role="radiogroup" aria-label={t('Idioma')} title={L('Idioma de la interfaz', 'Interface language')} style={{ display: 'flex', padding: 2, borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)', height: 32, boxSizing: 'border-box' }}>
+            {[['es', 'ES', 'Español'], ['en', 'EN', 'English']].map(([code, label, name]) => {
+              const on = (settings.language === 'en' ? 'en' : 'es') === code
+              return (
+                <button key={code} type="button" role="radio" aria-checked={on} aria-label={name} className={`mono ${on ? '' : 'hv'}`}
+                  onClick={() => { if (!on) updateSettings({ language: code }).catch(() => {}) }}
+                  style={{ padding: '0 9px', borderRadius: 5, fontSize: 11.5, fontWeight: on ? 600 : 400, background: on ? 'var(--elev)' : 'transparent', color: on ? 'var(--fg)' : 'var(--muted)' }}>{label}</button>
+              )
+            })}
+          </div>
+          <button className="hv" onClick={() => setTheme((t2) => (t2 === 'light' ? 'dark' : 'light'))} aria-label={t('Cambiar entre modo oscuro y claro')} style={{ width: 32, height: 32, display: 'grid', placeItems: 'center', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)' }}>
+            <Icon name={theme === 'light' ? 'moon' : 'sun'} size={15} stroke={2} />
+          </button>
+        </header>
+        {offline && (
+          <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px', background: 'rgba(240,82,82,.08)', borderBottom: '1px solid rgba(240,82,82,.35)', flexWrap: 'wrap' }}>
+            <span style={{ width: 28, height: 28, borderRadius: 7, display: 'grid', placeItems: 'center', background: 'rgba(240,82,82,.16)', color: '#F05252', flex: 'none' }}><Icon name="wifiOff" size={15} stroke={2} /></span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 260 }}>
+              <span style={{ fontWeight: 600 }}>{t('Sin conexión con el orquestador')}</span>
+              <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                {L(
+                  `Estás viendo el último estado conocido (hace ${offMin} min). Las ediciones y ejecuciones quedan bloqueadas hasta reconectar. Arráncalo con `,
+                  `Showing the last known state (${offMin}m ago). Edits and runs are locked until reconnected. Start it with `
+                )}
+                <span className="mono">~/.ai-orchestrator/start.sh</span>.
+              </span>
+            </div>
+            <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', padding: '3px 8px', borderRadius: 5, border: '1px solid var(--line)', background: 'var(--card)' }}>{backendHost} · ECONNREFUSED</span>
+            <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+              {live.reconnecting
+                ? L(`intento ${live.offline.attempt + 1}…`, `attempt ${live.offline.attempt + 1}…`)
+                : L(`intento ${live.offline.attempt} · reintento en ${live.offline.retryIn}s`, `attempt ${live.offline.attempt} · retry in ${live.offline.retryIn}s`)}
+            </span>
+            <button className="btnp" onClick={live.retryNow} disabled={live.reconnecting} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: '#F05252', color: '#0B0D11', fontWeight: 500, opacity: 1 }}>
+              {live.reconnecting && <span className="spin" style={{ width: 11, height: 11, borderRadius: '50%', border: '2px solid currentColor', borderTopColor: 'transparent' }} />}
+              {live.reconnecting ? t('Reconectando') : t('Reintentar ahora')}
+            </button>
+          </div>
+        )}
+        <div className={`content-scroll ${view.fill ? 'fill' : ''} ${offline && route.view !== 'settings' ? 'stale' : ''}`} aria-busy={offline || undefined}>
+          <Suspense fallback={<ViewFallback />}>
+            <View key={route.view} {...ctx} />
+          </Suspense>
+        </div>
+      </main>
+
+      <Notifier go={go} />
+      <Suspense fallback={null}>
+        {pal && <Palette onClose={() => setPal(false)} go={go} byId={byId} />}
+        {showOb && <Onboarding onClose={() => setObOpen(false)} projects={allProjects} go={go} />}
+      </Suspense>
+    </div>
+  )
+}
