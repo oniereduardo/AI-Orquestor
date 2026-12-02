@@ -111,10 +111,21 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
     return () => window.removeEventListener('keydown', onKey)
   }, [form, arg])
 
+  const [dragId, setDragId] = useState(null)
+  const [dragCol, setDragCol] = useState(null)
+  const [droppedId, setDroppedId] = useState(null)
+
   const drop = async (e, col) => {
+    e.preventDefault()
     const id = Number(e.dataTransfer.getData('text/task'))
+    setDragId(null)
+    setDragCol(null)
     const t = tasks.find((x) => x.id === id)
-    if (t && !col.statuses.includes(t.status)) await api.patch(`/api/tasks/${id}`, { status: COLUMN_TARGET[col.id], note: L('Movida desde el tablero', 'Moved from board') })
+    if (t && !col.statuses.includes(t.status)) {
+      setDroppedId(id)
+      setTimeout(() => setDroppedId((cur) => (cur === id ? null : cur)), 380)
+      await api.patch(`/api/tasks/${id}`, { status: COLUMN_TARGET[col.id], note: L('Movida desde el tablero', 'Moved from board') })
+    }
   }
 
   const selStyle = { ...inputStyle, width: 'auto', padding: '5px 9px', fontSize: 12, background: 'var(--card)' }
@@ -216,18 +227,35 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
         <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto', paddingBottom: 4 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(250px, 1fr))', gap: 12, minWidth: 1040, alignItems: 'start' }}>
             {columns.map((col) => (
-              <div key={col.id} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(e, col)} style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, display: 'flex', flexDirection: 'column', minHeight: 420 }}>
+              <div
+                key={col.id}
+                className={`kanban-col ${dragCol === col.id ? 'drop-over' : ''}`}
+                onDragOver={(e) => { e.preventDefault(); if (dragCol !== col.id) setDragCol(col.id) }}
+                onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragCol((c) => (c === col.id ? null : c)) }}
+                onDrop={(e) => drop(e, col)}
+                style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, display: 'flex', flexDirection: 'column', minHeight: 420 }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: col.color }} />
                   <span className="mono" style={{ fontSize: 11, letterSpacing: '.05em', textTransform: 'uppercase', fontWeight: 500 }}>{columnLabel(col.id, lang)}</span>
                   <span className="mono tnum" style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto', padding: '0 6px', borderRadius: 4, background: 'var(--elev)' }}>{data ? <CountUp value={col.tasks.length} duration={280} /> : '–'}</span>
                 </div>
-                <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 'calc(100vh - 230px)', overflowY: 'auto' }}>
+                <div className="scroll-shadows" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 'calc(100vh - 230px)', overflowY: 'auto' }}>
                   {!data && Array.from({ length: 3 }).map((_, i) => <div key={i} className="skel" style={{ height: 92 }} />)}
-                  {col.tasks.map((t) => {
+                  {col.tasks.map((t, idx) => {
                     const isChecked = selected.has(t.id)
+                    const stagger = tasks.length <= 60 ? 'stagger-item' : ''
                     return (
-                      <button key={t.id} draggable={!selecting} onDragStart={(e) => e.dataTransfer.setData('text/task', String(t.id))} className={`card ${flashing(t)} ${parseInt(arg, 10) === t.id || isChecked ? 'is-selected' : ''}`} aria-current={parseInt(arg, 10) === t.id || undefined} onClick={() => open(t)} style={{ textAlign: 'left', width: '100%', background: 'var(--bg)', border: `1px solid ${isChecked ? 'var(--acc)' : 'var(--line)'}`, borderRadius: 8, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <button
+                        key={t.id}
+                        draggable={!selecting}
+                        onDragStart={(e) => { e.dataTransfer.setData('text/task', String(t.id)); setDragId(t.id) }}
+                        onDragEnd={() => { setDragId(null); setDragCol(null) }}
+                        className={`card ${stagger} ${flashing(t)} ${dragId === t.id ? 'is-dragging' : ''} ${droppedId === t.id ? 'just-dropped' : ''} ${parseInt(arg, 10) === t.id || isChecked ? 'is-selected' : ''}`}
+                        aria-current={parseInt(arg, 10) === t.id || undefined}
+                        onClick={() => open(t)}
+                        style={{ '--i': idx, textAlign: 'left', width: '100%', background: 'var(--bg)', border: `1px solid ${isChecked ? 'var(--acc)' : 'var(--line)'}`, borderRadius: 8, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}
+                      >
                         <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                           {selecting && <input type="checkbox" checked={isChecked} onChange={() => {}} aria-label={L(`Seleccionar ${t.ref}`, `Select ${t.ref}`)} style={{ accentColor: 'var(--acc)', pointerEvents: 'none' }} />}
                           <ProjBadge p={t.p} />

@@ -6,7 +6,7 @@ import { ConfirmProvider } from './components/Confirm'
 import { projectColor, tint } from './lib/util'
 import { useT } from './lib/i18n'
 import { usePresence } from './lib/motion'
-import { AgentLogo, CountUp, initialsOf } from './components/Shared'
+import { AgentLogo, CountUp, GlassTip, initialsOf } from './components/Shared'
 import { Btn } from './components/Form'
 import Icon from './components/Icons'
 import Notifier from './components/Notifier'
@@ -234,36 +234,47 @@ export function Shell() {
         </div>
 
         <nav style={{ padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: 2 }} aria-label={t('Secciones')}>
-          {Object.entries(VIEWS).filter(([, v]) => !v.bottom).map(([id, v]) => (
-            <button key={id} className={`nav hv ${route.view === id ? 'on' : ''}`} onClick={() => go(id)} aria-current={route.view === id ? 'page' : undefined} title={collapsed ? `${t(v.label)}${!v.noCount && counts[id] != null ? ` · ${counts[id]}` : ''}` : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
-              {collapsed && <Liquid />}
-              <Icon name={v.icon} />
-              <span className="side-label" style={{ flex: 1 }}>{t(v.label)}</span>
-              {collapsed ? null : id === 'network'
-                ? <span className="mono" style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--elev)', color: 'var(--acc)' }}>NEW</span>
-                : !v.noCount && <span className="mono tnum" style={{ fontSize: 11 }}><CountUp value={counts[id]} duration={260} /></span>}
-            </button>
-          ))}
+          {Object.entries(VIEWS).filter(([, v]) => !v.bottom).map(([id, v]) => {
+            const tip = `${t(v.label)}${!v.noCount && counts[id] != null ? ` · ${counts[id]}` : ''}`
+            return (
+              <GlassTip key={id} text={tip} placement="right" disabled={!collapsed}>
+                <button className={`nav hv ${route.view === id ? 'on' : ''}`} onClick={() => go(id)} aria-current={route.view === id ? 'page' : undefined} aria-label={collapsed ? tip : undefined} title={collapsed ? tip : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+                  {collapsed && <Liquid />}
+                  <Icon name={v.icon} />
+                  <span className="side-label" style={{ flex: 1 }}>{t(v.label)}</span>
+                  {collapsed ? null : id === 'network'
+                    ? <span className="mono" style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--elev)', color: 'var(--acc)' }}>NEW</span>
+                    : !v.noCount && <span className="mono tnum" style={{ fontSize: 11 }}><CountUp value={counts[id]} duration={260} /></span>}
+                </button>
+              </GlassTip>
+            )
+          })}
         </nav>
 
         <div style={{ padding: '4px 8px' }}>
           <div className="side-label" style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '6px 10px' }}>{t('Atajos')}</div>
-          <button className="hv side-btn" onClick={() => setPal(true)} title={collapsed ? 'Command palette · ⌘K' : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
-            <Icon name="search" />
-            <span className="side-label" style={{ flex: 1 }}>Command palette</span>
-            <span className="mono side-label" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)' }}>⌘K</span>
-          </button>
+          <GlassTip text="Command palette · ⌘K" placement="right" disabled={!collapsed}>
+            <button className="hv side-btn" onClick={() => setPal(true)} aria-label={collapsed ? 'Command palette · ⌘K' : undefined} title={collapsed ? 'Command palette · ⌘K' : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+              <Icon name="search" />
+              <span className="side-label" style={{ flex: 1 }}>Command palette</span>
+              <span className="mono side-label" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)' }}>⌘K</span>
+            </button>
+          </GlassTip>
         </div>
 
         <div style={{ marginTop: 'auto', padding: '4px 8px 8px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <button type="button" className="hv side-btn" onClick={() => { setCollapsed((c) => !c); setProjMenu(false) }} aria-expanded={!collapsed}
-            title={collapsed ? L('Expandir menú (⌘B / Ctrl+B)', 'Expand menu (⌘B / Ctrl+B)') : L('Contraer menú (⌘B / Ctrl+B)', 'Collapse menu (⌘B / Ctrl+B)')}
-            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
-            <Icon name="sidebar" style={{ transform: collapsed ? 'scaleX(-1)' : undefined }} /><span className="side-label" style={{ flex: 1 }}>{L('Contraer menú', 'Collapse menu')}</span>
-          </button>
-          <button className={`nav hv ${route.view === 'settings' ? 'on' : ''}`} onClick={() => go('settings')} aria-current={route.view === 'settings' ? 'page' : undefined} title={collapsed ? t('Ajustes') : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
-            {collapsed && <Liquid />}<Icon name="gear" /><span className="side-label" style={{ flex: 1 }}>{t('Ajustes')}</span>
-          </button>
+          <GlassTip text={collapsed ? L('Expandir menú (⌘B / Ctrl+B)', 'Expand menu (⌘B / Ctrl+B)') : L('Contraer menú (⌘B / Ctrl+B)', 'Collapse menu (⌘B / Ctrl+B)')} placement="right" disabled={!collapsed}>
+            <button type="button" className="hv side-btn" onClick={() => { setCollapsed((c) => !c); setProjMenu(false) }} aria-expanded={!collapsed}
+              title={collapsed ? L('Expandir menú (⌘B / Ctrl+B)', 'Expand menu (⌘B / Ctrl+B)') : L('Contraer menú (⌘B / Ctrl+B)', 'Collapse menu (⌘B / Ctrl+B)')}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+              <Icon name="sidebar" style={{ transform: collapsed ? 'scaleX(-1)' : undefined }} /><span className="side-label" style={{ flex: 1 }}>{L('Contraer menú', 'Collapse menu')}</span>
+            </button>
+          </GlassTip>
+          <GlassTip text={t('Ajustes')} placement="right" disabled={!collapsed}>
+            <button className={`nav hv ${route.view === 'settings' ? 'on' : ''}`} onClick={() => go('settings')} aria-current={route.view === 'settings' ? 'page' : undefined} aria-label={collapsed ? t('Ajustes') : undefined} title={collapsed ? t('Ajustes') : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+              {collapsed && <Liquid />}<Icon name="gear" /><span className="side-label" style={{ flex: 1 }}>{t('Ajustes')}</span>
+            </button>
+          </GlassTip>
         </div>
         <button type="button" className="hv side-foot" onClick={() => go('agents')} title={collapsed ? (offline ? t('Sin conexión') : configuredAgents.length ? L(`${onlineAgents} de ${configuredAgents.length} en línea`, `${onlineAgents} of ${configuredAgents.length} online`) : t('Sin agentes')) : undefined} style={{ padding: 12, borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -285,12 +296,14 @@ export function Shell() {
       </aside>
 
       {/* Tirador en el borde de la barra: siempre visible, aunque el pie de la barra quede fuera de la vista. */}
-      <button type="button" className="side-handle" onClick={() => { setCollapsed((c) => !c); setProjMenu(false) }} aria-expanded={!collapsed}
-        aria-label={collapsed ? L('Expandir menú', 'Expand menu') : L('Contraer menú', 'Collapse menu')}
-        title={collapsed ? L('Expandir menú (⌘B / Ctrl+B)', 'Expand menu (⌘B / Ctrl+B)') : L('Contraer menú (⌘B / Ctrl+B)', 'Collapse menu (⌘B / Ctrl+B)')}
-        style={{ left: (collapsed ? 60 : 240) - 12 }}>
-        <Icon name="chevron" size={13} stroke={2.4} style={{ transform: collapsed ? 'rotate(-90deg)' : 'rotate(90deg)' }} />
-      </button>
+      <GlassTip text={collapsed ? L('Expandir menú (⌘B / Ctrl+B)', 'Expand menu (⌘B / Ctrl+B)') : L('Contraer menú (⌘B / Ctrl+B)', 'Collapse menu (⌘B / Ctrl+B)')} placement="right">
+        <button type="button" className="side-handle" onClick={() => { setCollapsed((c) => !c); setProjMenu(false) }} aria-expanded={!collapsed}
+          aria-label={collapsed ? L('Expandir menú', 'Expand menu') : L('Contraer menú', 'Collapse menu')}
+          title={collapsed ? L('Expandir menú (⌘B / Ctrl+B)', 'Expand menu (⌘B / Ctrl+B)') : L('Contraer menú (⌘B / Ctrl+B)', 'Collapse menu (⌘B / Ctrl+B)')}
+          style={{ left: (collapsed ? 60 : 240) - 12 }}>
+          <Icon name="chevron" size={13} stroke={2.4} style={{ transform: collapsed ? 'rotate(-90deg)' : 'rotate(90deg)' }} />
+        </button>
+      </GlassTip>
 
       {/* ===== Main ===== */}
       <main style={{ flex: '999 1 560px', minWidth: 0, position: 'relative', zIndex: 1, background: 'var(--bg)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -363,7 +376,9 @@ export function Shell() {
         <PairBanner />
         <div className={`content-scroll ${view.fill ? 'fill' : ''} ${offline && route.view !== 'settings' ? 'stale' : ''}`} aria-busy={offline || undefined}>
           <Suspense fallback={<ViewFallback />}>
-            <View key={route.view} {...ctx} />
+            <div key={route.view} className={`view-enter ${view.fill ? 'fill-view' : ''}`} style={view.fill ? { display: 'flex', flexDirection: 'column', minHeight: 0 } : undefined}>
+              <View {...ctx} />
+            </div>
           </Suspense>
         </div>
       </main>

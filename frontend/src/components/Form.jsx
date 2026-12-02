@@ -73,7 +73,7 @@ export function Modal({ title, kicker, onClose, children, footer, width = 620, l
           </span>
           <button type="button" className="hv" onClick={requestClose} aria-label={L('Cerrar', 'Close')} style={{ width: 28, height: 28, borderRadius: 7, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name="close" size={14} stroke={2} /></button>
         </div>
-        <div style={{ padding: 18, overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: 14 }}>{children}</div>
+        <div className="scroll-shadows" style={{ padding: 18, overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: 14 }}>{children}</div>
         {footer && <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderTop: '1px solid var(--line)', background: 'color-mix(in srgb, var(--elev) 65%, transparent)' }}>{footer}</div>}
       </div>
     </div>

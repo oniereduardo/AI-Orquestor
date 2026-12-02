@@ -7,7 +7,7 @@ import { buildMonthlyDraftPrompt } from '../lib/monthlyPrompt'
 import Icon from '../components/Icons'
 import { Btn } from '../components/Form'
 import Markdown from '../components/Markdown'
-import { CountUp, ErrorLine } from '../components/Shared'
+import { CopyBtn, CountUp, ErrorLine } from '../components/Shared'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import ArtifactEditor from '../components/ArtifactEditor'
 import BasecampModal from '../components/BasecampModal'
@@ -110,15 +110,15 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
           {examples > 0 && <button className="hv" onClick={async () => { const r = await api.del('/api/artifacts/seed-examples'); toast(L(`${r.deleted} artefactos de ejemplo eliminados`, `${r.deleted} sample artifacts removed`), 'DELETE /api/artifacts/seed-examples') }} style={{ padding: '3px 9px', borderRadius: 999, border: '1px dashed var(--line)', fontSize: 11, color: 'var(--muted)' }}>{L('Quitar ejemplos', 'Remove samples')}</button>}
           <span className="mono tnum" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)' }}><CountUp value={list.length} duration={260} /> {L('de', 'of')} <CountUp value={pool.length} duration={260} /> {L('artefactos', 'artifacts')}</span>
         </div>
-        <div style={{ flex: 1, overflowY: 'auto' }}>
+        <div className="scroll-shadows" style={{ '--scroll-bg': 'var(--bg)', flex: 1, overflowY: 'auto' }}>
           {error && <div style={{ padding: 16 }}><ErrorLine text={error} /></div>}
           {!data && Array.from({ length: 8 }).map((_, i) => <div key={i} className="skel" style={{ height: 50, margin: '8px 16px' }} />)}
-          {list.map((a) => {
+          {list.map((a, idx) => {
             const p = projOf(a.project_id)
             const k = kindOf(a.type, en)
             const on = sel && `${sel.project_id}/${sel.name}` === `${a.project_id}/${a.name}`
             return (
-              <div key={a.path} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0 12px 0 0', borderBottom: '1px solid var(--line)', background: on ? 'var(--elev)' : 'transparent', boxShadow: `inset 2px 0 0 ${on ? 'var(--acc)' : 'transparent'}` }}>
+              <div key={a.path} className={list.length <= 60 ? 'stagger-item' : undefined} style={{ '--i': idx, display: 'flex', alignItems: 'center', gap: 4, padding: '0 12px 0 0', borderBottom: '1px solid var(--line)', background: on ? 'var(--elev)' : 'transparent', boxShadow: `inset 2px 0 0 ${on ? 'var(--acc)' : 'transparent'}` }}>
                 <button className="hv" onClick={() => go('artifacts', `${a.project_id}/${a.name}`)} aria-current={on || undefined} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '11px 8px 11px 20px', textAlign: 'left', background: 'transparent' }}>
                   <span aria-hidden="true" style={{ width: 30, height: 36, borderRadius: 5, border: '1px solid var(--line)', background: 'var(--bg)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: 4, gap: 2, flex: 'none' }}>
                     <span style={{ height: 2, borderRadius: 1, background: 'var(--line)' }} /><span style={{ height: 2, width: '70%', borderRadius: 1, background: 'var(--line)' }} /><span style={{ height: 3, borderRadius: 1, background: k[1] }} />
@@ -219,7 +219,7 @@ function Preview({ a, p, go, toast, exportArt, isBusy, onEdit, onDelete, onBasec
             </Btn>
           )}
           {a.type === 'monthly' && <button className="hv" onClick={onBasecamp} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 7, border: '1px solid var(--line)' }}><Icon name="send" size={13} />{L('Publicar en Basecamp', 'Publish to Basecamp')}</button>}
-          <button className="hv" onClick={() => { try { navigator.clipboard.writeText(full?.raw ?? content) } catch { /* */ } toast(L('Markdown copiado', 'Markdown copied'), a.name) }} style={{ padding: '7px 11px', borderRadius: 7, color: 'var(--muted)' }}>{L('Copiar .md', 'Copy .md')}</button>
+          <CopyBtn onClick={() => { try { navigator.clipboard.writeText(full?.raw ?? content) } catch { /* */ } toast(L('Markdown copiado', 'Markdown copied'), a.name) }} label={L('Copiar .md', 'Copy .md')} style={{ padding: '7px 11px', borderRadius: 7, color: 'var(--muted)' }} />
           <button className="hv" onClick={onDelete} aria-label={L('Eliminar artefacto', 'Delete artifact')} title={L('Eliminar', 'Delete')} style={{ marginLeft: 'auto', padding: '7px 9px', borderRadius: 7, color: '#F05252' }}><Icon name="trash" size={14} /></button>
         </div>
       </div>

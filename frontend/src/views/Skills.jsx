@@ -45,8 +45,8 @@ export default function Skills({ arg, go, setCrumb }) {
       {error && <ErrorLine text={error} />}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12 }}>
         {!data && Array.from({ length: 9 }).map((_, i) => <div key={i} className="skel" style={{ height: 190 }} />)}
-        {list.map((s) => (
-          <div key={s.id} className="card" style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {list.map((s, idx) => (
+          <div key={s.id} className={`card ${list.length <= 60 ? 'stagger-item' : ''}`} style={{ '--i': idx, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ width: 28, height: 28, borderRadius: 7, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--acc)', flex: 'none' }}><Icon name="sparkOne" size={15} stroke={2} /></span>
               <span className="trunc" style={{ fontWeight: 600, fontSize: 13.5, flex: 1 }}>{s.name}</span>

@@ -133,7 +133,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: 12 }}>
         {!data && Array.from({ length: 3 }).map((_, i) => <div key={i} className="skel" style={{ height: 300 }} />)}
-        {(data?.projects ?? []).map((p) => {
+        {(data?.projects ?? []).map((p, idx) => {
           const meta = byId[p.id] ?? { color: '#8B93A1', short: p.name }
           const flags = []
           if (p.failing) flags.push({ t: L(`${p.failing} test fallido${p.failing === 1 ? '' : 's'}`, `${p.failing} failed test${p.failing === 1 ? '' : 's'}`), bg: 'rgba(240,82,82,.14)', fg: '#F05252' })
@@ -141,7 +141,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
           if (p.blocked) flags.push({ t: L(`${p.blocked} bloqueada${p.blocked === 1 ? '' : 's'}`, `${p.blocked} blocked`), bg: 'rgba(210,153,34,.14)', fg: '#D29922' })
           flags.push({ t: L(`${p.integrations} integraci${p.integrations === 1 ? 'ón' : 'ones'}`, `${p.integrations} integration${p.integrations === 1 ? '' : 's'}`), bg: 'var(--elev)', fg: 'var(--muted)' })
           return (
-            <div key={p.id} className="card" style={{ ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div key={p.id} className={`card ${(data?.projects?.length ?? 0) <= 60 ? 'stagger-item' : ''}`} style={{ '--i': idx, ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ width: 30, height: 30, borderRadius: 8, display: 'grid', placeItems: 'center', background: tint(meta.color, 0.16), color: meta.color, flex: 'none' }}><Icon name="hex" size={15} stroke={2} /></span>
                 <span style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>

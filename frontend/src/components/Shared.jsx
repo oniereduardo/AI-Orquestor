@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { jsonToks, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
-import { useCountUp, useReducedMotion, useShake } from '../lib/motion'
+import { useCountUp, useFlashSuccess, useReducedMotion, useShake } from '../lib/motion'
 import Icon from './Icons'
 
 // ── Primitivas compartidas (ComponentsNew.dc.html) ──────────────────────────
@@ -112,6 +112,60 @@ export function CountUp({ value, duration = 420, decimals = 0, animateOnMount = 
       : n.toLocaleString())
     : n
   return <span className={`tnum ${className}`.trim()} style={style}>{prefix}{text}{suffix}</span>
+}
+
+/** Botón de copiar con transición breve a check verde al confirmar. */
+export function CopyBtn({ onClick, label, copiedLabel, style, className = 'hv', size = 12 }) {
+  const { L } = useT()
+  const [ok, flash] = useFlashSuccess(1200)
+  const handle = (e) => {
+    onClick?.(e)
+    flash()
+  }
+  return (
+    <button type="button" className={className} onClick={handle} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: ok ? 'var(--ok)' : undefined, ...style }}>
+      <Icon name={ok ? 'check' : 'copy'} size={size} stroke={2} />
+      {ok ? (copiedLabel ?? L('Copiado', 'Copied')) : (label ?? L('Copiar', 'Copy'))}
+    </button>
+  )
+}
+
+/** Tooltip de vidrio flotante con retardo (~400 ms) y posición fixed para no recortarse en contenedores con overflow. */
+export function GlassTip({ text, placement = 'right', delay = 400, disabled = false, children }) {
+  const [pos, setPos] = useState(null)
+  const timer = useRef(null)
+  const show = (el) => {
+    if (disabled || !text || !el) return
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      const r = el.getBoundingClientRect()
+      if (placement === 'right') setPos({ left: r.right + 8, top: r.top + r.height / 2, tx: '0', ty: '-50%' })
+      else if (placement === 'top') setPos({ left: r.left + r.width / 2, top: r.top - 8, tx: '-50%', ty: '-100%' })
+      else setPos({ left: r.left + r.width / 2, top: r.bottom + 8, tx: '-50%', ty: '0' })
+    }, delay)
+  }
+  const hide = () => { clearTimeout(timer.current); setPos(null) }
+  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => { if (disabled) hide() }, [disabled])
+  return (
+    <>
+      <span
+        style={{ display: 'contents' }}
+        onMouseEnter={(e) => show(e.currentTarget.firstElementChild)}
+        onMouseLeave={hide}
+        onFocus={(e) => show(e.currentTarget.firstElementChild)}
+        onBlur={hide}
+        onClick={hide}
+      >
+        {children}
+      </span>
+      {pos && text && (
+        <span role="tooltip" className="glass-tip glass" style={{ left: pos.left, top: pos.top, '--tx': pos.tx, '--ty': pos.ty }}>
+          {text}
+        </span>
+      )}
+    </>
+  )
 }
 
 export function Switch({ on, onToggle, label, locked }) {
@@ -338,7 +392,7 @@ export function ResultConsole({ cmd, result, running, onCopy, onClose, onOpenArt
           </button>
         )}
         {result && !running && onCopy && (
-          <button type="button" className="hv" onClick={() => onCopy([...text, ...json].join('\n'))} style={{ padding: '2px 8px', borderRadius: 5, border: '1px solid var(--line)' }}>{L('Copiar', 'Copy')}</button>
+          <CopyBtn onClick={() => onCopy([...text, ...json].join('\n'))} style={{ padding: '2px 8px', borderRadius: 5, border: '1px solid var(--line)' }} />
         )}
         {onClose && (
           <button type="button" className="hv" onClick={onClose} aria-label={L('Cerrar resultado', 'Close output')} style={{ width: 22, height: 22, borderRadius: 5, display: 'grid', placeItems: 'center' }}>
