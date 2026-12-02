@@ -5,6 +5,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+### Corregido
+- **Instalador:**
+  - Si falla un paso (pip, npm, git), se muestran las últimas líneas de su salida y la ruta del registro completo; antes la instalación se detenía sin explicar por qué.
+  - En Windows, un fallo de npm o pip ya no deja continuar la instalación como si nada.
+  - En macOS se usa un Python moderno de Homebrew (`python3.14` a `python3.11`) aunque `python3` sea el 3.9 de Xcode.
+
 ## [0.2.0] - 2026-12-02
 
 ### Añadido

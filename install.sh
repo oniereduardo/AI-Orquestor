@@ -40,19 +40,38 @@ APP="$ORCH_ROOT/app"
 say() { printf '%s\n' "$*"; }
 fail() { printf '✗ %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "Falta $1. $2"; }
+# Ejecuta un paso sin ruido; si falla, enseña el final de su salida y dónde está completa (antes se perdía).
+step() {
+  local tmp="${TMPDIR:-/tmp}" log
+  log="$(mktemp "${tmp%/}/s2s-install.XXXXXX")"
+  if ! "$@" >"$log" 2>&1; then
+    tail -n 30 "$log" >&2
+    fail "Falló: $* (salida completa en $log)"
+  fi
+  rm -f "$log"
+}
 
 say "🛰  Instalando Spec2Ship AI Assistant en $ORCH_ROOT"
 
 # --- Requisitos -------------------------------------------------------------
 need git "Instálalo desde https://git-scm.com"
-need python3 "Instala Python 3.11 o superior (https://www.python.org/downloads/)"
 need node "Instala Node.js 18 o superior (https://nodejs.org)"
 need npm "Viene con Node.js (https://nodejs.org)"
-python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' \
-  || fail "Hace falta Python 3.11 o superior (tienes $(python3 -V 2>&1))."
+# En macOS «python3» suele ser el 3.9 de Xcode aunque Homebrew tenga uno moderno: se prueban también los versionados.
+PY=""
+for c in python3 python3.14 python3.13 python3.12 python3.11; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+    PY="$c"; break
+  fi
+done
+if [[ -z $PY ]]; then
+  if command -v python3 >/dev/null 2>&1; then have=" (tienes $(python3 -V 2>&1))"; else have=""; fi
+  if [[ "$(uname -s)" == "Darwin" ]]; then hint="brew install python, o https://www.python.org/downloads/"; else hint="https://www.python.org/downloads/ o el gestor de paquetes de tu sistema"; fi
+  fail "Hace falta Python 3.11 o superior${have}. Instálalo: ${hint}."
+fi
 node -e 'process.exit(parseInt(process.versions.node) >= 18 ? 0 : 1)' \
   || fail "Hace falta Node.js 18 o superior (tienes $(node -v))."
-python3 -c 'import venv' 2>/dev/null || fail "Falta el módulo venv de Python (en Debian/Ubuntu: sudo apt install python3-venv)."
+"$PY" -c 'import venv' 2>/dev/null || fail "Falta el módulo venv de Python (en Debian/Ubuntu: sudo apt install python3-venv)."
 
 # --- Código -----------------------------------------------------------------
 mkdir -p "$ORCH_ROOT"
@@ -70,12 +89,13 @@ fi
 
 # --- Dependencias -----------------------------------------------------------
 say "→ Preparando el backend (Python)…"
-if [[ ! -x "$APP/backend/.venv/bin/python" ]]; then python3 -m venv "$APP/backend/.venv"; fi
-"$APP/backend/.venv/bin/pip" install -q --upgrade pip
-"$APP/backend/.venv/bin/pip" install -q -r "$APP/backend/requirements.txt"
+if [[ ! -x "$APP/backend/.venv/bin/python" ]]; then step "$PY" -m venv "$APP/backend/.venv"; fi
+step "$APP/backend/.venv/bin/pip" install --upgrade pip
+step "$APP/backend/.venv/bin/pip" install -r "$APP/backend/requirements.txt"
 
 say "→ Compilando el panel web…"
-(cd "$APP/frontend" && npm ci --no-audit --no-fund --silent && npm run build --silent >/dev/null)
+step npm --prefix "$APP/frontend" ci --no-audit --no-fund
+step npm --prefix "$APP/frontend" run build
 
 # --- Lanzadores en la carpeta de datos -------------------------------------
 mkdir -p "$ORCH_ROOT/bin"
