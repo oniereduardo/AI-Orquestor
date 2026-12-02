@@ -1,11 +1,13 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Isotype } from './components/Brand'
 import { LiveProvider, ToastProvider, useData, useLive } from './lib/live'
 import { SettingsProvider, useSettings } from './lib/settings'
 import { ConfirmProvider } from './components/Confirm'
 import { projectColor, tint } from './lib/util'
 import { useT } from './lib/i18n'
+import { usePresence } from './lib/motion'
 import { AgentLogo, initialsOf } from './components/Shared'
+import { Btn } from './components/Form'
 import Icon from './components/Icons'
 import Notifier from './components/Notifier'
 import { PairBanner } from './components/PairBrowser'
@@ -102,6 +104,23 @@ export function Shell() {
   // Idioma del documento: lectores de pantalla, corrector y formatos del navegador.
   useEffect(() => { document.documentElement.lang = settings.language === 'en' ? 'en' : 'es' }, [settings.language])
   const offline = !!live.offline
+  const [reconnected, setReconnected] = useState(false)
+  const wasOfflineRef = useRef(false)
+  const lastOfflineRef = useRef(null)
+  if (live.offline) lastOfflineRef.current = live.offline
+  useEffect(() => {
+    let t
+    if (offline) {
+      wasOfflineRef.current = true
+      setReconnected(false)
+    } else if (wasOfflineRef.current) {
+      wasOfflineRef.current = false
+      setReconnected(true)
+      t = setTimeout(() => setReconnected(false), 1800)
+    }
+    return () => clearTimeout(t)
+  }, [offline])
+  const connBanner = usePresence(offline || reconnected, 220)
 
   useEffect(() => {
     const on = () => setRoute(parseHash())
@@ -278,29 +297,42 @@ export function Shell() {
             <Icon name={theme === 'light' ? 'moon' : 'sun'} size={15} stroke={2} />
           </button>
         </header>
-        {offline && (
-          <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px', background: 'rgba(240,82,82,.08)', borderBottom: '1px solid rgba(240,82,82,.35)', flexWrap: 'wrap' }}>
-            <span style={{ width: 28, height: 28, borderRadius: 7, display: 'grid', placeItems: 'center', background: 'rgba(240,82,82,.16)', color: '#F05252', flex: 'none' }}><Icon name="wifiOff" size={15} stroke={2} /></span>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 260 }}>
-              <span style={{ fontWeight: 600 }}>{t('Sin conexión con el orquestador')}</span>
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-                {L(
-                  `Estás viendo el último estado conocido (hace ${offMin} min). Las ediciones y ejecuciones quedan bloqueadas hasta reconectar. Arráncalo con `,
-                  `Showing the last known state (${offMin}m ago). Edits and runs are locked until reconnected. Start it with `
-                )}
-                <span className="mono">~/.ai-orchestrator/start.sh</span>.
-              </span>
+        {connBanner.mounted && (
+          <div className="banner-wrap" data-state={connBanner.state}>
+            <div className="banner-inner">
+              {reconnected && !offline ? (
+                <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px', background: 'rgba(47,182,124,.1)', borderBottom: '1px solid rgba(47,182,124,.4)', color: 'var(--ok)' }}>
+                  <span style={{ width: 26, height: 26, borderRadius: 7, display: 'grid', placeItems: 'center', background: 'rgba(47,182,124,.18)', flex: 'none' }}><Icon name="check" size={14} stroke={2.4} /></span>
+                  <span style={{ fontWeight: 600 }}>{L('Conexión recuperada', 'Connection restored')}</span>
+                  <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>{live.transport === 'sse' ? 'SSE' : `${live.pollS}s`}</span>
+                </div>
+              ) : (
+                <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px', background: 'rgba(240,82,82,.08)', borderBottom: '1px solid rgba(240,82,82,.35)', flexWrap: 'wrap' }}>
+                  <span style={{ width: 28, height: 28, borderRadius: 7, display: 'grid', placeItems: 'center', background: 'rgba(240,82,82,.16)', color: '#F05252', flex: 'none' }}><Icon name="wifiOff" size={15} stroke={2} /></span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 260 }}>
+                    <span style={{ fontWeight: 600 }}>{t('Sin conexión con el orquestador')}</span>
+                    <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                      {L(
+                        `Estás viendo el último estado conocido (hace ${offMin} min). Las ediciones y ejecuciones quedan bloqueadas hasta reconectar. Arráncalo con `,
+                        `Showing the last known state (${offMin}m ago). Edits and runs are locked until reconnected. Start it with `
+                      )}
+                      <span className="mono">~/.ai-orchestrator/start.sh</span>.
+                    </span>
+                  </div>
+                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', padding: '3px 8px', borderRadius: 5, border: '1px solid var(--line)', background: 'var(--card)' }}>{backendHost} · ECONNREFUSED</span>
+                  {lastOfflineRef.current && (
+                    <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+                      {live.reconnecting
+                        ? L(`intento ${lastOfflineRef.current.attempt + 1}…`, `attempt ${lastOfflineRef.current.attempt + 1}…`)
+                        : L(`intento ${lastOfflineRef.current.attempt} · reintento en ${lastOfflineRef.current.retryIn}s`, `attempt ${lastOfflineRef.current.attempt} · retry in ${lastOfflineRef.current.retryIn}s`)}
+                    </span>
+                  )}
+                  <Btn type="button" onClick={live.retryNow} loading={live.reconnecting} style={{ padding: '6px 12px', background: '#F05252', color: '#0B0D11', border: 0, fontWeight: 500, fontSize: 12.5 }}>
+                    {t('Reintentar ahora')}
+                  </Btn>
+                </div>
+              )}
             </div>
-            <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', padding: '3px 8px', borderRadius: 5, border: '1px solid var(--line)', background: 'var(--card)' }}>{backendHost} · ECONNREFUSED</span>
-            <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
-              {live.reconnecting
-                ? L(`intento ${live.offline.attempt + 1}…`, `attempt ${live.offline.attempt + 1}…`)
-                : L(`intento ${live.offline.attempt} · reintento en ${live.offline.retryIn}s`, `attempt ${live.offline.attempt} · retry in ${live.offline.retryIn}s`)}
-            </span>
-            <button className="btnp" onClick={live.retryNow} disabled={live.reconnecting} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: '#F05252', color: '#0B0D11', fontWeight: 500, opacity: 1 }}>
-              {live.reconnecting && <span className="spin" style={{ width: 11, height: 11, borderRadius: '50%', border: '2px solid currentColor', borderTopColor: 'transparent' }} />}
-              {live.reconnecting ? t('Reconectando') : t('Reintentar ahora')}
-            </button>
           </div>
         )}
         <PairBanner />

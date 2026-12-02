@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
 import { useSettings } from '../lib/settings'
+import { usePresence } from '../lib/motion'
 import { Btn, inputStyle } from './Form'
 
 /* Emparejamiento del navegador con el panel (#728). El backend muestra un código de 6 dígitos en una ventana del
@@ -80,14 +81,20 @@ export function PairBrowser({ onPaired, intro = true }) {
 export function PairBanner() {
   const { L } = useT()
   const s = usePanelSession()
-  if (!s.loaded || s.paired || !s.sessions) return null
+  const show = Boolean(s.loaded && !s.paired && s.sessions)
+  const { mounted, state } = usePresence(show, 220)
+  if (!mounted) return null
   return (
-    <div role="status" style={{ flex: 'none', padding: '10px 20px', borderBottom: '1px solid rgba(210,153,34,.4)', background: 'rgba(210,153,34,.08)', display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-      <span style={{ fontSize: 12.5, color: '#D29922', flex: '1 1 320px' }}>
-        {L('Este navegador no está emparejado con el panel: puedes consultar, pero no hacer cambios hasta emparejarlo.',
-          'This browser is not paired with the panel: you can browse, but cannot make changes until you pair it.')}
-      </span>
-      <PairBrowser intro={false} onPaired={s.reload} />
+    <div className="banner-wrap" data-state={state}>
+      <div className="banner-inner">
+        <div role="status" style={{ padding: '10px 20px', borderBottom: '1px solid rgba(210,153,34,.4)', background: 'rgba(210,153,34,.08)', display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 12.5, color: '#D29922', flex: '1 1 320px' }}>
+            {L('Este navegador no está emparejado con el panel: puedes consultar, pero no hacer cambios hasta emparejarlo.',
+              'This browser is not paired with the panel: you can browse, but cannot make changes until you pair it.')}
+          </span>
+          <PairBrowser intro={false} onPaired={s.reload} />
+        </div>
+      </div>
     </div>
   )
 }

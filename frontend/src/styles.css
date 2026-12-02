@@ -227,6 +227,45 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 .btn-check-morph { animation: check-pop var(--dur) var(--ease-spring); }
 .btn-check-morph path { stroke-dasharray: 24; stroke-dashoffset: 0; animation: check-draw var(--dur) var(--ease-out); }
 
+/* ---- Banners y toasts animados (Fase 8) ---- */
+.banner-wrap {
+  flex: none; display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows var(--dur-slow) var(--ease-out), opacity var(--dur) var(--ease-out);
+}
+.banner-wrap[data-state="open"] { grid-template-rows: 1fr; opacity: 1; }
+.banner-wrap[data-state="exiting"] {
+  grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows var(--dur) var(--ease-in), opacity var(--dur-fast) var(--ease-in);
+}
+.banner-wrap > .banner-inner {
+  overflow: hidden; min-height: 0;
+  transform: translateY(-8px);
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+.banner-wrap[data-state="open"] > .banner-inner { transform: translateY(0); }
+.banner-wrap[data-state="exiting"] > .banner-inner { transform: translateY(-6px); }
+
+@keyframes note-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+.info-note { animation: note-in var(--dur) var(--ease-out); }
+
+@keyframes toast-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.toast-item {
+  position: relative; overflow: hidden; pointer-events: auto;
+  opacity: 0; transform: translateY(10px) scale(.96);
+  transition: opacity var(--dur) var(--ease-out), transform var(--dur-slow) var(--ease-spring);
+}
+.toast-item[data-state="open"] { opacity: 1; transform: translateY(0) scale(1); }
+.toast-item[data-state="exiting"] {
+  opacity: 0; transform: translateX(18px) scale(.96);
+  transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur) var(--ease-in);
+}
+.toast-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  transform-origin: left;
+  animation: toast-bar 3200ms linear forwards;
+}
+.toast-item:hover .toast-bar { animation-play-state: paused; }
+
 /* Estados nuevos del diseño: sin conexión (último estado conocido), densidad compacta, interruptores. */
 .stale { opacity: .5; filter: saturate(.4); pointer-events: none; user-select: none; }
 .compact .card { padding: 8px 10px !important; gap: 6px !important; }
