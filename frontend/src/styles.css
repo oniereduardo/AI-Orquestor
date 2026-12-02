@@ -406,41 +406,149 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 /* Estados nuevos del diseño: sin conexión (último estado conocido), densidad compacta, interruptores. */
 .stale { opacity: .5; filter: saturate(.4); pointer-events: none; user-select: none; }
 .compact .card { padding: 8px 10px !important; gap: 6px !important; }
+/* Interruptores de cristal líquido (vidrio transparente con bisel especular y gota translúcida) */
 .sw {
-  width: 38px; height: 22px; border-radius: 999px; position: relative; flex: none;
-  border: 1px solid rgba(255,255,255,.1);
-  box-shadow: inset 0 1px 3px rgba(0,0,0,.35);
+  width: 44px; height: 24px; border-radius: 999px; position: relative; flex: none;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.12) 0%, rgba(255,255,255,.02) 48%, rgba(255,255,255,.07) 100%),
+    rgba(255,255,255,.04);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.22);
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.26),
+    inset 0 -1px 2px rgba(0,0,0,.36),
+    0 3px 10px rgba(0,0,0,.24);
   transition: background var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
 }
 .sw.on {
-  border-color: color-mix(in srgb, var(--acc) 70%, #fff 30%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 0 12px color-mix(in srgb, var(--acc) 40%, transparent);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(147,147,248,.12) 45%, rgba(124,124,240,.28) 100%),
+    color-mix(in srgb, var(--acc) 48%, transparent);
+  border-color: rgba(186,186,255,.55);
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.42),
+    inset 0 -1px 2px rgba(52,52,140,.42),
+    0 0 14px color-mix(in srgb, var(--acc) 36%, transparent),
+    0 3px 10px rgba(0,0,0,.24);
 }
-.orch.light .sw { border-color: rgba(20,23,28,.12); box-shadow: inset 0 1px 2px rgba(20,23,28,.14); }
-.orch.light .sw.on { border-color: var(--acc); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 10px color-mix(in srgb, var(--acc) 32%, transparent); }
+.orch.light .sw {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.68) 0%, rgba(255,255,255,.18) 52%, rgba(255,255,255,.48) 100%),
+    rgba(148,163,184,.16);
+  border-color: rgba(255,255,255,.82);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255,255,255,.94),
+    inset 0 -1px 2px rgba(20,23,28,.14),
+    0 0 0 1px rgba(20,23,28,.09),
+    0 4px 12px rgba(20,23,28,.12);
+}
+.orch.light .sw.on {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.34) 0%, rgba(124,124,240,.20) 50%, rgba(91,91,214,.34) 100%),
+    color-mix(in srgb, var(--acc) 60%, transparent);
+  border-color: rgba(255,255,255,.68);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255,255,255,.68),
+    inset 0 -1px 2px rgba(45,45,140,.28),
+    0 0 0 1px color-mix(in srgb, var(--acc) 40%, transparent),
+    0 4px 12px color-mix(in srgb, var(--acc) 26%, transparent);
+}
 .sw > span {
-  position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 999px;
-  background: linear-gradient(180deg, #FFFFFF 0%, rgba(235,238,248,.9) 100%);
-  box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(0,0,0,.32);
+  position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 999px;
+  background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.78) 0%, rgba(255,255,255,.22) 54%, rgba(255,255,255,.40) 100%);
+  -webkit-backdrop-filter: blur(8px) saturate(180%);
+  backdrop-filter: blur(8px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.58);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255,255,255,.88),
+    inset 0 -1.5px 2px rgba(0,0,0,.24),
+    0 2px 8px rgba(0,0,0,.38);
   transform-origin: center;
   transition: transform var(--dur-slow) var(--ease-spring);
   will-change: transform;
 }
+.orch.light .sw > span {
+  background: radial-gradient(circle at 30% 24%, rgba(255,255,255,.95) 0%, rgba(255,255,255,.48) 54%, rgba(255,255,255,.74) 100%);
+  border-color: rgba(255,255,255,.96);
+  box-shadow:
+    inset 0 1.5px 2px #fff,
+    inset 0 -1px 2px rgba(20,23,28,.14),
+    0 2px 7px rgba(20,23,28,.22);
+}
 .sw.locked, .sw.locked > span { transition: none !important; animation: none !important; }
 @keyframes sw-stretch-on {
   0% { transform: translateX(0) scaleX(1) scaleY(1); }
-  42% { transform: translateX(8px) scaleX(1.26) scaleY(.88); }
-  78% { transform: translateX(17px) scaleX(.96) scaleY(1.04); }
-  100% { transform: translateX(16px) scaleX(1) scaleY(1); }
+  42% { transform: translateX(10px) scaleX(1.26) scaleY(.88); }
+  78% { transform: translateX(21px) scaleX(.96) scaleY(1.04); }
+  100% { transform: translateX(20px) scaleX(1) scaleY(1); }
 }
 @keyframes sw-stretch-off {
-  0% { transform: translateX(16px) scaleX(1) scaleY(1); }
-  42% { transform: translateX(8px) scaleX(1.26) scaleY(.88); }
+  0% { transform: translateX(20px) scaleX(1) scaleY(1); }
+  42% { transform: translateX(10px) scaleX(1.26) scaleY(.88); }
   78% { transform: translateX(-1px) scaleX(.96) scaleY(1.04); }
   100% { transform: translateX(0) scaleX(1) scaleY(1); }
 }
 .sw.anim-on > span { animation: sw-stretch-on var(--dur-slow) var(--ease-out) forwards; }
 .sw.anim-off > span { animation: sw-stretch-off var(--dur-slow) var(--ease-out) forwards; }
+
+/* Switch de idioma (ES / EN) en cápsula ovalada de cristal líquido con gota deslizante */
+.lang-sw {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center;
+  height: 32px; padding: 3px; border-radius: 999px; box-sizing: border-box;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.12) 0%, rgba(255,255,255,.02) 50%, rgba(255,255,255,.06) 100%),
+    rgba(255,255,255,.04);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.20);
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.24),
+    inset 0 -1px 2px rgba(0,0,0,.32),
+    0 3px 10px rgba(0,0,0,.22);
+}
+.orch.light .lang-sw {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.72) 0%, rgba(255,255,255,.24) 52%, rgba(255,255,255,.52) 100%),
+    rgba(148,163,184,.14);
+  border-color: rgba(255,255,255,.85);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255,255,255,.95),
+    inset 0 -1px 2px rgba(20,23,28,.12),
+    0 0 0 1px rgba(20,23,28,.08),
+    0 4px 12px rgba(20,23,28,.10);
+}
+.lang-thumb {
+  position: absolute; top: 3px; left: 3px; width: calc(50% - 3px); height: calc(100% - 6px);
+  border-radius: 999px; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse at 35% 22%, rgba(255,255,255,.32) 0%, rgba(255,255,255,.10) 58%, rgba(255,255,255,.18) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  backdrop-filter: blur(10px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.36);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255,255,255,.45),
+    inset 0 -1px 2px rgba(0,0,0,.25),
+    0 2px 8px rgba(0,0,0,.30);
+  transition: transform var(--dur-slow) var(--ease-spring);
+  will-change: transform;
+}
+.orch.light .lang-thumb {
+  background:
+    radial-gradient(ellipse at 32% 20%, rgba(255,255,255,.98) 0%, rgba(255,255,255,.64) 60%, rgba(255,255,255,.84) 100%);
+  border-color: rgba(255,255,255,.98);
+  box-shadow:
+    inset 0 1.5px 2px #fff,
+    inset 0 -1px 2px rgba(20,23,28,.10),
+    0 2px 7px rgba(20,23,28,.16);
+}
+.lang-opt {
+  position: relative; z-index: 1; width: 30px; height: 100%; border-radius: 999px;
+  display: grid; place-items: center; font-size: 11px; font-weight: 500;
+  color: var(--muted); transition: color var(--dur-fast) var(--ease-out);
+}
+.lang-opt:hover:not(.on) { color: var(--fg); }
+.lang-opt.on { color: var(--fg); font-weight: 600; }
 
 /* ---- Controles segmentados con píldora deslizante .glass-pill (Fase 4) ---- */
 .seg-group { position: relative; isolation: isolate; }

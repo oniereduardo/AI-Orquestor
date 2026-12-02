@@ -8,7 +8,7 @@ import Chat from '../components/Chat'
 import Icon from '../components/Icons'
 import InfoNote from '../components/InfoNote'
 import { AgentModal, HookPreviewModal } from '../components/AgentModals'
-import { AUTO_DELIVERY_TYPES, AgentAvatar, DeliveryBadge, ErrorLine, PRESENCE_META, presenceLabel } from '../components/Shared'
+import { AUTO_DELIVERY_TYPES, AgentAvatar, DeliveryBadge, ErrorLine, PRESENCE_META, Switch, presenceLabel } from '../components/Shared'
 
 function ageLabel(s, en) {
   if (s == null) return en ? 'no activity' : 'sin actividad'
@@ -323,9 +323,7 @@ function AgentCard({ a, go, chatOpen, onToggleChat, onEdit, onOpenHook, onOpenIn
         </button>
         <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--muted)' }}>
           {a.enabled ? L('disponible', 'available') : L('desactivado', 'disabled')}
-          <button type="button" className="sw" role="switch" aria-checked={a.enabled} aria-label={L(`${a.name} disponible para relevos`, `${a.name} available for handoffs`)} onClick={toggle} style={{ background: a.enabled ? 'var(--acc)' : 'var(--line)' }}>
-            <span style={{ transform: `translateX(${a.enabled ? 16 : 0}px)` }} />
-          </button>
+          <Switch on={a.enabled} label={L(`${a.name} disponible para relevos`, `${a.name} available for handoffs`)} onToggle={toggle} />
         </span>
       </div>
     </div>

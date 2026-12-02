@@ -336,13 +336,17 @@ export function Shell() {
             <span className={live.connected && !live.paused ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: offline ? '#F05252' : !live.connected || live.paused ? '#8B93A1' : '#2FB67C' }} />
             <span className="mono" style={{ fontSize: 11.5 }}>{offline ? t('Sin conexión') : !live.connected ? t('Conectando…') : live.paused ? t('Pausado') : `${t('En vivo')} · ${live.transport === 'sse' ? 'SSE' : live.pollS + 's'}`}</span>
           </button>
-          <div role="radiogroup" aria-label={t('Idioma')} title={L('Idioma de la interfaz', 'Interface language')} style={{ display: 'flex', padding: 2, borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)', height: 32, boxSizing: 'border-box' }}>
+          <div className="lang-sw" role="radiogroup" aria-label={t('Idioma')} title={L('Idioma de la interfaz', 'Interface language')}>
+            <span
+              className="lang-thumb"
+              aria-hidden="true"
+              style={{ transform: `translate3d(${settings.language === 'en' ? '100%' : '0'}, 0, 0)` }}
+            />
             {[['es', 'ES', 'Español'], ['en', 'EN', 'English']].map(([code, label, name]) => {
               const on = (settings.language === 'en' ? 'en' : 'es') === code
               return (
-                <button key={code} type="button" role="radio" aria-checked={on} aria-label={name} className={`mono ${on ? '' : 'hv'}`}
-                  onClick={() => { if (!on) updateSettings({ language: code }).catch(() => {}) }}
-                  style={{ padding: '0 9px', borderRadius: 5, fontSize: 11.5, fontWeight: on ? 600 : 400, background: on ? 'var(--elev)' : 'transparent', color: on ? 'var(--fg)' : 'var(--muted)' }}>{label}</button>
+                <button key={code} type="button" role="radio" aria-checked={on} aria-label={name} className={`mono lang-opt ${on ? 'on' : ''}`}
+                  onClick={() => { if (!on) updateSettings({ language: code }).catch(() => {}) }}>{label}</button>
               )
             })}
           </div>

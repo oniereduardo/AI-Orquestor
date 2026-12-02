@@ -187,8 +187,8 @@ export function Switch({ on, onToggle, label, locked }) {
   const cls = ['sw', on ? 'on' : '', locked ? 'locked' : '', anim].filter(Boolean).join(' ')
   return (
     <button type="button" className={cls} role="switch" aria-checked={!!on} aria-disabled={locked || undefined} aria-label={label} onClick={onToggle}
-      style={{ background: on ? 'var(--acc)' : 'var(--line)', opacity: locked ? 0.55 : 1 }}>
-      <span style={anim ? undefined : { transform: `translateX(${on ? 16 : 0}px)` }} />
+      style={{ opacity: locked ? 0.55 : 1 }}>
+      <span style={anim ? undefined : { transform: `translateX(${on ? 20 : 0}px)` }} />
     </button>
   )
 }
