@@ -13,6 +13,15 @@ $Branch = if ($env:ORCH_BRANCH) { $env:ORCH_BRANCH } else { 'main' }
 $App    = Join-Path $Root 'app'
 
 function Fail($msg) { Write-Host "✗ $msg" -ForegroundColor Red; exit 1 }
+# Ejecuta un paso sin ruido; si falla, enseña el final de su salida y dónde está completa. Con 'Stop', PowerShell 5.1
+# convierte cualquier línea de stderr redirigida (avisos de pip o npm) en error: se relaja solo durante el comando.
+function Step($What, [scriptblock]$Block) {
+  $log = Join-Path ([System.IO.Path]::GetTempPath()) ("s2s-install-" + [guid]::NewGuid().ToString('N') + '.log')
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $global:LASTEXITCODE = 0
+  try { & $Block *> $log; $code = $LASTEXITCODE } finally { $ErrorActionPreference = $prev }
+  if ($code -ne 0) { Get-Content $log -Tail 30 | ForEach-Object { Write-Host $_ }; Fail "Falló: $What (salida completa en $log)" }
+  Remove-Item $log -ErrorAction SilentlyContinue
+}
 function Need($cmd, $hint) { if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { Fail "Falta $cmd. $hint" } }
 
 Write-Host "🛰  Instalando Spec2Ship AI Assistant en $Root"
@@ -35,19 +44,21 @@ if (Test-Path (Join-Path $App '.git')) {
   Fail "$App existe y no es un repositorio git; muévelo o bórralo antes de instalar."
 } else {
   Write-Host '→ Descargando el código…'
-  git clone --quiet --branch $Branch $Repo $App
+  Step 'git clone' { git clone --quiet --branch $Branch $Repo $App }
 }
 
 # --- Dependencias -----------------------------------------------------------
 Write-Host '→ Preparando el backend (Python)…'
 $Venv = Join-Path $App 'backend\.venv'
-if (-not (Test-Path (Join-Path $Venv 'Scripts\python.exe'))) { & $Py -m venv $Venv }
+if (-not (Test-Path (Join-Path $Venv 'Scripts\python.exe'))) { Step 'python -m venv' { & $Py -m venv $Venv } }
 $VPy = Join-Path $Venv 'Scripts\python.exe'
-& $VPy -m pip install -q --upgrade pip
-& $VPy -m pip install -q -r (Join-Path $App 'backend\requirements.txt')
+Step 'pip install --upgrade pip' { & $VPy -m pip install --upgrade pip }
+Step 'pip install -r requirements.txt' { & $VPy -m pip install -r (Join-Path $App 'backend\requirements.txt') }
 
 Write-Host '→ Compilando el panel web…'
-Push-Location (Join-Path $App 'frontend'); npm ci --no-audit --no-fund --silent; npm run build --silent | Out-Null; Pop-Location
+$Front = Join-Path $App 'frontend'
+Step 'npm ci' { npm --prefix $Front ci --no-audit --no-fund }
+Step 'npm run build' { npm --prefix $Front run build }
 
 # --- Lanzadores en la carpeta de datos -------------------------------------
 $Bin = Join-Path $Root 'bin'; New-Item -ItemType Directory -Force -Path $Bin | Out-Null
