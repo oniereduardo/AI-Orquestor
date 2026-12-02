@@ -33,6 +33,13 @@ export const DELIVERY_FILE_LABEL = {
   'opencode-plugin': '~/.config/opencode/plugins/orch-inbox.js',
 }
 
+/** Archivo global de instrucciones de cada tipo de agente (bloque «Indicaciones del orquestador»). */
+export const INSTRUCTIONS_FILE_LABEL = {
+  'claude-hook': '~/.claude/CLAUDE.md',
+  'antigravity-hook': '~/.gemini/GEMINI.md',
+  'opencode-plugin': '~/.config/opencode/AGENTS.md',
+}
+
 export function deliveryMeta(delivery, installed, lang = 'es') {
   const en = lang === 'en'
   if (AUTO_DELIVERY_TYPES.has(delivery)) {

@@ -101,6 +101,7 @@ export default function Agents({ byId, go, arg, setCrumb }) {
                 onToggleChat={() => toggleChat(a.name)}
                 onEdit={() => setAgentModal({ agent: a })}
                 onOpenHook={() => setHookModal({ name: a.name, action: 'install' })}
+                onOpenInstructions={() => setHookModal({ name: a.name, action: 'install', kind: 'instructions' })}
               />
             ))}
 
@@ -163,6 +164,7 @@ export default function Agents({ byId, go, arg, setCrumb }) {
         <HookPreviewModal
           agentName={hookModal.name}
           action={hookModal.action}
+          kind={hookModal.kind}
           onClose={() => setHookModal(null)}
           onApplied={reload}
         />
@@ -225,12 +227,13 @@ function AgentChatPane({ agent: a, onClose, onInstallHook }) {
   )
 }
 
-function AgentCard({ a, go, chatOpen, onToggleChat, onEdit, onOpenHook }) {
+function AgentCard({ a, go, chatOpen, onToggleChat, onEdit, onOpenHook, onOpenInstructions }) {
   const { lang, en, L } = useT()
   const toast = useToast()
   const p = PRESENCE_META[a.presence] ?? PRESENCE_META.never
   const color = a.color || '#8B93A1'
   const needsHook = AUTO_DELIVERY_TYPES.has(a.delivery) && !a.auto_delivery
+  const needsInstructions = a.instructions === 'missing'
 
   const toggle = async () => {
     try {
@@ -276,6 +279,14 @@ function AgentCard({ a, go, chatOpen, onToggleChat, onEdit, onOpenHook }) {
           <span style={{ flex: 1, color: '#D29922' }}>{L('Entrega automática sin instalar', 'Automatic delivery not installed')}</span>
           <button type="button" className="hv" onClick={onOpenHook} style={{ padding: '2px 8px', borderRadius: 5, border: '1px solid rgba(210,153,34,.45)', color: '#D29922', fontSize: 11 }}>
             {L('Instalar', 'Install')}
+          </button>
+        </div>
+      )}
+      {needsInstructions && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 9px', borderRadius: 7, background: 'rgba(210,153,34,.08)', border: '1px solid rgba(210,153,34,.35)', fontSize: 11.5 }}>
+          <span style={{ flex: 1, color: '#D29922' }} title={L('El agente aún no sabe dónde están las reglas del orquestador', 'The agent does not know yet where the orchestrator rules are')}>{L('Faltan las indicaciones del orquestador', 'Orchestrator instructions missing')}</span>
+          <button type="button" className="hv" onClick={onOpenInstructions} style={{ padding: '2px 8px', borderRadius: 5, border: '1px solid rgba(210,153,34,.45)', color: '#D29922', fontSize: 11 }}>
+            {L('Añadir', 'Add')}
           </button>
         </div>
       )}

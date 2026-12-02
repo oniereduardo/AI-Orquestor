@@ -32,7 +32,9 @@ async function request(method, path, body) {
   try { data = text ? JSON.parse(text) : null } catch { data = { detail: text } }
   if (!res.ok) {
     const detail = data?.detail
-    throw new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : res.statusText)
+    const err = new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map((d) => d.msg).join('; ') : res.statusText)
+    err.status = res.status
+    throw err
   }
   return data
 }

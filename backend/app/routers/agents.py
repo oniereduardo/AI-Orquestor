@@ -118,7 +118,7 @@ def list_agents():
                 "name": name, "enabled": name not in disabled, "presence": _presence(age), "last_seen": s["last_seen"] if s else None,
                 "last_seen_age_s": age, "last_project": s["last_project"] if s else None, "requests": s["requests"] if s else 0,
                 "holder": holder == name, "current": current, "assigned": assigned, "open_subtasks": open_subs,
-                "pending_handoffs": pending, "unread": unread, "recent": recent, "auto_delivery": _auto_delivery(name),
+                "pending_handoffs": pending, "unread": unread, "recent": recent, "auto_delivery": _auto_delivery(name), "instructions": _instructions(name),
                 "configured": name in conf, "role": conf.get(name, {}).get("role", ""),
                 "color": conf.get(name, {}).get("color", ""), "delivery": conf.get(name, {}).get("delivery", "manual"),
             })
@@ -179,6 +179,12 @@ def remove_agent(name: str):
     return {"removed": name, "note": "Su historial de tareas y mensajes se conserva."}
 
 
+def _instructions(name: str) -> str:
+    from ..services import instructions
+    cfg = next((a for a in configured() if a["name"] == name), None)
+    return instructions.status((cfg or {}).get("delivery", ""), name)
+
+
 def _agent_or_404(name: str) -> dict:
     a = next((x for x in configured() if x["name"] == name), None)
     if not a:
@@ -214,6 +220,39 @@ def apply_hook(name: str, body: HookIn):
         raise HTTPException(400, str(e))
     publish("agent.updated", {"agent": name, "hook": body.action})
     return {"agent": name, **out, "installed": _auto_delivery(name)}
+
+
+@router.get("/agents/config/{name}/instructions")
+def preview_instructions(name: str, action: Literal["install", "uninstall"] = "install"):
+    """Vista previa del archivo global de instrucciones del agente con el bloque del orquestador (no toca nada)."""
+    from ..services import instructions
+    a = _agent_or_404(name)
+    try:
+        return {"agent": name, "delivery": a.get("delivery"), **instructions.plan(a.get("delivery", ""), name, action == "install")}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class InstructionsIn(BaseModel):
+    action: Literal["install", "uninstall"] = "install"
+    confirm: bool = False
+    force: bool = Field(False, description="añadir el bloque aunque el archivo ya tenga indicaciones escritas a mano")
+
+
+@router.post("/agents/config/{name}/instructions")
+def apply_instructions(name: str, body: InstructionsIn):
+    from ..services import instructions
+    if not body.confirm:
+        raise HTTPException(400, "Modificar las instrucciones del agente exige confirmación explícita")
+    a = _agent_or_404(name)
+    try:
+        out = instructions.apply(a.get("delivery", ""), name, body.action == "install", body.force)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except PermissionError as e:
+        raise HTTPException(409, str(e))
+    publish("agent.updated", {"agent": name, "instructions": body.action})
+    return {"agent": name, **out}
 
 
 class AgentPatch(BaseModel):

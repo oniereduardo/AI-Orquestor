@@ -758,7 +758,40 @@ function SystemSection() {
         </div>
       </Card>
 
-      {hookModal && <HookPreviewModal agentName={hookModal.name} action={hookModal.action} onClose={() => setHookModal(null)} onApplied={reload} />}
+      <Card>
+        <CardHead title={L('Indicaciones del orquestador por agente', 'Orchestrator instructions per agent')}
+          sub={L('Un bloque en el archivo global de instrucciones de cada agente que le dice dónde están las reglas y cómo informar. El resto del archivo no se toca y antes se guarda una copia .orch-bak.',
+            'A block in each agent\'s global instructions file telling it where the rules are and how to report. The rest of the file is not touched and a .orch-bak backup is saved first.')} />
+        <div style={{ overflowX: 'auto' }}>
+          <div style={{ minWidth: 620 }}>
+            {(data?.agents ?? []).map((a, i, arr) => {
+              const st = a.instructions
+              const label = { installed: L('Añadidas', 'Added'), manual: L('Escritas a mano', 'Written by hand'), missing: L('Sin añadir', 'Not added'), unsupported: '—' }[st] ?? '—'
+              const color = st === 'installed' || st === 'manual' ? '#2FB67C' : st === 'missing' ? '#D29922' : 'var(--muted)'
+              return (
+                <div key={a.name} style={{ display: 'grid', gridTemplateColumns: '140px minmax(170px, 1fr) 120px 190px', gap: 12, padding: '11px 18px', alignItems: 'center', borderBottom: i === arr.length - 1 ? 0 : '1px solid var(--line)' }}>
+                  <span style={{ fontWeight: 500 }}>{a.name}</span>
+                  <span className="mono trunc" style={{ fontSize: 11.5, color: 'var(--muted)' }} title={a.instructions_file || ''}>{a.instructions_file ? home(a.instructions_file) : L('Añádelas a mano', 'Add them by hand')}</span>
+                  <span className="mono" style={{ fontSize: 11, color }}>{label}</span>
+                  <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                    {st === 'installed' && (
+                      <button type="button" className="hv" onClick={() => setHookModal({ name: a.name, action: 'uninstall', kind: 'instructions' })} style={{ padding: '4px 9px', borderRadius: 6, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 11.5 }}>{L('Retirar', 'Remove')}</button>
+                    )}
+                    {(st === 'missing' || st === 'manual') && (
+                      <button type="button" className={st === 'missing' ? 'btnp' : 'hv'} onClick={() => setHookModal({ name: a.name, action: 'install', kind: 'instructions' })}
+                        style={st === 'missing' ? { padding: '5px 11px', borderRadius: 6, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 11.5 } : { padding: '4px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 11.5 }}>
+                        {st === 'missing' ? L('Añadir', 'Add') : L('Ver', 'View')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </Card>
+
+      {hookModal && <HookPreviewModal agentName={hookModal.name} action={hookModal.action} kind={hookModal.kind} onClose={() => setHookModal(null)} onApplied={reload} />}
     </>
   )
 }

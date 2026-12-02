@@ -5,7 +5,8 @@ import { useToast } from '../lib/live'
 import { useT } from '../lib/i18n'
 import { home } from '../lib/util'
 import { Btn, Field, Modal, inputStyle } from './Form'
-import { AGENT_COLORS, AGENT_PRESETS, AUTO_DELIVERY_TYPES, DELIVERY_FILE_LABEL } from './Shared'
+import InfoNote from './InfoNote'
+import { AGENT_COLORS, AGENT_PRESETS, AUTO_DELIVERY_TYPES, DELIVERY_FILE_LABEL, INSTRUCTIONS_FILE_LABEL } from './Shared'
 
 /** Modal para añadir o editar un agente configurado. */
 export function AgentModal({ agent, preset, existingNames = [], onClose, onSaved, onOpenHook }) {
@@ -38,6 +39,7 @@ export function AgentModal({ agent, preset, existingNames = [], onClose, onSaved
     return autoType ? 'auto' : 'manual'
   })
   const [installNow, setInstallNow] = useState(false)
+  const [addInstr, setAddInstr] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState({})
 
@@ -51,11 +53,13 @@ export function AgentModal({ agent, preset, existingNames = [], onClose, onSaved
     if (p.autoDelivery) setMode('auto')
     else if (mode === 'auto') setMode('manual')
     setInstallNow(false)
+    setAddInstr(false)
     setErr({})
   }
 
   const finalDelivery = mode === 'auto' ? (autoType ?? 'manual') : mode === 'none' ? 'none' : 'manual'
   const hookFile = AUTO_DELIVERY_TYPES.has(finalDelivery) ? DELIVERY_FILE_LABEL[finalDelivery] : null
+  const instrFile = INSTRUCTIONS_FILE_LABEL[finalDelivery] ?? null
 
   const validate = () => {
     const e = {}
@@ -88,7 +92,16 @@ export function AgentModal({ agent, preset, existingNames = [], onClose, onSaved
       } else {
         toast(editing ? L(`${saved.name} actualizado`, `${saved.name} updated`) : L(`${saved.name} añadido`, `${saved.name} added`), finalDelivery === 'none' ? L('sin buzón', 'no inbox') : finalDelivery)
       }
-      onSaved?.(saved, { hookInstalled: mode === 'auto' && installNow })
+      if (mode === 'auto' && addInstr && instrFile) {
+        try {
+          await api.post(`/api/agents/config/${encodeURIComponent(saved.name)}/instructions`, { action: 'install', confirm: true })
+          toast(L('Indicaciones añadidas', 'Instructions added'), instrFile)
+        } catch (ie) {
+          toast(ie.status === 409 ? L('Indicaciones no añadidas', 'Instructions not added') : L('No se pudieron añadir las indicaciones', 'Could not add the instructions'),
+            ie.status === 409 ? L(`${instrFile} ya las tiene escritas a mano`, `${instrFile} already has them written by hand`) : ie.message, ie.status !== 409)
+        }
+      }
+      onSaved?.(saved, { hookInstalled: mode === 'auto' && (installNow || addInstr) })
       onClose()
     } catch (e2) {
       setErr({ form: e2.message })
@@ -194,6 +207,16 @@ export function AgentModal({ agent, preset, existingNames = [], onClose, onSaved
                 <span className="mono">.orch-bak</span>)
               </span>
             </label>
+            {instrFile && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
+                <input type="checkbox" checked={addInstr} onChange={(e) => setAddInstr(e.target.checked)} style={{ accentColor: 'var(--acc)' }} />
+                <span>
+                  {L('Añadir también las indicaciones del orquestador en ', 'Also add the orchestrator instructions to ')}
+                  <span className="mono">{instrFile}</span>
+                  {L(' (dónde están las reglas y cómo informar)', ' (where the rules are and how to report)')}
+                </span>
+              </label>
+            )}
           </div>
         )}
 
@@ -212,8 +235,9 @@ export function AgentModal({ agent, preset, existingNames = [], onClose, onSaved
   )
 }
 
-/** Modal «Ver qué se añadirá / Retirar entrega automática» con diff real + backup .orch-bak. */
-export function HookPreviewModal({ agentName, action = 'install', onClose, onApplied, initialPlan = null }) {
+/** Modal «Ver qué se añadirá / Retirar» con diff real + backup .orch-bak.
+ *  kind='hook': entrega automática del buzón · kind='instructions': indicaciones en el archivo global del agente. */
+export function HookPreviewModal({ agentName, action = 'install', kind = 'hook', onClose, onApplied, initialPlan = null }) {
   const { L } = useT()
   const toast = useToast()
   const [plan, setPlan] = useState(initialPlan)
@@ -221,39 +245,48 @@ export function HookPreviewModal({ agentName, action = 'install', onClose, onApp
   const [allowed, setAllowed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
+  const [force, setForce] = useState(false)
+  const isInstr = kind === 'instructions'
+  const url = `/api/agents/config/${encodeURIComponent(agentName)}/${isInstr ? 'instructions' : 'hook'}`
+  const what = isInstr ? L('Indicaciones del orquestador', 'Orchestrator instructions') : L('Entrega automática', 'Automatic delivery')
+  const removeLabel = isInstr ? L('Retirar indicaciones del orquestador', 'Remove orchestrator instructions') : L('Retirar entrega automática', 'Remove automatic delivery')
 
   useEffect(() => {
     if (initialPlan) return undefined
     let alive = true
-    api.get(`/api/agents/config/${encodeURIComponent(agentName)}/hook?action=${action}`)
+    api.get(`${url}?action=${action}`)
       .then((d) => { if (alive) setPlan(d) })
       .catch((e) => { if (alive) setErr(e.message) })
     return () => { alive = false }
-  }, [agentName, action, initialPlan])
+  }, [url, action, initialPlan])
 
   const lines = useMemo(() => (plan ? diffLines(plan.old_content ?? '', plan.content ?? '') : []), [plan])
   const isRemove = action === 'uninstall'
+  const manual = isInstr && !isRemove && plan?.status === 'manual'
 
   const apply = async () => {
-    if (!allowed || busy) return
+    if (!allowed || busy || (manual && !force)) return
     setBusy(true)
     try {
-      const r = await api.post(`/api/agents/config/${encodeURIComponent(agentName)}/hook`, { action, confirm: true })
+      const r = await api.post(url, { action, confirm: true, ...(isInstr ? { force } : {}) })
       setDone(true)
-      toast(isRemove ? L('Entrega automática retirada', 'Automatic delivery removed') : L('Entrega automática instalada', 'Automatic delivery installed'), home(r.file))
+      const msg = isInstr
+        ? (isRemove ? L('Indicaciones retiradas', 'Instructions removed') : L('Indicaciones añadidas', 'Instructions added'))
+        : (isRemove ? L('Entrega automática retirada', 'Automatic delivery removed') : L('Entrega automática instalada', 'Automatic delivery installed'))
+      toast(msg, home(r.file))
       onApplied?.(r)
     } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
 
   return (
     <Modal
-      title={isRemove ? L(`Retirar entrega automática · ${agentName}`, `Remove automatic delivery · ${agentName}`) : L(`Entrega automática para ${agentName}`, `Automatic delivery for ${agentName}`)}
-      kicker={isRemove ? L('Retirar entrega automática', 'Remove automatic delivery') : L('Vista previa del archivo', 'File preview')}
+      title={`${isRemove ? removeLabel : what} · ${agentName}`}
+      kicker={isRemove ? removeLabel : L('Vista previa del archivo', 'File preview')}
       onClose={onClose}
       width={680}
       footer={done ? (
         <>
-          <span style={{ color: '#2FB67C', fontWeight: 500 }}>✓ {isRemove ? L('Retirada', 'Removed') : L('Instalada', 'Installed')}</span>
+          <span style={{ color: '#2FB67C', fontWeight: 500 }}>✓ {isRemove ? L('Retirado', 'Removed') : L('Hecho', 'Done')}</span>
           <span style={{ marginLeft: 'auto' }} />
           <Btn primary type="button" onClick={onClose}>{L('Listo', 'Done')}</Btn>
         </>
@@ -262,8 +295,8 @@ export function HookPreviewModal({ agentName, action = 'install', onClose, onApp
           <span style={{ marginLeft: 'auto' }} />
           <Btn type="button" onClick={onClose}>{L('Cancelar', 'Cancel')}</Btn>
           {isRemove
-            ? <Btn danger type="button" disabled={!allowed || busy || !plan} onClick={apply}>{busy ? L('Retirando…', 'Removing…') : L('Retirar entrega automática', 'Remove automatic delivery')}</Btn>
-            : <Btn primary type="button" disabled={!allowed || busy || !plan} onClick={apply}>{busy ? L('Instalando…', 'Installing…') : plan?.changes === false ? L('Ya instalada (reaplicar)', 'Already installed (reapply)') : L('Instalar', 'Install')}</Btn>}
+            ? <Btn danger type="button" disabled={!allowed || busy || !plan} onClick={apply}>{busy ? L('Retirando…', 'Removing…') : removeLabel}</Btn>
+            : <Btn primary type="button" disabled={!allowed || busy || !plan || (manual && !force)} onClick={apply}>{busy ? L('Instalando…', 'Installing…') : plan?.changes === false ? L('Ya está (volver a aplicar)', 'Already there (reapply)') : isInstr ? L('Añadir', 'Add') : L('Instalar', 'Install')}</Btn>}
         </>
       )}>
       {err && <div role="alert" style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid rgba(240,82,82,.45)', background: 'rgba(240,82,82,.08)', color: '#F05252', fontSize: 12 }}>{err}</div>}
@@ -274,10 +307,20 @@ export function HookPreviewModal({ agentName, action = 'install', onClose, onApp
             <div style={{ fontSize: 12.5 }}>{L('Archivo', 'File')} <span className="mono" style={{ padding: '2px 6px', borderRadius: 5, background: 'var(--elev)' }}>{home(plan.file)}</span></div>
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>
               {isRemove
-                ? L('Así quedará el archivo sin el enlace del orquestador:', 'Here is the file without the orchestrator hook:')
+                ? L('Así quedará el archivo sin lo que añadió el orquestador:', 'Here is the file without what the orchestrator added:')
                 : L('Así quedará el archivo. Las líneas nuevas están resaltadas:', 'Here is the resulting file. New lines are highlighted:')}
             </div>
           </div>
+
+          {isInstr && !isRemove && (
+            <InfoNote compact tone={manual ? 'warn' : 'info'}>
+              {manual
+                ? L('Este archivo ya tiene indicaciones del orquestador escritas a mano, así que no hace falta añadirlas. Añádelas solo si quieres sustituirlas por las del orquestador (después borra las tuyas).',
+                  'This file already has orchestrator instructions written by hand, so you do not need to add them. Add them only if you want to replace yours (then delete your own).')
+                : L('Le dice al agente dónde están las reglas, las skills y cómo informar al orquestador. El resto del archivo no se toca.',
+                  'Tells the agent where the rules and skills are and how to report to the orchestrator. The rest of the file is not touched.')}
+            </InfoNote>
+          )}
 
           <div className="mono" style={{ border: '1px solid var(--line)', borderRadius: 9, background: 'var(--bg)', maxHeight: 280, overflow: 'auto', fontSize: 11.5, lineHeight: 1.65 }}>
             {lines.map((ln, idx) => (
@@ -301,6 +344,12 @@ export function HookPreviewModal({ agentName, action = 'install', onClose, onApp
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: 'pointer' }}>
               <input type="checkbox" checked={allowed} onChange={(e) => setAllowed(e.target.checked)} style={{ accentColor: 'var(--acc)', width: 15, height: 15 }} />
               <span>{L('Doy permiso para modificar este archivo', 'I allow modifying this file')}</span>
+            </label>
+          )}
+          {!done && manual && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: 'pointer' }}>
+              <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} style={{ accentColor: 'var(--acc)', width: 15, height: 15 }} />
+              <span>{L('Añadirlas igualmente', 'Add them anyway')}</span>
             </label>
           )}
         </>

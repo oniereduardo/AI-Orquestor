@@ -6,8 +6,9 @@ import sys
 
 from fastapi import APIRouter
 
+from ..services import instructions
 from ..services.export import find_chrome
-from .agents import DELIVERY_FILES, _auto_delivery, configured
+from .agents import DELIVERY_FILES, _auto_delivery, _instructions, configured
 
 router = APIRouter(prefix="/api/system", tags=["system"])
 
@@ -46,7 +47,8 @@ def system_status():
             {"id": "git", "label": "Git", "ok": bool(shutil.which("git")), "detail": shutil.which("git") or "Instala git"},
             {"id": "node", "label": "Node.js (panel y conectores)", "ok": bool(shutil.which("node")), "detail": shutil.which("node") or "Instala Node.js"},
         ],
-        "agents": [{"name": a["name"], "delivery": a.get("delivery", "manual"), "installed": _auto_delivery(a["name"]),
+        "agents": [{"name": a["name"], "delivery": a.get("delivery", "manual"), "installed": _auto_delivery(a["name"]), "instructions": _instructions(a["name"]),
+                    "instructions_file": str(instructions.target(a.get("delivery", "")) or "") or None,
                     "files": [os.path.expanduser(f) for f in DELIVERY_FILES.get(a.get("delivery", ""), [])]}
                    for a in configured()],
     }
