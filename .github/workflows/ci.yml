@@ -50,7 +50,17 @@ jobs:
         run: python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
       - name: Backend (pytest)
         working-directory: backend
-        run: python -m pytest -q -p no:cacheprovider -W ignore::DeprecationWarning tests
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest -q -p no:cacheprovider -W ignore::DeprecationWarning -rfE tests 2>&1 | tee pytest.log
+      - name: Fallos de pytest como anotaciones
+        if: failure()
+        working-directory: backend
+        shell: bash
+        run: |
+          grep -E "^(FAILED|ERROR) " pytest.log | head -20 | while IFS= read -r l; do echo "::error title=pytest::${l}"; done
+          grep -E "^E  " pytest.log | head -30 | sed 's/%/%25/g' | paste -sd '\n' - | sed ':a;N;$!ba;s/\n/%0A/g' | sed 's/^/::error title=pytest (detalle)::/' || true
       - name: Panel (dependencias, pruebas y compilación)
         working-directory: frontend
         run: |
