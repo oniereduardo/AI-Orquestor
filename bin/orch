@@ -2,20 +2,21 @@
 """orch — cliente mínimo del AI Orchestrator para agentes (solo stdlib).
 
 El proyecto se detecta por el directorio actual (cwd dentro de la ruta registrada);
-se puede forzar con -p <id>. Las tareas se referencian por id numérico o por código (NP-040).
+se puede forzar con -p <id>. Las tareas se referencian por id numérico o por código (WEB-040).
 
   orch status
+  orch version | orch update | orch open [carpeta] [--view tasks]
   orch projects
   orch tasks [--status in_progress,testing]
-  orch task show NP-040
-  orch task new "Título" [-c NP-050] [--priority high] [--agent "Claude Code"] [-d "desc"]
-  orch task sub NP-050 "Subtarea" [--agent Antigravity]
-  orch task status NP-050 in_progress [-m "nota"]
-  orch plan NP-050 -f plan.md            | orch plan NP-050 -m "1. …"
-  orch log NP-050 "mensaje" [--level success|warn|error] [--kind log|decision|note]
-  orch test NP-050 passed --suite unit --passed 42 [--failed 0] [--cmd "flutter test"] [--output-file out.txt]
-  orch claim NP-050 ["Claude Code"]
-  orch handoff NP-050 "Claude Code" Antigravity "Resumen" [--files a.dart,b.dart] [--status testing]
+  orch task show WEB-040
+  orch task new "Título" [-c WEB-050] [--priority high] [--agent "Claude Code"] [-d "desc"]
+  orch task sub WEB-050 "Subtarea" [--agent Antigravity]
+  orch task status WEB-050 in_progress [-m "nota"]
+  orch plan WEB-050 -f plan.md            | orch plan WEB-050 -m "1. …"
+  orch log WEB-050 "mensaje" [--level success|warn|error] [--kind log|decision|note]
+  orch test WEB-050 passed --suite unit --passed 42 [--failed 0] [--cmd "npm test"] [--output-file out.txt]
+  orch claim WEB-050 ["Claude Code"]
+  orch handoff WEB-050 "Claude Code" Antigravity "Resumen" [--files a.ts,b.ts] [--status testing]
   orch graph sync
   orch graph node "Pago por QR" [--status planned] [-d "desc"] [--tags pagos,qr]
   orch graph edge <source_id> <target_id> <belongs_to|depends_on|triggers|cross_project_link> [--label "API REST"]
@@ -23,7 +24,7 @@ se puede forzar con -p <id>. Las tareas se referencian por id numérico o por c�
   orch inbox [--all] [--keep]           # mensajes del usuario para ORCH_AGENT (se marcan leídos)
   orch inbox --hook                     # igual, en formato hook de Claude Code (lo usan SessionStart/UserPromptSubmit)
   orch reply <id-mensaje> "respuesta"   # responde a un mensaje del usuario
-  orch ask NP-050 "pregunta"            # pregunta al usuario sobre una tarea (aparece en su Dashboard)
+  orch ask WEB-050 "pregunta"            # pregunta al usuario sobre una tarea (aparece en su Dashboard)
   orch artifact save -t "Título" -f informe.md [--type informe] [--tags a,b] [--general]
   orch artifact list [--all]
   orch artifact export <nombre.md> --format pdf|docx|md
@@ -195,7 +196,30 @@ def hook_inbox(mode="auto"):
         return
 
 
+APP_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+
+
+def local_version() -> str:
+    try:
+        with open(os.path.join(APP_DIR, "VERSION"), encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return "?"
+
+
 def main():
+    # Órdenes que no necesitan el backend.
+    if len(sys.argv) >= 2 and sys.argv[1] in ("version", "--version"):
+        try:
+            with urllib.request.urlopen(API + "/api/health", timeout=2) as r:
+                server = json.loads(r.read().decode()).get("version", "?")
+        except (OSError, ValueError):
+            server = "sin conexión"
+        print(f"AI Orchestrator {local_version()} · backend: {server} · código: {APP_DIR}")
+        return
+    if len(sys.argv) >= 2 and sys.argv[1] in ("update", "open"):
+        script = os.path.join(APP_DIR, "bin", "orch-update" if sys.argv[1] == "update" else "orch-open")
+        os.execv(script, [script, *sys.argv[2:]])
     if len(sys.argv) >= 3 and sys.argv[1] == "inbox":
         for arg in sys.argv[2:]:
             if arg == "--hook":

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Actualiza AI Orchestrator: descarga la última versión de la rama actual, reinstala dependencias,
+# recompila el panel y reinicia el backend si estaba corriendo. Los datos del usuario no se tocan.
+set -euo pipefail
+APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$APP"
+before="$(cat VERSION 2>/dev/null || echo '?')"
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "✗ Hay cambios sin confirmar en $APP; guárdalos o descártalos antes de actualizar." >&2; exit 1
+fi
+echo "→ Descargando cambios ($(git rev-parse --abbrev-ref HEAD))…"
+git pull --ff-only --quiet
+echo "→ Dependencias del backend…"
+backend/.venv/bin/pip install -q -r backend/requirements.txt
+echo "→ Dependencias y compilación del panel…"
+(cd frontend && npm ci --no-audit --no-fund --silent && npm run build --silent >/dev/null)
+after="$(cat VERSION 2>/dev/null || echo '?')"
+if curl -fsS -m 2 http://127.0.0.1:8000/api/health >/dev/null 2>&1; then
+  echo "→ Reiniciando el backend…"
+  "$APP/stop.sh" >/dev/null 2>&1 || true
+  "$APP/start.sh" --api >/dev/null
+fi
+echo "✓ AI Orchestrator $before → $after"

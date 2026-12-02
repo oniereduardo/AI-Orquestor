@@ -46,7 +46,8 @@ for r in (projects, tasks, docs, skills, mcps, actions, graph, settings_router, 
 
 @app.get("/api/health", tags=["meta"])
 def health():
-    return {"status": "ok", "at": now(), "root": str(ORCH_ROOT), "db": str(DB_PATH)}
+    version = (APP_ROOT / "VERSION").read_text().strip() if (APP_ROOT / "VERSION").exists() else "?"
+    return {"status": "ok", "version": version, "at": now(), "root": str(ORCH_ROOT), "app": str(APP_ROOT), "db": str(DB_PATH)}
 
 
 @app.get("/api/events", tags=["meta"])
