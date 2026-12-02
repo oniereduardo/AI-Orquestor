@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { jsonToks, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
-import { useReducedMotion, useShake } from '../lib/motion'
+import { useCountUp, useReducedMotion, useShake } from '../lib/motion'
 import Icon from './Icons'
 
 // ── Primitivas compartidas (ComponentsNew.dc.html) ──────────────────────────
@@ -102,6 +102,16 @@ export function ErrorLine({ text, nonce = 0 }) {
 
 export function Empty({ text }) {
   return <div style={{ border: '1px dashed var(--line)', borderRadius: 10, padding: 32, textAlign: 'center', color: 'var(--muted)' }}>{text}</div>
+}
+
+export function CountUp({ value, duration = 420, decimals = 0, animateOnMount = false, format, prefix = '', suffix = '', className = '', style }) {
+  const n = useCountUp(value, { duration, decimals, animateOnMount })
+  const text = typeof n === 'number'
+    ? (format ? format(n) : decimals > 0
+      ? n.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+      : n.toLocaleString())
+    : n
+  return <span className={`tnum ${className}`.trim()} style={style}>{prefix}{text}{suffix}</span>
 }
 
 export function Switch({ on, onToggle, label, locked }) {

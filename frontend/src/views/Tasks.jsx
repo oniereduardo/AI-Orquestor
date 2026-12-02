@@ -12,7 +12,7 @@ import Markdown from '../components/Markdown'
 import Chat from '../components/Chat'
 import TaskForm from '../components/TaskForm'
 import { Btn, inputStyle } from '../components/Form'
-import { Empty, ErrorLine } from '../components/Shared'
+import { CountUp, Empty, ErrorLine } from '../components/Shared'
 
 export { Empty, ErrorLine }
 
@@ -220,7 +220,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: col.color }} />
                   <span className="mono" style={{ fontSize: 11, letterSpacing: '.05em', textTransform: 'uppercase', fontWeight: 500 }}>{columnLabel(col.id, lang)}</span>
-                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto', padding: '0 6px', borderRadius: 4, background: 'var(--elev)' }}>{data ? col.tasks.length : '–'}</span>
+                  <span className="mono tnum" style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto', padding: '0 6px', borderRadius: 4, background: 'var(--elev)' }}>{data ? <CountUp value={col.tasks.length} duration={280} /> : '–'}</span>
                 </div>
                 <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 'calc(100vh - 230px)', overflowY: 'auto' }}>
                   {!data && Array.from({ length: 3 }).map((_, i) => <div key={i} className="skel" style={{ height: 92 }} />)}

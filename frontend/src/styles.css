@@ -51,6 +51,7 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 .pal.on { background: var(--elev) !important; }
 .btnp:hover { filter: brightness(1.1); }
 .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tnum { font-variant-numeric: tabular-nums; }
 .clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 @keyframes flash { 0% { box-shadow: 0 0 0 1px var(--acc), 0 0 0 6px rgba(124,124,240,.28); } 100% { box-shadow: 0 0 0 1px transparent; } }

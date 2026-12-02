@@ -6,6 +6,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Sin publicar]
 
 ### Añadido
+- **Contadores numéricos animados con `tabular-nums` (S2S-024 · Fase 7):** `CountUp` (`useCountUp`) aplicado a los KPI y métricas por proyecto del Dashboard, contadores de columna del Tablero, contadores de la barra lateral (solo al cambiar) y cifras de Artefactos, preservando formato sin saltos de dígitos.
 - **Barras de progreso y gráficos SVG animados (S2S-024 · Fase 6):** barras de progreso con `scaleX` en Dashboard, Tablero y asistente, barra indeterminada en `ResultConsole` al ejecutar, gráficos `WeeklyBars` y `PhaseBars` con crecimiento escalonado y tooltips `.glass`, y fundido al cargar la Red de casos de uso.
 - **Menús flotantes de vidrio y selectores `.glass-field` (S2S-024 · Fase 3):** el menú de proyectos y la paleta ⌘K usan `.glass`, escala desde el ancla (`usePresence`) y `.glass-pill` deslizante entre opciones; los `<select>` nativos reciben disparador de vidrio con chevron propio y queda preparado `.glass-field` para futuros campos de fecha y hora.
 - **Interruptor de vidrio líquido, selector segmentado deslizante y casillas animadas (S2S-024 · Fase 4):** `Switch` incorpora pomo de vidrio con efecto squash & stretch y resplandor en el carril (sin animación cuando está bloqueado), `Seg` desliza una `.glass-pill` entre opciones, y casillas/radios dibujan su marca con transición suave.

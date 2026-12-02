@@ -4,7 +4,7 @@ import { useData, useLive, useToast } from '../lib/live'
 import { COLUMNS, STATUS, ago, home, tint } from '../lib/util'
 import { statusLabel, useT } from '../lib/i18n'
 import Icon from '../components/Icons'
-import { ErrorLine } from '../components/Shared'
+import { CountUp, ErrorLine } from '../components/Shared'
 import InfoNote from '../components/InfoNote'
 
 const pct = (n, d) => (d ? Math.round((n / d) * 100) : 0)
@@ -85,7 +85,8 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
     },
     {
       label: L('Casos de uso implementados', 'Implemented use cases'),
-      value: `${k.uc_done}/${k.uc_total}`,
+      value: k.uc_done,
+      total: k.uc_total,
       color: '#7C7CF0',
       segs: [{ w: pct(k.uc_done, k.uc_total), c: '#2FB67C' }],
       sub: `${pct(k.uc_done, k.uc_total)}% · ${k.oldest_open
@@ -117,7 +118,9 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
         {kpis.map((x) => (
           <button key={x.label} className="card hv" onClick={x.go} style={{ textAlign: 'left', ...card, borderRadius: 10, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)' }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: x.color }} />{x.label}</span>
-            <span style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-.02em', lineHeight: 1.1, color: x.valueColor ?? 'var(--fg)' }}>{x.value}</span>
+            <span className="tnum" style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-.02em', lineHeight: 1.1, color: x.valueColor ?? 'var(--fg)' }}>
+              <CountUp value={x.value} animateOnMount />{x.total != null ? <>/<CountUp value={x.total} animateOnMount /></> : null}
+            </span>
             <span className="pbar-track" style={{ display: 'flex', height: 5, marginTop: 2 }}>{x.segs.map((sg, i) => <span key={i} className="pbar-seg" style={{ width: `${sg.w}%`, background: sg.c, animationDelay: `${i * 35}ms` }} />)}</span>
             <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }} title={x.sub}>{x.sub}</span>
           </button>
@@ -154,14 +157,14 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
                   {COLUMNS.map((c) => (
                     <span key={c.id} style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                      <span style={{ fontSize: 16, fontWeight: 600 }}>{p.columns[c.id]}</span>
+                      <span style={{ fontSize: 16, fontWeight: 600 }}><CountUp value={p.columns[c.id]} animateOnMount /></span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--muted)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: c.color }} />{shortCols[c.id]}</span>
                     </span>
                   ))}
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ display: 'flex', alignItems: 'center', fontSize: 12 }}><span style={{ flex: 1, color: 'var(--muted)' }}>{L('Casos de uso implementados', 'Implemented use cases')}</span><span className="mono">{p.uc_done}/{p.uc_total}</span></span>
+                <span style={{ display: 'flex', alignItems: 'center', fontSize: 12 }}><span style={{ flex: 1, color: 'var(--muted)' }}>{L('Casos de uso implementados', 'Implemented use cases')}</span><span className="mono tnum"><CountUp value={p.uc_done} />/<CountUp value={p.uc_total} /></span></span>
                 <span className="pbar-track" style={{ height: 4 }}><span className="pbar-fill" style={{ background: '#2FB67C', transform: `scaleX(${pct(p.uc_done, p.uc_total) / 100})` }} /></span>
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

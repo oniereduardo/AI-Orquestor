@@ -7,7 +7,7 @@ import { buildMonthlyDraftPrompt } from '../lib/monthlyPrompt'
 import Icon from '../components/Icons'
 import { Btn } from '../components/Form'
 import Markdown from '../components/Markdown'
-import { ErrorLine } from '../components/Shared'
+import { CountUp, ErrorLine } from '../components/Shared'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import ArtifactEditor from '../components/ArtifactEditor'
 import BasecampModal from '../components/BasecampModal'
@@ -108,7 +108,7 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
           </div>
           <button className="btnp" onClick={() => setEditor({})} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12, marginLeft: 'auto' }}><Icon name="plus" size={12} stroke={2.2} />{L('Nuevo', 'New')}</button>
           {examples > 0 && <button className="hv" onClick={async () => { const r = await api.del('/api/artifacts/seed-examples'); toast(L(`${r.deleted} artefactos de ejemplo eliminados`, `${r.deleted} sample artifacts removed`), 'DELETE /api/artifacts/seed-examples') }} style={{ padding: '3px 9px', borderRadius: 999, border: '1px dashed var(--line)', fontSize: 11, color: 'var(--muted)' }}>{L('Quitar ejemplos', 'Remove samples')}</button>}
-          <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)' }}>{L(`${list.length} de ${pool.length} artefactos`, `${list.length} of ${pool.length} artifacts`)}</span>
+          <span className="mono tnum" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)' }}><CountUp value={list.length} duration={260} /> {L('de', 'of')} <CountUp value={pool.length} duration={260} /> {L('artefactos', 'artifacts')}</span>
         </div>
         <div style={{ flex: 1, overflowY: 'auto' }}>
           {error && <div style={{ padding: 16 }}><ErrorLine text={error} /></div>}
@@ -203,7 +203,7 @@ function Preview({ a, p, go, toast, exportArt, isBusy, onEdit, onDelete, onBasec
         </div>
         <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.35 }}>{a.title}</h2>
         <div className="mono" style={{ display: 'flex', gap: 14, fontSize: 11, color: 'var(--muted)', flexWrap: 'wrap', minWidth: 0 }}>
-          <span>{L('generado', 'generated')} {ago(a.created, Date.now(), lang)}{a.author ? ` · ${a.author}` : ''}</span><span>≈ {pages} {L('pág. A4', 'A4 pg.')}</span><span className="trunc" title={a.path}>{home(a.path)}</span>
+          <span>{L('generado', 'generated')} {ago(a.created, Date.now(), lang)}{a.author ? ` · ${a.author}` : ''}</span><span className="tnum">≈ <CountUp value={pages} duration={260} /> {L('pág. A4', 'A4 pg.')}</span><span className="trunc" title={a.path}>{home(a.path)}</span>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Btn primary type="button" loading={isBusy(a, 'pdf')} onClick={() => exportArt(a, 'pdf')} style={{ padding: '7px 13px' }}>

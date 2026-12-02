@@ -6,7 +6,7 @@ import { ConfirmProvider } from './components/Confirm'
 import { projectColor, tint } from './lib/util'
 import { useT } from './lib/i18n'
 import { usePresence } from './lib/motion'
-import { AgentLogo, initialsOf } from './components/Shared'
+import { AgentLogo, CountUp, initialsOf } from './components/Shared'
 import { Btn } from './components/Form'
 import Icon from './components/Icons'
 import Notifier from './components/Notifier'
@@ -241,7 +241,7 @@ export function Shell() {
               <span className="side-label" style={{ flex: 1 }}>{t(v.label)}</span>
               {collapsed ? null : id === 'network'
                 ? <span className="mono" style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--elev)', color: 'var(--acc)' }}>NEW</span>
-                : !v.noCount && <span className="mono" style={{ fontSize: 11 }}>{counts[id]}</span>}
+                : !v.noCount && <span className="mono tnum" style={{ fontSize: 11 }}><CountUp value={counts[id]} duration={260} /></span>}
             </button>
           ))}
         </nav>
