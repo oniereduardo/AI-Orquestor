@@ -55,6 +55,61 @@ function parseHash() {
   return { view: VIEWS[view] ? view : 'dashboard', arg: decodeURIComponent(rest.join('/')) }
 }
 
+function LivePill({ live, offline, t }) {
+  const active = live.connected && !live.paused && !offline
+  const [phase, setPhase] = useState('')
+  const prevActive = useRef(active)
+  const timer = useRef(null)
+
+  useEffect(() => {
+    if (prevActive.current !== active) {
+      const wasActive = prevActive.current
+      prevActive.current = active
+      clearTimeout(timer.current)
+      if (wasActive && !active && !offline) {
+        setPhase('powering-off')
+        timer.current = setTimeout(() => setPhase(''), 700)
+      } else if (!wasActive && active) {
+        setPhase('powering-on')
+        timer.current = setTimeout(() => setPhase(''), 480)
+      } else {
+        setPhase('')
+      }
+    }
+    return undefined
+  }, [active, offline])
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const state = offline ? 'offline' : !live.connected ? 'connecting' : live.paused ? 'paused' : 'active'
+  const label = offline
+    ? t('Sin conexión')
+    : !live.connected
+      ? t('Conectando…')
+      : live.paused
+        ? t('Pausado')
+        : `${t('En vivo')} · ${live.transport === 'sse' ? 'SSE' : live.pollS + 's'}`
+
+  return (
+    <button
+      type="button"
+      className={`live-pill is-${state} ${phase ? `is-${phase}` : ''}`.trim()}
+      onClick={() => live.setPaused((p) => !p)}
+      aria-pressed={live.paused}
+      aria-label={t('Pausar o reanudar actualización en vivo')}
+    >
+      <span className="live-glow" aria-hidden="true" />
+      <span className="live-led" aria-hidden="true">
+        <span className="live-ring" />
+        <span className="live-dot" />
+      </span>
+      <span className="live-label mono">{label}</span>
+      <span className="live-bars" aria-hidden="true">
+        <i /><i /><i />
+      </span>
+    </button>
+  )
+}
+
 function ViewFallback() {
   return (
     <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -332,10 +387,7 @@ export function Shell() {
             <span style={{ flex: 1, textAlign: 'left' }}>{t('Buscar o saltar a…')}</span>
             <span className="mono" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)' }}>⌘K</span>
           </button>
-          <button className="hv" onClick={() => live.setPaused((p) => !p)} aria-label={t('Pausar o reanudar actualización en vivo')} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)' }}>
-            <span className={live.connected && !live.paused ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: offline ? '#F05252' : !live.connected || live.paused ? '#8B93A1' : '#2FB67C' }} />
-            <span className="mono" style={{ fontSize: 11.5 }}>{offline ? t('Sin conexión') : !live.connected ? t('Conectando…') : live.paused ? t('Pausado') : `${t('En vivo')} · ${live.transport === 'sse' ? 'SSE' : live.pollS + 's'}`}</span>
-          </button>
+          <LivePill live={live} offline={offline} t={t} />
           <div className="lang-sw" role="radiogroup" aria-label={t('Idioma')} title={L('Idioma de la interfaz', 'Interface language')}>
             <span
               className="lang-thumb"

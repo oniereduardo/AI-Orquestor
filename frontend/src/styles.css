@@ -550,6 +550,252 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 .lang-opt:hover:not(.on) { color: var(--fg); }
 .lang-opt.on { color: var(--fg); font-weight: 600; }
 
+/* ---- Indicador «En vivo · SSE» en estilo glass con animación activa y efecto de apagado progresivo ---- */
+@keyframes live-radar {
+  0% { transform: scale(.85); opacity: .75; }
+  70% { transform: scale(2.85); opacity: 0; }
+  100% { transform: scale(2.85); opacity: 0; }
+}
+@keyframes live-radar-off {
+  0% { transform: scale(2.1); opacity: .6; }
+  100% { transform: scale(.35); opacity: 0; }
+}
+@keyframes live-sweep {
+  0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+  18% { opacity: 1; }
+  55% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+  100% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+}
+@keyframes live-eq {
+  0%, 100% { transform: scaleY(.34); opacity: .55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+@keyframes live-power-off {
+  0% { filter: brightness(1.14) saturate(1.15); }
+  22% { filter: brightness(.86) saturate(.72); }
+  40% { filter: brightness(1.02) saturate(.55); }
+  68% { filter: brightness(.90) saturate(.22); }
+  100% { filter: brightness(1) saturate(0); }
+}
+@keyframes live-power-off-light {
+  0% { filter: brightness(1.02) saturate(1.15); }
+  24% { filter: brightness(.97) saturate(.68); }
+  42% { filter: brightness(1.01) saturate(.50); }
+  70% { filter: brightness(.98) saturate(.18); }
+  100% { filter: brightness(1) saturate(0); }
+}
+@keyframes live-glow-off {
+  0% { opacity: 1; }
+  22% { opacity: .28; }
+  40% { opacity: .72; }
+  68% { opacity: .18; }
+  100% { opacity: 0; }
+}
+@keyframes live-dot-off {
+  0% { transform: scale(1.16); opacity: 1; filter: brightness(1.3); }
+  26% { transform: scale(.74); opacity: .32; filter: brightness(.7); }
+  46% { transform: scale(.98); opacity: .82; filter: brightness(1.08); }
+  74% { transform: scale(.86); opacity: .45; filter: brightness(.85); }
+  100% { transform: scale(1); opacity: .72; filter: brightness(1); }
+}
+@keyframes live-bar-off {
+  0% { transform: scaleY(.95); opacity: .95; }
+  36% { transform: scaleY(.58); opacity: .66; }
+  66% { transform: scaleY(.36); opacity: .44; }
+  100% { transform: scaleY(.22); opacity: .28; }
+}
+@keyframes live-power-on {
+  0% { transform: scale(.70); opacity: .45; filter: brightness(.8); }
+  55% { transform: scale(1.26); opacity: 1; filter: brightness(1.25); }
+  100% { transform: scale(1); opacity: 1; filter: brightness(1); }
+}
+
+.orch .live-pill {
+  position: relative; isolation: isolate; overflow: hidden;
+  height: 32px; padding: 0 12px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 8px;
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255,255,255,.14);
+  transition: background 620ms var(--ease-out), border-color 620ms var(--ease-out), box-shadow 620ms var(--ease-out), color 520ms var(--ease-out), opacity 480ms var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.orch .live-pill:hover { transform: translateY(-.5px); }
+.orch .live-pill.is-active {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.15) 0%, rgba(47,182,124,.06) 52%, rgba(47,182,124,.15) 100%),
+    rgba(19,26,24,.56);
+  border-color: rgba(47,182,124,.46);
+  color: var(--fg);
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.26),
+    inset 0 -1px 2px rgba(10,36,26,.40),
+    0 0 18px rgba(47,182,124,.22),
+    0 3px 10px rgba(0,0,0,.22);
+}
+.orch.light .live-pill.is-active {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.88) 0%, rgba(47,182,124,.08) 56%, rgba(47,182,124,.15) 100%),
+    rgba(255,255,255,.68);
+  border-color: rgba(47,182,124,.42);
+  color: #0F3D2A;
+  box-shadow:
+    inset 0 1.5px 2px #fff,
+    0 0 14px rgba(47,182,124,.16),
+    0 3px 10px rgba(20,23,28,.08);
+}
+.orch .live-pill.is-paused {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.08) 0%, rgba(255,255,255,.018) 55%, rgba(255,255,255,.045) 100%),
+    rgba(19,22,28,.46);
+  border-color: rgba(255,255,255,.13);
+  color: var(--subtle);
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.14),
+    inset 0 -1px 2px rgba(0,0,0,.32),
+    0 2px 8px rgba(0,0,0,.18);
+}
+.orch.light .live-pill.is-paused {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.74) 0%, rgba(226,232,240,.30) 58%, rgba(255,255,255,.56) 100%);
+  border-color: rgba(20,23,28,.11);
+  color: var(--subtle);
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255,255,255,.92),
+    0 2px 6px rgba(20,23,28,.06);
+}
+.orch .live-pill.is-connecting {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,.02) 100%),
+    rgba(19,22,28,.52);
+  border-color: rgba(255,255,255,.14);
+  color: var(--muted);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 2px 8px rgba(0,0,0,.18);
+}
+.orch.light .live-pill.is-connecting {
+  background: linear-gradient(180deg, rgba(255,255,255,.82), rgba(241,243,246,.52));
+  border-color: rgba(20,23,28,.11);
+  color: var(--muted);
+}
+.orch .live-pill.is-offline {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.10) 0%, rgba(240,82,82,.10) 100%),
+    rgba(28,16,18,.58);
+  border-color: rgba(240,82,82,.42);
+  color: #F68888;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 0 14px rgba(240,82,82,.16);
+}
+.orch.light .live-pill.is-offline {
+  background: linear-gradient(180deg, rgba(255,255,255,.86), rgba(240,82,82,.12));
+  border-color: rgba(240,82,82,.38);
+  color: #B42323;
+}
+
+.live-glow {
+  position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  opacity: 0; transition: opacity 600ms var(--ease-out);
+  background: radial-gradient(60% 120% at 14% 50%, rgba(47,182,124,.28), transparent 72%);
+}
+.live-pill.is-active .live-glow { opacity: 1; }
+.live-glow::after {
+  content: ''; position: absolute; inset: 0; width: 48%;
+  background: linear-gradient(90deg, transparent 0%, rgba(160,255,214,.22) 50%, transparent 100%);
+  transform: translateX(-140%) skewX(-18deg);
+  opacity: 0;
+}
+.orch.light .live-glow::after {
+  background: linear-gradient(90deg, transparent 0%, rgba(47,182,124,.24) 50%, transparent 100%);
+}
+.live-pill.is-active .live-glow::after {
+  animation: live-sweep 3.4s var(--ease-out) infinite;
+}
+
+.live-led {
+  position: relative; z-index: 1; width: 9px; height: 9px;
+  display: grid; place-items: center; flex: none;
+}
+.live-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #6A717E;
+  transition: background-color 620ms var(--ease-out), box-shadow 620ms var(--ease-out), opacity 520ms var(--ease-out), transform var(--dur) var(--ease-out);
+}
+.live-ring {
+  position: absolute; inset: 1px; border-radius: 50%;
+  border: 1.5px solid #2FB67C; opacity: 0; pointer-events: none;
+}
+.live-pill.is-active .live-dot {
+  background: #2FB67C;
+  box-shadow: 0 0 8px rgba(47,182,124,.9), 0 0 2px #9BF2CB;
+}
+.live-pill.is-active .live-ring {
+  animation: live-radar 2.1s cubic-bezier(.16, 1, .3, 1) infinite;
+}
+.live-pill.is-connecting .live-dot {
+  background: #8B93A1;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+.live-pill.is-offline .live-dot {
+  background: #F05252;
+  box-shadow: 0 0 6px rgba(240,82,82,.6);
+}
+.live-pill.is-paused .live-dot {
+  background: #6A717E; opacity: .72; box-shadow: none;
+}
+
+.live-label {
+  position: relative; z-index: 1; font-size: 11.5px; font-weight: 500; white-space: nowrap;
+  transition: color 520ms var(--ease-out), opacity 480ms var(--ease-out);
+}
+.live-pill.is-paused .live-label { opacity: .78; }
+
+.live-bars {
+  position: relative; z-index: 1; display: inline-flex; align-items: flex-end; gap: 2px;
+  height: 11px; margin-left: 1px; flex: none;
+}
+.live-bars i {
+  display: block; width: 2px; height: 100%; border-radius: 2px;
+  background: currentColor; transform-origin: bottom center;
+  transform: scaleY(.22); opacity: .28;
+  transition: transform 580ms var(--ease-out), opacity 540ms var(--ease-out), background-color 600ms var(--ease-out);
+}
+.live-pill.is-active .live-bars i {
+  background: #2FB67C;
+  animation: live-eq 1.15s ease-in-out infinite;
+}
+.live-pill.is-active .live-bars i:nth-child(2) { animation-delay: .22s; animation-duration: .96s; }
+.live-pill.is-active .live-bars i:nth-child(3) { animation-delay: .44s; animation-duration: 1.28s; }
+
+/* Secuencia visual de «apagado» al pulsar para pausar */
+.orch .live-pill.is-powering-off {
+  animation: live-power-off 660ms var(--ease-out) forwards;
+}
+.orch.light .live-pill.is-powering-off {
+  animation: live-power-off-light 660ms var(--ease-out) forwards;
+}
+.live-pill.is-powering-off .live-glow {
+  animation: live-glow-off 640ms var(--ease-out) forwards;
+}
+.live-pill.is-powering-off .live-dot {
+  animation: live-dot-off 640ms var(--ease-out) forwards;
+}
+.live-pill.is-powering-off .live-ring {
+  animation: live-radar-off 480ms var(--ease-out) forwards;
+}
+.live-pill.is-powering-off .live-bars i {
+  animation: live-bar-off 540ms var(--ease-out) forwards;
+}
+.live-pill.is-powering-off .live-bars i:nth-child(2) { animation-delay: 70ms; }
+.live-pill.is-powering-off .live-bars i:nth-child(3) { animation-delay: 140ms; }
+
+/* Secuencia suave de encendido al reanudar */
+.live-pill.is-powering-on .live-dot {
+  animation: live-power-on 440ms var(--ease-spring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-pill, .live-glow, .live-glow::after, .live-ring, .live-dot, .live-bars i { animation: none !important; }
+  .live-pill.is-active .live-bars i { transform: scaleY(.65); opacity: .8; }
+}
+
 /* ---- Controles segmentados con píldora deslizante .glass-pill (Fase 4) ---- */
 .seg-group { position: relative; isolation: isolate; }
 .seg-group.has-pill .seg.on { background: transparent !important; box-shadow: none !important; }
