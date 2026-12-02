@@ -5,6 +5,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [0.2.0] - 2026-12-02
+
 ### Añadido
 - **Conector «Contrato OpenAPI → tareas»** (MCPs y conectores): compara el contrato de una API —por URL (p. ej. `/v3/api-docs` de springdoc), archivo JSON/YAML o WSO2 API Manager— con el código del proyecto y crea una tarea por etiqueta, con subtareas por capa configurables, para los endpoints que el código aún no usa. Autenticación ninguna, bearer, basic, client credentials o WSO2 (con registro DCR opcional); credenciales en el llavero. Distingue método HTTP, entiende `@RequestMapping` de Spring y plantillas de TS/Dart, reconoce endpoints ya planificados en tareas existentes y no planifica dos veces. Deja un informe en Artefactos.
 - **Plantillas de módulo** (MCPs y conectores › Plantillas de módulo): crean las carpetas y archivos de un módulo nuevo con vista previa y sin sobrescribir nunca. De serie: Flutter Clean Architecture (data/domain/presentation, barrels e inyección con GetIt) y Spring Boot por capas (api, aplicacion, dominio, infraestructura/persistencia y prueba del servicio). Detectan el paquete (pubspec, clase `@SpringBootApplication`) y el componente en monorepos (`backend/`). Las tuyas van en `~/.ai-orchestrator/templates/<id>/` (`template.json` + `files/` con marcadores `{{name}}`, `{{Name}}`, `{{name_snake}}`…).
