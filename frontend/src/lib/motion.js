@@ -153,3 +153,60 @@ export function useFlashSuccess(ms = 900) {
   }
   return [ok, trigger]
 }
+
+/**
+ * Ejecuta un cambio de tema con efecto ola circular + desvanecimiento suave desde `origin` ({ x, y } o evento).
+ * Usa View Transitions API con máscara radial difuminada cuando existe, un velo radial de respaldo en navegadores
+ * sin soporte, y cambio instantáneo cuando `prefers-reduced-motion: reduce` está activo o fuera del navegador.
+ */
+export function runThemeWave(applyFn, origin) {
+  if (typeof document === 'undefined' || typeof window === 'undefined' || getReducedMotion()) {
+    applyFn()
+    return
+  }
+  const w = window.innerWidth || 1280
+  const h = window.innerHeight || 800
+  let x = w - 36
+  let y = 28
+  if (origin && typeof origin === 'object') {
+    if (typeof origin.x === 'number' && typeof origin.y === 'number') {
+      x = origin.x
+      y = origin.y
+    } else if (origin.currentTarget?.getBoundingClientRect) {
+      const r = origin.currentTarget.getBoundingClientRect()
+      x = origin.clientX || (r.left + r.width / 2)
+      y = origin.clientY || (r.top + r.height / 2)
+    } else if (typeof origin.clientX === 'number' && typeof origin.clientY === 'number' && (origin.clientX || origin.clientY)) {
+      x = origin.clientX
+      y = origin.clientY
+    }
+  }
+  const endRadius = Math.hypot(Math.max(x, w - x), Math.max(y, h - y))
+  const root = document.documentElement
+  root.style.setProperty('--wave-x', `${Math.round(x)}px`)
+  root.style.setProperty('--wave-y', `${Math.round(y)}px`)
+  root.style.setProperty('--wave-end', `${Math.ceil(endRadius + 180)}px`)
+
+  if (typeof document.startViewTransition === 'function') {
+    root.classList.add('theme-wave')
+    let vt
+    try {
+      vt = document.startViewTransition(() => { applyFn() })
+    } catch {
+      root.classList.remove('theme-wave')
+      applyFn()
+      return
+    }
+    Promise.resolve(vt.finished).finally(() => {
+      root.classList.remove('theme-wave')
+    })
+    return
+  }
+
+  const veil = document.createElement('div')
+  veil.className = 'theme-wave-fallback'
+  veil.setAttribute('aria-hidden', 'true')
+  document.body.appendChild(veil)
+  applyFn()
+  setTimeout(() => veil.remove(), 520)
+}

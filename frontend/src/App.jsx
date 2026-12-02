@@ -1,11 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Isotype } from './components/Brand'
 import { LiveProvider, ToastProvider, useData, useLive } from './lib/live'
 import { SettingsProvider, useSettings } from './lib/settings'
 import { ConfirmProvider } from './components/Confirm'
 import { projectColor, tint } from './lib/util'
 import { useT } from './lib/i18n'
-import { usePresence } from './lib/motion'
+import { runThemeWave, usePresence } from './lib/motion'
 import { AgentLogo, CountUp, GlassTip, initialsOf } from './components/Shared'
 import { Btn } from './components/Form'
 import Icon from './components/Icons'
@@ -195,7 +196,21 @@ export function Shell() {
   }
   const view = VIEWS[route.view]
   const View = view.C
-  const ctx = { project, projects, allProjects, byId, configuredAgents, go, arg: route.arg, setCrumb, openOnboarding: () => setObOpen(true), theme, setTheme }
+  const themeBtnRef = useRef(null)
+  const changeTheme = useCallback((nextOrFn, origin) => {
+    const next = typeof nextOrFn === 'function' ? nextOrFn(theme) : nextOrFn
+    if (next === theme) return
+    let src = origin
+    if (!src && themeBtnRef.current) {
+      const r = themeBtnRef.current.getBoundingClientRect()
+      src = { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    }
+    runThemeWave(() => {
+      flushSync(() => setTheme(next))
+      document.documentElement.classList.toggle('light', next === 'light')
+    }, src)
+  }, [theme, setTheme])
+  const ctx = { project, projects, allProjects, byId, configuredAgents, go, arg: route.arg, setCrumb, openOnboarding: () => setObOpen(true), theme, setTheme: changeTheme }
   const offMin = offline ? Math.max(1, Math.round((Date.now() - live.offline.since) / 60000)) : 0
   const backendHost = (settings.backend_url || 'http://127.0.0.1:8000').replace(/^https?:\/\//, '')
 
@@ -331,8 +346,10 @@ export function Shell() {
               )
             })}
           </div>
-          <button className="hv" onClick={() => setTheme((t2) => (t2 === 'light' ? 'dark' : 'light'))} aria-label={t('Cambiar entre modo oscuro y claro')} style={{ width: 32, height: 32, display: 'grid', placeItems: 'center', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)' }}>
-            <Icon name={theme === 'light' ? 'moon' : 'sun'} size={15} stroke={2} />
+          <button ref={themeBtnRef} className="hv" onClick={(e) => changeTheme(theme === 'light' ? 'dark' : 'light', e)} aria-label={t('Cambiar entre modo oscuro y claro')} style={{ width: 32, height: 32, display: 'grid', placeItems: 'center', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)' }}>
+            <span key={theme} className="theme-icon-pop" style={{ display: 'inline-flex' }}>
+              <Icon name={theme === 'light' ? 'moon' : 'sun'} size={15} stroke={2} />
+            </span>
           </button>
         </header>
         {connBanner.mounted && (

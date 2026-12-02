@@ -702,6 +702,57 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
   animation: tip-in var(--dur-fast) var(--ease-out);
 }
 
+/* ---- Transición de tema oscuro ↔ claro: efecto ola radial con frente desvanecido ---- */
+@property --wave-r {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@keyframes theme-wave-in {
+  0% { --wave-r: 0px; opacity: .35; }
+  22% { opacity: 1; }
+  100% { --wave-r: var(--wave-end, 2200px); opacity: 1; }
+}
+@keyframes theme-wave-fade {
+  0% { opacity: .42; transform: scale(.15); }
+  55% { opacity: .24; }
+  100% { opacity: 0; transform: scale(2.4); }
+}
+@keyframes theme-icon-pop {
+  from { opacity: 0; transform: rotate(-90deg) scale(.62); }
+  to { opacity: 1; transform: rotate(0deg) scale(1); }
+}
+.theme-icon-pop { animation: theme-icon-pop 340ms var(--ease-spring); }
+
+html.theme-wave::view-transition-old(root),
+html.theme-wave::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-wave::view-transition-old(root) { z-index: 1; }
+html.theme-wave::view-transition-new(root) {
+  z-index: 2;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--wave-x, 92%) var(--wave-y, 28px),
+    #000 calc(var(--wave-r) - 160px),
+    rgba(0,0,0,.62) calc(var(--wave-r) - 75px),
+    transparent var(--wave-r)
+  );
+  mask-image: radial-gradient(
+    circle at var(--wave-x, 92%) var(--wave-y, 28px),
+    #000 calc(var(--wave-r) - 160px),
+    rgba(0,0,0,.62) calc(var(--wave-r) - 75px),
+    transparent var(--wave-r)
+  );
+  animation: theme-wave-in 620ms cubic-bezier(.22, 1, .36, 1) forwards;
+}
+.theme-wave-fallback {
+  position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  transform-origin: var(--wave-x, 92%) var(--wave-y, 28px);
+  background: radial-gradient(circle at var(--wave-x, 92%) var(--wave-y, 28px), color-mix(in srgb, var(--acc) 36%, var(--bg)) 0%, transparent 62%);
+  animation: theme-wave-fade 480ms var(--ease-out) forwards;
+}
+
 /* Vista previa «papel» de los artefactos: siempre con tokens claros, como el documento exportado. */
 .paper { --fg: #14171C; --muted: #555C68; --subtle: #6A717E; --line: #E3E6EB; --elev: #F1F3F6; --card: #FFFFFF; --acc: #5B5BD6; --accfg: #FFFFFF;
   --hl-k: #8E2DB0; --hl-s: #2F7A1F; --hl-n: #9A5200; --hl-f: #2A5CC4; --hl-c: #6A717E; color: #14171C; }
