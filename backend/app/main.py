@@ -2,7 +2,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import HTTPException, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -77,6 +77,8 @@ if FRONTEND_DIST.exists():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(404, f"No existe la ruta /{full_path}")  # la web no debe tapar rutas de la API inexistentes
         target = (FRONTEND_DIST / full_path).resolve()
         if full_path and FRONTEND_DIST in target.parents and target.is_file():
             return FileResponse(target)
