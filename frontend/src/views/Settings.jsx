@@ -4,6 +4,7 @@ import { useData, useLive, useToast } from '../lib/live'
 import { useSettings } from '../lib/settings'
 import { ago, home } from '../lib/util'
 import { useT } from '../lib/i18n'
+import { useFlashSuccess } from '../lib/motion'
 import AnalyzersSection from '../components/AnalyzersSection'
 import { useConfirm } from '../components/Confirm'
 import { PairBrowser, usePanelSession } from '../components/PairBrowser'
@@ -509,6 +510,7 @@ function ReportBasecampSection() {
   const [repLang, setRepLang] = useState(rep.language ?? defaultRepLang)
   const [title, setTitle] = useState(rep.title ?? defaultRepTitle)
   const [savingRep, setSavingRep] = useState(false)
+  const [savedRep, flashRep] = useFlashSuccess()
 
   const [rules, setRules] = useState([])
   const [exclude, setExclude] = useState([])
@@ -520,6 +522,7 @@ function ReportBasecampSection() {
   const [accountId, setAccountId] = useState('')
   const [userAgent, setUserAgent] = useState('')
   const [savingBc, setSavingBc] = useState(false)
+  const [savedBc, flashBc] = useFlashSuccess()
 
   useEffect(() => {
     setHours(String(rep.hours ?? 160))
@@ -554,6 +557,7 @@ function ReportBasecampSection() {
     setSavingRep(true)
     try {
       await update({ report: { hours: Math.round(numHours), language: repLang, title: title.trim() } })
+      flashRep()
       toast(L('Plantilla del reporte guardada', 'Report template saved'), 'config.json')
     } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) } finally { setSavingRep(false) }
   }
@@ -571,6 +575,7 @@ function ReportBasecampSection() {
       if (/^\d+$/.test(accountId.trim())) body.account_id = Number(accountId.trim())
       if (userAgent.trim()) body.user_agent = userAgent.trim()
       await api.patch('/api/basecamp/config', body)
+      flashBc()
       toast(L('Reglas de Basecamp guardadas', 'Basecamp rules saved'), L(`${cleanRules.length} reglas · ${exclude.length} exclusiones`, `${cleanRules.length} rules · ${exclude.length} exclusions`))
       reloadBc()
     } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) } finally { setSavingBc(false) }
@@ -592,7 +597,7 @@ function ReportBasecampSection() {
     <>
       <Card>
         <CardHead title={L('Plantilla del reporte mensual', 'Monthly report template')} sub={L('Se usa en la acción monthly-report y al redactar el reporte mensual.', 'Used by monthly-report and when publishing to Basecamp.')}
-          right={<Btn primary type="button" disabled={hoursInvalid || !title.trim()} loading={savingRep} onClick={saveReport} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar', 'Save')}</Btn>} />
+          right={<Btn primary type="button" disabled={hoursInvalid || !title.trim()} loading={savingRep} success={savedRep} onClick={saveReport} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar', 'Save')}</Btn>} />
         <div style={{ padding: 18, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 18, alignItems: 'start' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -625,7 +630,7 @@ function ReportBasecampSection() {
 
       <Card>
         <CardHead title={L('Publicación en Basecamp', 'Basecamp publishing')} sub={L('Cada sección del reporte va al grupo cuya regla coincide con su título.', 'Each report section maps to the Basecamp group whose rule matches its heading.')}
-          right={<Btn primary type="button" loading={savingBc} onClick={saveBasecamp} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar reglas', 'Save rules')}</Btn>} />
+          right={<Btn primary type="button" loading={savingBc} success={savedBc} onClick={saveBasecamp} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar reglas', 'Save rules')}</Btn>} />
         <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ fontWeight: 600, fontSize: 13 }}>{L('Qué sección va a qué grupo', 'Section-to-group mapping')}</div>
@@ -1009,6 +1014,7 @@ function BackupCard() {
   const { data, reload } = useData('/api/backup', ['backup'])
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const [doneOk, flashOk] = useFlashSuccess()
   const list = data?.backups ?? []
   const retention = data?.retention ?? 14
   const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
@@ -1018,6 +1024,7 @@ function BackupCard() {
     setBusy(true)
     try {
       const r = await api.post('/api/backup')
+      flashOk()
       toast(L('Copia de seguridad creada', 'Backup created'), `${r.name} · ${fmtSize(r.size)}`)
       reload()
     } catch (e) { toast(L('No se pudo crear la copia', 'Could not create backup'), e.message, true) } finally { setBusy(false) }
@@ -1029,7 +1036,7 @@ function BackupCard() {
         title={L('Copias de seguridad', 'Backups')}
         sub={L(`Se hace una copia automática al día y se guardan las ${retention} últimas en ${home(data?.dir ?? '~/.ai-orchestrator/backups')}.`, `An automatic backup is made once a day and the last ${retention} are kept in ${home(data?.dir ?? '~/.ai-orchestrator/backups')}.`)}
         right={
-          <Btn primary type="button" loading={busy} onClick={run} style={{ padding: '6px 12px', fontSize: 12 }}>
+          <Btn primary type="button" loading={busy} success={doneOk} onClick={run} style={{ padding: '6px 12px', fontSize: 12 }}>
             {L('Crear copia ahora', 'Create backup now')}
           </Btn>
         }

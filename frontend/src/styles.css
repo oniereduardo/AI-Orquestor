@@ -27,9 +27,17 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 .orch button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
 .orch button:disabled { cursor: not-allowed; opacity: .55; }
 .orch .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
-.orch input, .orch textarea, .orch select { font: inherit; color: var(--fg); }
+.orch input, .orch textarea, .orch select {
+  font: inherit; color: var(--fg);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
 .orch ::placeholder { color: var(--subtle); }
 .orch :focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.orch input:focus-visible, .orch textarea:focus-visible, .orch select:focus-visible {
+  outline: none;
+  border-color: var(--acc) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 26%, transparent);
+}
 .orch a { color: var(--acc); }
 .orch * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .sr-only { position: absolute; left: -9999px; }
@@ -175,6 +183,49 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
   transform: translateY(4px) scale(.97);
   transition: opacity var(--dur) var(--ease-in), transform var(--dur) var(--ease-in);
 }
+
+/* ---- Formularios: temblor de error, mensajes deslizantes y check de éxito (Fase 5) ---- */
+@keyframes shake-a {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-6px); }
+  36% { transform: translateX(6px); }
+  54% { transform: translateX(-4px); }
+  72% { transform: translateX(4px); }
+  88% { transform: translateX(-2px); }
+}
+@keyframes shake-b {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-6px); }
+  36% { transform: translateX(6px); }
+  54% { transform: translateX(-4px); }
+  72% { transform: translateX(4px); }
+  88% { transform: translateX(-2px); }
+}
+@keyframes err-slide {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes check-pop {
+  0% { opacity: 0; transform: scale(.65); }
+  70% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes check-draw {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+.shake-a { animation: shake-a var(--dur-slow) var(--ease-out); }
+.shake-b { animation: shake-b var(--dur-slow) var(--ease-out); }
+.field-err { animation: err-slide var(--dur) var(--ease-out); }
+.field-invalid input, .field-invalid textarea, .field-invalid select {
+  border-color: var(--bad) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent);
+}
+.orch [role="alert"] { animation: err-slide var(--dur) var(--ease-out); }
+.orch [role="alert"].shake-a { animation: shake-a var(--dur-slow) var(--ease-out); }
+.orch [role="alert"].shake-b { animation: shake-b var(--dur-slow) var(--ease-out); }
+.btn-check-morph { animation: check-pop var(--dur) var(--ease-spring); }
+.btn-check-morph path { stroke-dasharray: 24; stroke-dashoffset: 0; animation: check-draw var(--dur) var(--ease-out); }
 
 /* Estados nuevos del diseño: sin conexión (último estado conocido), densidad compacta, interruptores. */
 .stale { opacity: .5; filter: saturate(.4); pointer-events: none; user-select: none; }

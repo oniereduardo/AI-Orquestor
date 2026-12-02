@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { useToast } from '../lib/live'
 import { useT } from '../lib/i18n'
+import { useShake } from '../lib/motion'
 import Icon, { PlayIcon } from './Icons'
 import { Btn, Field, Modal, Seg, inputStyle } from './Form'
 import { Switch } from './Shared'
@@ -79,7 +80,9 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
   const [envText, setEnvText] = useState(() => envToText(action?.env))
   const [showEnv, setShowEnv] = useState(() => Object.keys(action?.env ?? {}).length > 0)
   const [err, setErr] = useState({})
+  const [errSeq, setErrSeq] = useState(0)
   const [busy, setBusy] = useState(false)
+  const formShake = useShake(err.form, errSeq)
 
   const insertVar = (token) => setArgsText((t) => (t ? `${t.trim()} ${token}` : token))
   const addParam = () => setParams((p) => [...p, { name: '', label: '', type: 'text', required: false, default: '', optionsText: '', placeholder: '', flag: '' }])
@@ -128,7 +131,7 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
     if (parsedEnv.error) er.env = parsedEnv.error
 
     setErr(er)
-    if (Object.keys(er).length) return
+    if (Object.keys(er).length) { setErrSeq((n) => n + 1); return }
 
     const payload = {
       name: name.trim(),
@@ -155,6 +158,7 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
       onClose()
     } catch (e2) {
       setErr({ form: e2.message })
+      setErrSeq((n) => n + 1)
     } finally { setBusy(false) }
   }
 
@@ -167,7 +171,7 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
       </>}>
       <form id="custom-action-form" onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-          <Field label={L('Nombre', 'Name')} error={err.name}>
+          <Field label={L('Nombre', 'Name')} error={err.name} errorKey={errSeq}>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L('publicar-pruebas', 'deploy-staging')} style={inputStyle} />
           </Field>
           <Field label={L('Descripción', 'Description')}>
@@ -176,7 +180,7 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(150px, .7fr) minmax(220px, 1.3fr)', gap: 12 }}>
-          <Field label={L('Programa', 'Program')} error={err.command}>
+          <Field label={L('Programa', 'Program')} error={err.command} errorKey={errSeq}>
             <input className="mono" value={command} onChange={(e) => setCommand(e.target.value)} placeholder="python3" style={inputStyle} />
           </Field>
           <Field label={L('Argumentos', 'Arguments')} hint={L('usa comillas si un argumento lleva espacios', 'quote arguments containing spaces')}>
@@ -297,7 +301,7 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
           </label>
         </div>
 
-        {err.form && <div role="alert" style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(240,82,82,.45)', background: 'rgba(240,82,82,.08)', color: '#F05252', fontSize: 12 }}>{err.form}</div>}
+        {err.form && <div role="alert" className={formShake || undefined} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(240,82,82,.45)', background: 'rgba(240,82,82,.08)', color: 'var(--bad)', fontSize: 12 }}>{err.form}</div>}
       </form>
     </Modal>
   )

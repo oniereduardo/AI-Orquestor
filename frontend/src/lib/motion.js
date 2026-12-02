@@ -120,3 +120,36 @@ export function useCountUp(value, { duration = 420, decimals = 0, animateOnMount
   if (!isNum) return value
   return reduced ? value : display
 }
+
+/**
+ * Alterna entre 'shake-a' y 'shake-b' cada vez que `active` cambia o se incrementa `nonce`,
+ * garantizando que la animación CSS de temblor se reinicie incluso con el mismo mensaje de error.
+ */
+export function useShake(active, nonce = 0) {
+  const reduced = useReducedMotion()
+  const [seq, setSeq] = useState(0)
+  const prevRef = useRef({ active: null, nonce })
+  useEffect(() => {
+    const prev = prevRef.current
+    if (active && (active !== prev.active || nonce !== prev.nonce)) {
+      setSeq((s) => s + 1)
+    }
+    prevRef.current = { active, nonce }
+  }, [active, nonce])
+  if (reduced || !active || seq === 0) return ''
+  return seq % 2 === 1 ? 'shake-a' : 'shake-b'
+}
+
+/** Estado transitorio de éxito (p. ej. morph de spinner a check al guardar). */
+export function useFlashSuccess(ms = 900) {
+  const reduced = useReducedMotion()
+  const [ok, setOk] = useState(false)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const trigger = () => {
+    clearTimeout(timer.current)
+    setOk(true)
+    timer.current = setTimeout(() => setOk(false), reduced ? 400 : ms)
+  }
+  return [ok, trigger]
+}

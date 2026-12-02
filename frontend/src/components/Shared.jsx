@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { jsonToks, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
+import { useShake } from '../lib/motion'
 import Icon from './Icons'
 
 // ── Primitivas compartidas (ComponentsNew.dc.html) ──────────────────────────
@@ -90,8 +91,13 @@ export function initialsOf(name = '') {
   return name.trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || '?'
 }
 
-export function ErrorLine({ text }) {
-  return <div className="mono" style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(240,82,82,.4)', background: 'rgba(240,82,82,.08)', color: '#F05252', fontSize: 12 }}>{text}</div>
+export function ErrorLine({ text, nonce = 0 }) {
+  const shake = useShake(text, nonce)
+  return (
+    <div role="alert" className={`mono ${shake}`.trim()} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(240,82,82,.4)', background: 'rgba(240,82,82,.08)', color: 'var(--bad)', fontSize: 12 }}>
+      {text}
+    </div>
+  )
 }
 
 export function Empty({ text }) {

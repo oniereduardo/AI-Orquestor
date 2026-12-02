@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useScrollLock } from '../lib/scroll'
-import { usePresence, useReducedMotion } from '../lib/motion'
+import { usePresence, useReducedMotion, useShake } from '../lib/motion'
 import { useT } from '../lib/i18n'
 import Icon, { Spinner } from './Icons'
 
@@ -80,13 +80,15 @@ export function Modal({ title, kicker, onClose, children, footer, width = 620, l
   )
 }
 
-export function Field({ label, hint, children, error, style, group = false }) {
+export function Field({ label, hint, children, error, errorKey = 0, style, group = false }) {
   const Tag = group ? 'div' : 'label'
+  const shake = useShake(error, errorKey)
+  const cls = [error ? 'field-invalid' : '', shake].filter(Boolean).join(' ')
   return (
-    <Tag style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0, ...style }}>
+    <Tag className={cls || undefined} style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0, ...style }}>
       <span style={{ fontSize: 12, fontWeight: 500 }}>{label}</span>
       {children}
-      {error ? <span style={{ fontSize: 11.5, color: '#F05252' }}>{error}</span> : hint && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{hint}</span>}
+      {error ? <span className="field-err" role="alert" style={{ fontSize: 11.5, color: 'var(--bad)' }}>{error}</span> : hint && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{hint}</span>}
     </Tag>
   )
 }
@@ -104,7 +106,7 @@ export function Seg({ value, options, onChange, label }) {
   )
 }
 
-export function Btn({ primary, danger, loading = false, disabled, className = '', children, style, ...rest }) {
+export function Btn({ primary, danger, loading = false, success = false, disabled, className = '', children, style, ...rest }) {
   const base = {
     position: 'relative',
     padding: '7px 14px',
@@ -116,12 +118,15 @@ export function Btn({ primary, danger, loading = false, disabled, className = ''
     justifyContent: 'center',
     gap: 6,
   }
-  const variantStyle = primary
-    ? { background: 'var(--acc)', color: 'var(--accfg)' }
-    : danger
-      ? { border: '1px solid rgba(240,82,82,.45)', color: '#F05252' }
-      : { border: '1px solid var(--line)' }
-  const cls = [primary ? 'btnp' : 'hv', loading ? 'is-loading' : '', className].filter(Boolean).join(' ')
+  const variantStyle = success
+    ? { background: 'var(--ok)', color: '#0B0D11', border: '1px solid transparent' }
+    : primary
+      ? { background: 'var(--acc)', color: 'var(--accfg)' }
+      : danger
+        ? { border: '1px solid rgba(240,82,82,.45)', color: '#F05252' }
+        : { border: '1px solid var(--line)' }
+  const hideLabel = loading || success
+  const cls = [primary || success ? 'btnp' : 'hv', loading ? 'is-loading' : '', className].filter(Boolean).join(' ')
   return (
     <button
       className={cls}
@@ -130,12 +135,17 @@ export function Btn({ primary, danger, loading = false, disabled, className = ''
       style={{ ...base, ...variantStyle, ...style }}
       {...rest}
     >
-      <span style={{ visibility: loading ? 'hidden' : 'visible', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+      <span style={{ visibility: hideLabel ? 'hidden' : 'visible', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
         {children}
       </span>
       {loading && (
         <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
           <Spinner size={13} />
+        </span>
+      )}
+      {!loading && success && (
+        <span className="btn-check-morph" aria-hidden="true" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
+          <Icon name="check" size={14} stroke={2.4} />
         </span>
       )}
     </button>
