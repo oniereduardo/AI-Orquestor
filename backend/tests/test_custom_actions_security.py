@@ -145,3 +145,12 @@ def test_text_params_cannot_inject_options(client):
     finally:
         client.delete(f"/api/custom-actions/{a['id']}")
         client.delete(f"/api/custom-actions/{b['id']}")
+
+
+def test_subdir_is_relative_on_every_platform():
+    """«/tmp» no es absoluta en Windows ni «C:\\x» en POSIX: ninguna vale como subcarpeta en ningún sistema."""
+    for bad in ("/tmp", "\\tmp", "C:\\x", "C:x", "c:/x", "a\\..\\b", "../x", "a/../../b", "\\\\srv\\share"):
+        with pytest.raises(Exception) as e:
+            svc.check_subdir(bad)
+        assert getattr(e.value, "status_code", None) == 400, bad
+    assert svc.check_subdir("./frontend/app/") == "frontend/app" and svc.check_subdir("a\\b") == "a/b"

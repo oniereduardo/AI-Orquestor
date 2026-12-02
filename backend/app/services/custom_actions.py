@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import time
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Optional
 
 from fastapi import HTTPException
@@ -98,10 +98,13 @@ def check_subdir(subdir: str) -> str:
     clean = (subdir or "").strip()
     if not clean:
         return ""
-    p = Path(clean)
-    if p.is_absolute() or ".." in p.parts:
+    # Se valida con las reglas de POSIX y de Windows a la vez: en Windows «/tmp» no es absoluta (no tiene unidad) y
+    # en POSIX «C:\\x» tampoco; ninguna de las dos debe valer como subcarpeta, ni «..» con cualquier separador.
+    parts = re.split(r"[\\/]+", clean)
+    if (clean[0] in "/\\" or PureWindowsPath(clean).drive or PurePosixPath(clean).is_absolute()
+            or PureWindowsPath(clean).is_absolute() or ".." in parts):
         raise HTTPException(400, "La subcarpeta debe ser relativa al proyecto y sin «..»")
-    return p.as_posix().strip("/")
+    return "/".join(x for x in parts if x and x != ".")
 
 
 def check_params(params: list[dict[str, Any]]) -> None:

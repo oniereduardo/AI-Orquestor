@@ -164,7 +164,7 @@ def regenerate_project_map(body: ProjectMapIn):
     if body.write_to_repo:
         (root / "PROJECT_MAP.md").write_text(content, encoding="utf-8")
         written.append(str(root / "PROJECT_MAP.md"))
-    publish("doc.updated", {"path": str(out.relative_to(ORCH_ROOT))})
+    publish("doc.updated", {"path": out.relative_to(ORCH_ROOT).as_posix()})
     from .artifacts import upsert
     art = upsert(p["id"], "project-map.md", f"PROJECT_MAP · {p['name']}", "map",
                  content.replace("# 🗺️ Project Global Map & Context", f"# PROJECT_MAP · {p['name']}", 1), author="project-map")

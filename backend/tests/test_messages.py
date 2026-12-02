@@ -74,8 +74,10 @@ def test_hook_delivers_and_marks_read(client, live_server, root):
     assert next(x for x in read if x["id"] == m["id"])["read_by"] == "Claude Code"
 
 
-def test_hook_is_silent_outside_projects_and_without_backend(live_server):
-    assert _orch(live_server, "inbox", "--hook", stdin=json.dumps({"cwd": "/tmp"})).stdout == ""
+def test_hook_is_silent_outside_projects_and_without_backend(live_server, tmp_path):
+    # Una carpeta vacía y propia: «/tmp» no vale, en Linux contiene los proyectos de prueba (y la carpeta padre de
+    # proyectos registrados sí recibe sus mensajes).
+    assert _orch(live_server, "inbox", "--hook", stdin=json.dumps({"cwd": str(tmp_path)})).stdout == ""
     dead = _orch("http://127.0.0.1:9", "inbox", "--hook", stdin="{}")
     assert dead.returncode == 0 and dead.stdout == ""
 

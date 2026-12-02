@@ -107,7 +107,7 @@ def _analyze_js(root: Path) -> dict:
         code = [f for f in files if not TEST_RE.search(f.name)]
         has_tests = len(code) != len(files) or any(f"/{m.name}" in t or f"{m.name}." in t for t in test_names)
         features[m.name] = {"status": "tested" if has_tests and code else "implemented" if code else "planned",
-                            "layers": [], "files": len(code), "path": str(m.relative_to(root)),
+                            "layers": [], "files": len(code), "path": m.relative_to(root).as_posix(),
                             "usecases": 0, "blocs": 0, "has_tests": has_tests}
         for f in code:
             try:
@@ -157,7 +157,7 @@ def _analyze_python(root: Path) -> dict:
         code = list(m.rglob("*.py"))
         has_tests = any(m.name in t for t in test_files) or any("tests" in f.parts for f in code)
         features[m.name] = {"status": "tested" if has_tests and code else "implemented" if code else "planned",
-                            "layers": [], "files": len(code), "path": str(m.relative_to(root)),
+                            "layers": [], "files": len(code), "path": m.relative_to(root).as_posix(),
                             "usecases": 0, "blocs": 0, "has_tests": has_tests}
         for f in code:
             try:

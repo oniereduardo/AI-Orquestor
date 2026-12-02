@@ -59,14 +59,14 @@ def _scan() -> list[dict]:
             if sid in seen:
                 continue
             seen.add(sid)
-            files = [str(f.relative_to(skill_md.parent)) for f in sorted(skill_md.parent.rglob("*"))
+            files = [f.relative_to(skill_md.parent).as_posix() for f in sorted(skill_md.parent.rglob("*"))
                      if f.is_file() and f.name != ".DS_Store"]
             out.append({
                 "id": sid, "name": name, "source": kind, "project_id": project,
                 "path": str(skill_md.parent), "description": parsed["description"],
                 "triggers": parsed["triggers"], "files": files,
                 "editable": str(skill_md).startswith(str(ORCH_ROOT)),
-                "doc_path": str(skill_md.relative_to(ORCH_ROOT)) if str(skill_md).startswith(str(ORCH_ROOT)) else None,
+                "doc_path": skill_md.relative_to(ORCH_ROOT).as_posix() if str(skill_md).startswith(str(ORCH_ROOT)) else None,
             })
     lock_file = SKILLS_DIR / "skills-lock.json"
     lock = json.loads(lock_file.read_text()).get("skills", {}) if lock_file.exists() else {}
