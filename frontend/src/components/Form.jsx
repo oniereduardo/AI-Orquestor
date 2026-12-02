@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useScrollLock } from '../lib/scroll'
+import { usePresence, useReducedMotion } from '../lib/motion'
 import { useT } from '../lib/i18n'
 import Icon, { Spinner } from './Icons'
 
@@ -12,27 +13,68 @@ export const inputStyle = {
 
 export function Modal({ title, kicker, onClose, children, footer, width = 620, label }) {
   const { L } = useT()
+  const reduced = useReducedMotion()
+  const [alive, setAlive] = useState(true)
+  const { state } = usePresence(alive, 200)
   const box = useRef(null)
+  const prevFocus = useRef(typeof document !== 'undefined' ? document.activeElement : null)
+  const closingRef = useRef(false)
+  const timerRef = useRef(null)
   useScrollLock()
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return
+    closingRef.current = true
+    if (reduced) {
+      onClose?.()
+      return
+    }
+    setAlive(false)
+    timerRef.current = setTimeout(() => onClose?.(), 200)
+  }, [onClose, reduced])
+
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); requestClose() } }
     window.addEventListener('keydown', onKey, true)
-    // Enfoca el primer campo al abrir.
-    setTimeout(() => box.current?.querySelector('input:not([type=checkbox]), textarea, select')?.focus(), 30)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
+    // Enfoca el primer campo al abrir y devuelve el foco al elemento previo al cerrar.
+    const focusTimer = setTimeout(() => box.current?.querySelector('input:not([type=checkbox]), textarea, select')?.focus(), 30)
+    const prev = prevFocus.current
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      clearTimeout(focusTimer)
+      clearTimeout(timerRef.current)
+      if (prev && typeof prev.focus === 'function' && document.contains(prev)) {
+        try { prev.focus() } catch { /* ignore */ }
+      }
+    }
+  }, [requestClose])
+
   return (
-    <div className="fade" data-panel onMouseDown={(e) => e.target === e.currentTarget && onClose()} style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.55)', zIndex: 70, display: 'grid', placeItems: 'center', padding: 16 }}>
-      <div ref={box} className="pop" role="dialog" aria-modal="true" aria-label={label ?? title} style={{ width: `min(${width}px, 100%)`, maxHeight: 'calc(100vh - 32px)', display: 'flex', flexDirection: 'column', background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 14, overflow: 'hidden', boxShadow: '0 30px 80px rgba(0,0,0,.45)' }}>
+    <div
+      className="modal-backdrop"
+      data-panel
+      data-state={state}
+      onMouseDown={(e) => e.target === e.currentTarget && requestClose()}
+      style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.52)', zIndex: 70, display: 'grid', placeItems: 'center', padding: 16 }}
+    >
+      <div
+        ref={box}
+        className="modal-panel glass-strong"
+        data-state={state}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label ?? title}
+        style={{ width: `min(${width}px, 100%)`, maxHeight: 'calc(100vh - 32px)', display: 'flex', flexDirection: 'column', borderRadius: 14, overflow: 'hidden' }}
+      >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--line)' }}>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
             {kicker && <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase' }}>{kicker}</span>}
             <span style={{ fontSize: 15, fontWeight: 600 }}>{title}</span>
           </span>
-          <button type="button" className="hv" onClick={onClose} aria-label={L('Cerrar', 'Close')} style={{ width: 28, height: 28, borderRadius: 7, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name="close" size={14} stroke={2} /></button>
+          <button type="button" className="hv" onClick={requestClose} aria-label={L('Cerrar', 'Close')} style={{ width: 28, height: 28, borderRadius: 7, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name="close" size={14} stroke={2} /></button>
         </div>
         <div style={{ padding: 18, overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: 14 }}>{children}</div>
-        {footer && <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderTop: '1px solid var(--line)', background: 'var(--elev)' }}>{footer}</div>}
+        {footer && <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderTop: '1px solid var(--line)', background: 'color-mix(in srgb, var(--elev) 65%, transparent)' }}>{footer}</div>}
       </div>
     </div>
   )

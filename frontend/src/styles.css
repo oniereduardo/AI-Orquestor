@@ -141,6 +141,41 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
   box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(20,23,28,.08), 0 4px 12px rgba(20,23,28,.1);
 }
 
+/* ---- Modales: escala entrada/salida y desenfoque progresivo del fondo (Fase 2) ---- */
+.modal-backdrop {
+  opacity: 0;
+  -webkit-backdrop-filter: blur(0px);
+  backdrop-filter: blur(0px);
+  transition: opacity var(--dur) var(--ease-out), backdrop-filter var(--dur) var(--ease-out), -webkit-backdrop-filter var(--dur) var(--ease-out);
+}
+.modal-backdrop[data-state="open"] {
+  opacity: 1;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.modal-backdrop[data-state="exiting"] {
+  opacity: 0;
+  -webkit-backdrop-filter: blur(0px);
+  backdrop-filter: blur(0px);
+  transition: opacity var(--dur) var(--ease-in), backdrop-filter var(--dur) var(--ease-in), -webkit-backdrop-filter var(--dur) var(--ease-in);
+  pointer-events: none;
+}
+.modal-panel {
+  opacity: 0;
+  transform: translateY(6px) scale(.96);
+  transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-spring);
+  will-change: transform, opacity;
+}
+.modal-panel[data-state="open"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.modal-panel[data-state="exiting"] {
+  opacity: 0;
+  transform: translateY(4px) scale(.97);
+  transition: opacity var(--dur) var(--ease-in), transform var(--dur) var(--ease-in);
+}
+
 /* Estados nuevos del diseño: sin conexión (último estado conocido), densidad compacta, interruptores. */
 .stale { opacity: .5; filter: saturate(.4); pointer-events: none; user-select: none; }
 .compact .card { padding: 8px 10px !important; gap: 6px !important; }

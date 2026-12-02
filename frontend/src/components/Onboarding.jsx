@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from './Brand'
 import { useAnalyzers } from '../lib/analyzers'
 import { api } from '../lib/api'
@@ -7,6 +7,7 @@ import { useSettings } from '../lib/settings'
 import { useT } from '../lib/i18n'
 import { PROJECT_PALETTE, home, tint } from '../lib/util'
 import { useScrollLock } from '../lib/scroll'
+import { usePresence, useReducedMotion } from '../lib/motion'
 import Icon from './Icons'
 import Markdown from './Markdown'
 import ConnectorModal from './ConnectorModal'
@@ -27,7 +28,21 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
   const { settings, update, reload } = useSettings()
   const { en, L } = useT()
   const toast = useToast()
+  const reduced = useReducedMotion()
+  const [alive, setAlive] = useState(true)
+  const { state } = usePresence(alive, 200)
+  const closingRef = useRef(false)
+  const timerRef = useRef(null)
   useScrollLock()
+
+  const requestClose = useCallback((after) => {
+    if (closingRef.current) return
+    closingRef.current = true
+    if (reduced) { onClose?.(); after?.(); return }
+    setAlive(false)
+    timerRef.current = setTimeout(() => { onClose?.(); after?.() }, 200)
+  }, [onClose, reduced])
+  useEffect(() => () => clearTimeout(timerRef.current), [])
 
   const [step, setStep] = useState(initialStep)
   const [lang, setLang] = useState(settings.language === 'en' ? 'en' : 'es')
@@ -175,13 +190,12 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
   const finish = async (dest = 'dashboard') => {
     await update({ onboarded: true, language: lang }).catch(() => {})
     reload()
-    onClose()
-    go(dest)
+    requestClose(() => go(dest))
   }
 
   const skipAll = async () => {
     await update({ onboarded: true }).catch(() => {})
-    onClose()
+    requestClose()
   }
 
   const curPack = packs.find((p) => p.id === selectedPack)
@@ -190,8 +204,8 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
   const configuredIntegrations = integrations.filter((i) => i.configured)
 
   return (
-    <div className="fade" style={{ position: 'fixed', inset: 0, zIndex: 65, background: 'rgba(5,6,9,.82)', backdropFilter: 'blur(4px)', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
-      <div role="dialog" aria-modal="true" aria-label={L('Asistente de configuración inicial', 'Setup wizard')} style={{ flex: 1, display: 'flex', flexDirection: 'column', maxWidth: 1040, width: '100%', margin: '0 auto', padding: '18px 24px 28px', gap: 18 }}>
+    <div className="modal-backdrop" data-state={state} style={{ position: 'fixed', inset: 0, zIndex: 65, background: 'rgba(5,6,9,.78)', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
+      <div className="modal-panel" data-state={state} role="dialog" aria-modal="true" aria-label={L('Asistente de configuración inicial', 'Setup wizard')} style={{ flex: 1, display: 'flex', flexDirection: 'column', maxWidth: 1040, width: '100%', margin: '0 auto', padding: '18px 24px 28px', gap: 18 }}>
         {/* Barra superior */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
           <span title="Spec2Ship AI Assistant"><Logo size={28} /></span>
@@ -223,7 +237,7 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
         </div>
 
         {/* Contenido del paso */}
-        <div style={{ flex: 1, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 16, padding: '26px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div className="glass-strong" style={{ flex: 1, borderRadius: 16, padding: '26px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
           {step === 0 && (
             <>
               <div>

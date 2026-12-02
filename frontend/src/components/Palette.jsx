@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { statusLabel, ucStatusLabel, useT } from '../lib/i18n'
 import Icon from './Icons'
 import { useScrollLock } from '../lib/scroll'
+import { usePresence, useReducedMotion } from '../lib/motion'
 
 const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -36,19 +37,42 @@ const NAV = [
 
 export default function Palette({ onClose, go, byId }) {
   const { lang, en, L } = useT()
+  const reduced = useReducedMotion()
+  const [alive, setAlive] = useState(true)
+  const { state } = usePresence(alive, 200)
   const [q, setQ] = useState('')
   const [idx, setIdx] = useState(0)
   const [all, setAll] = useState(null)
   const [deep, setDeep] = useState(null)
   const input = useRef(null)
+  const prevFocus = useRef(typeof document !== 'undefined' ? document.activeElement : null)
+  const closingRef = useRef(false)
+  const timerRef = useRef(null)
   useScrollLock()
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return
+    closingRef.current = true
+    if (reduced) { onClose?.(); return }
+    setAlive(false)
+    timerRef.current = setTimeout(() => onClose?.(), 200)
+  }, [onClose, reduced])
 
   const KIND = useMemo(() => (en
     ? { task: 'TASK', message: 'MSG', doc: '.MD', skill: 'SKILL', artifact: 'ARTIF.' }
     : { task: 'TAREA', message: 'MENSAJE', doc: '.MD', skill: 'SKILL', artifact: 'ARTEF.' }
   ), [en])
 
-  useEffect(() => { input.current?.focus() }, [])
+  useEffect(() => {
+    input.current?.focus()
+    const prev = prevFocus.current
+    return () => {
+      clearTimeout(timerRef.current)
+      if (prev && typeof prev.focus === 'function' && document.contains(prev)) {
+        try { prev.focus() } catch { /* ignore */ }
+      }
+    }
+  }, [])
   useEffect(() => {
     Promise.allSettled([
       api.get('/api/tasks?limit=2000'), api.get('/api/docs'), api.get('/api/skills'), api.get('/api/mcps'), api.get('/api/graph'), api.get('/api/artifacts'),
@@ -91,19 +115,19 @@ export default function Palette({ onClose, go, byId }) {
     return out
   }, [all, q, deep, byId, go, KIND])
   const cur = Math.min(idx, Math.max(0, res.length - 1))
-  const pick = (it) => { it.go(); onClose() }
+  const pick = (it) => { it.go(); requestClose() }
   useEffect(() => { document.querySelector('.pal.on')?.scrollIntoView({ block: 'nearest' }) }, [cur])
 
   const onKey = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(res.length - 1, i + 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(0, i - 1)) }
     else if (e.key === 'Enter') { e.preventDefault(); if (res[cur]) pick(res[cur]) }
-    else if (e.key === 'Escape') { e.stopPropagation(); onClose() }
+    else if (e.key === 'Escape') { e.stopPropagation(); requestClose() }
   }
 
   return (
-    <div className="fade" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.5)', zIndex: 60, display: 'flex', justifyContent: 'center', padding: '12vh 16px 16px' }}>
-      <div className="pop" role="dialog" aria-label="Command palette" onClick={(e) => e.stopPropagation()} style={{ width: 'min(760px, 100%)', height: 'fit-content', maxHeight: '76vh', background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 30px 80px rgba(0,0,0,.5)' }}>
+    <div className="modal-backdrop" data-state={state} onClick={requestClose} style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.5)', zIndex: 60, display: 'flex', justifyContent: 'center', padding: '12vh 16px 16px' }}>
+      <div className="modal-panel glass-strong" data-state={state} role="dialog" aria-modal="true" aria-label="Command palette" onClick={(e) => e.stopPropagation()} style={{ width: 'min(760px, 100%)', height: 'fit-content', maxHeight: '76vh', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px', height: 52, borderBottom: '1px solid var(--line)' }}>
           <Icon name="search" size={17} stroke={2} style={{ color: 'var(--muted)' }} />
           <span className="sr-only">{L('Buscar', 'Search')}</span>
