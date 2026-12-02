@@ -1,0 +1,83 @@
+# Instalador de AI Orchestrator para Windows (PowerShell 5.1 o superior).
+#
+#   irm https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.ps1 | iex
+#
+# Variables opcionales: $env:ORCH_ROOT (carpeta de datos, por defecto %USERPROFILE%\.ai-orchestrator),
+# $env:ORCH_REPO (repositorio), $env:ORCH_BRANCH (rama, por defecto main), $env:ORCH_NO_START=1.
+$ErrorActionPreference = 'Stop'
+
+$Root   = if ($env:ORCH_ROOT) { $env:ORCH_ROOT } else { Join-Path $env:USERPROFILE '.ai-orchestrator' }
+$Repo   = if ($env:ORCH_REPO) { $env:ORCH_REPO } else { 'https://github.com/oniereduardo/AI-Orquestor.git' }
+$Branch = if ($env:ORCH_BRANCH) { $env:ORCH_BRANCH } else { 'main' }
+$App    = Join-Path $Root 'app'
+
+function Fail($msg) { Write-Host "✗ $msg" -ForegroundColor Red; exit 1 }
+function Need($cmd, $hint) { if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { Fail "Falta $cmd. $hint" } }
+
+Write-Host "🛰  Instalando AI Orchestrator en $Root"
+
+# --- Requisitos -------------------------------------------------------------
+Need git 'Instálalo desde https://git-scm.com'
+Need node 'Instala Node.js 18 o superior (https://nodejs.org)'
+Need npm 'Viene con Node.js (https://nodejs.org)'
+$Py = if (Get-Command py -ErrorAction SilentlyContinue) { 'py' } elseif (Get-Command python -ErrorAction SilentlyContinue) { 'python' } else { $null }
+if (-not $Py) { Fail 'Instala Python 3.11 o superior (https://www.python.org/downloads/) marcando «Add python.exe to PATH».' }
+& $Py -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)"; if ($LASTEXITCODE -ne 0) { Fail 'Hace falta Python 3.11 o superior.' }
+node -e "process.exit(parseInt(process.versions.node) >= 18 ? 0 : 1)"; if ($LASTEXITCODE -ne 0) { Fail 'Hace falta Node.js 18 o superior.' }
+
+# --- Código -----------------------------------------------------------------
+New-Item -ItemType Directory -Force -Path $Root | Out-Null
+if (Test-Path (Join-Path $App '.git')) {
+  Write-Host '→ Actualizando el código existente…'
+  git -C $App fetch --quiet origin $Branch; git -C $App checkout --quiet $Branch; git -C $App pull --ff-only --quiet
+} elseif (Test-Path $App) {
+  Fail "$App existe y no es un repositorio git; muévelo o bórralo antes de instalar."
+} else {
+  Write-Host '→ Descargando el código…'
+  git clone --quiet --branch $Branch $Repo $App
+}
+
+# --- Dependencias -----------------------------------------------------------
+Write-Host '→ Preparando el backend (Python)…'
+$Venv = Join-Path $App 'backend\.venv'
+if (-not (Test-Path (Join-Path $Venv 'Scripts\python.exe'))) { & $Py -m venv $Venv }
+$VPy = Join-Path $Venv 'Scripts\python.exe'
+& $VPy -m pip install -q --upgrade pip
+& $VPy -m pip install -q -r (Join-Path $App 'backend\requirements.txt')
+
+Write-Host '→ Compilando el panel web…'
+Push-Location (Join-Path $App 'frontend'); npm ci --no-audit --no-fund --silent; npm run build --silent | Out-Null; Pop-Location
+
+# --- Lanzadores en la carpeta de datos -------------------------------------
+$Bin = Join-Path $Root 'bin'; New-Item -ItemType Directory -Force -Path $Bin | Out-Null
+foreach ($f in 'orch', 'orch-test') {
+  Set-Content -Encoding ASCII -Path (Join-Path $Bin "$f.cmd") -Value "@echo off`r`n`"%~dp0..\app\backend\.venv\Scripts\python.exe`" `"%~dp0..\app\bin\$f`" %*"
+}
+$StartPs1 = Join-Path $Root 'start.ps1'
+Set-Content -Encoding UTF8 -Path $StartPs1 -Value @"
+# Arranca el backend de AI Orchestrator (sirve también el panel en http://127.0.0.1:8000).
+`$env:ORCH_ROOT = '$Root'
+New-Item -ItemType Directory -Force -Path '$Root\logs' | Out-Null
+Start-Process -WindowStyle Hidden -FilePath '$Venv\Scripts\uvicorn.exe' ``
+  -ArgumentList 'app.main:app','--host','127.0.0.1','--port','8000','--timeout-graceful-shutdown','3' ``
+  -WorkingDirectory '$App\backend' -RedirectStandardOutput '$Root\logs\backend.log' -RedirectStandardError '$Root\logs\backend.err.log'
+"@
+
+# --- PATH (usuario) --------------------------------------------------------
+$UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+if (-not ($UserPath -split ';' | Where-Object { $_ -eq $Bin })) {
+  [Environment]::SetEnvironmentVariable('Path', ($UserPath.TrimEnd(';') + ";$Bin"), 'User')
+  Write-Host "→ Añadido $Bin al PATH del usuario (abre una terminal nueva para usar «orch»)."
+}
+
+Write-Host "✓ AI Orchestrator $(Get-Content (Join-Path $App 'VERSION')) instalado"
+Write-Host "  Código: $App"
+Write-Host "  Datos:  $Root"
+
+# --- Arranque ---------------------------------------------------------------
+if (-not $env:ORCH_NO_START) {
+  & $StartPs1
+  Start-Sleep -Seconds 3
+  Start-Process 'http://127.0.0.1:8000/'
+  Write-Host '→ Panel: http://127.0.0.1:8000/ (el asistente de primer uso te guiará)'
+}

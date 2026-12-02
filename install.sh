@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Instalador de AI Orchestrator para macOS y Linux.
+#
+#   curl -fsSL https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.sh | bash
+#
+# Opciones (variables de entorno o argumentos):
+#   ORCH_ROOT=~/.ai-orchestrator   carpeta de datos (el código va en $ORCH_ROOT/app)
+#   ORCH_REPO=<url git>            repositorio a clonar
+#   --branch <rama>                rama a instalar (por defecto main)
+#   --no-start                     no arrancar ni abrir el panel al terminar
+#   --no-path                      no añadir $ORCH_ROOT/bin al PATH
+set -euo pipefail
+
+ORCH_ROOT="${ORCH_ROOT:-$HOME/.ai-orchestrator}"
+ORCH_REPO="${ORCH_REPO:-https://github.com/oniereduardo/AI-Orquestor.git}"
+BRANCH="main"; START=1; ADD_PATH=1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --branch) BRANCH="$2"; shift 2 ;;
+    --no-start) START=0; shift ;;
+    --no-path) ADD_PATH=0; shift ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    *) echo "Opción desconocida: $1" >&2; exit 2 ;;
+  esac
+done
+APP="$ORCH_ROOT/app"
+
+say() { printf '%s\n' "$*"; }
+fail() { printf '✗ %s\n' "$*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null 2>&1 || fail "Falta $1. $2"; }
+
+say "🛰  Instalando AI Orchestrator en $ORCH_ROOT"
+
+# --- Requisitos -------------------------------------------------------------
+need git "Instálalo desde https://git-scm.com"
+need python3 "Instala Python 3.11 o superior (https://www.python.org/downloads/)"
+need node "Instala Node.js 18 o superior (https://nodejs.org)"
+need npm "Viene con Node.js (https://nodejs.org)"
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' \
+  || fail "Hace falta Python 3.11 o superior (tienes $(python3 -V 2>&1))."
+node -e 'process.exit(parseInt(process.versions.node) >= 18 ? 0 : 1)' \
+  || fail "Hace falta Node.js 18 o superior (tienes $(node -v))."
+python3 -c 'import venv' 2>/dev/null || fail "Falta el módulo venv de Python (en Debian/Ubuntu: sudo apt install python3-venv)."
+
+# --- Código -----------------------------------------------------------------
+mkdir -p "$ORCH_ROOT"
+if [[ -d "$APP/.git" ]]; then
+  say "→ Actualizando el código existente…"
+  git -C "$APP" fetch --quiet origin "$BRANCH"
+  git -C "$APP" checkout --quiet "$BRANCH"
+  git -C "$APP" pull --ff-only --quiet
+elif [[ -e "$APP" ]]; then
+  fail "$APP existe y no es un repositorio git; muévelo o bórralo antes de instalar."
+else
+  say "→ Descargando el código…"
+  git clone --quiet --branch "$BRANCH" "$ORCH_REPO" "$APP"
+fi
+
+# --- Dependencias -----------------------------------------------------------
+say "→ Preparando el backend (Python)…"
+if [[ ! -x "$APP/backend/.venv/bin/python" ]]; then python3 -m venv "$APP/backend/.venv"; fi
+"$APP/backend/.venv/bin/pip" install -q --upgrade pip
+"$APP/backend/.venv/bin/pip" install -q -r "$APP/backend/requirements.txt"
+
+say "→ Compilando el panel web…"
+(cd "$APP/frontend" && npm ci --no-audit --no-fund --silent && npm run build --silent >/dev/null)
+
+# --- Lanzadores en la carpeta de datos -------------------------------------
+mkdir -p "$ORCH_ROOT/bin"
+for f in orch orch-open orch-test orch-update; do
+  cat > "$ORCH_ROOT/bin/$f" <<EOF
+#!/usr/bin/env bash
+# Lanzador: el código vive en $APP (repositorio de AI Orchestrator).
+exec "\$(cd "\$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)/app/bin/$f" "\$@"
+EOF
+  chmod +x "$ORCH_ROOT/bin/$f"
+done
+for f in start.sh stop.sh; do
+  cat > "$ORCH_ROOT/$f" <<EOF
+#!/usr/bin/env bash
+# Lanzador: el código vive en $APP (repositorio de AI Orchestrator).
+exec "\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)/app/$f" "\$@"
+EOF
+  chmod +x "$ORCH_ROOT/$f"
+done
+
+# --- PATH -------------------------------------------------------------------
+if [[ $ADD_PATH == 1 ]]; then
+  line="export PATH=\"$ORCH_ROOT/bin:\$PATH\"  # AI Orchestrator"
+  added=""
+  for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do
+    [[ -f "$rc" ]] || continue
+    grep -q "# AI Orchestrator" "$rc" || { printf '\n%s\n' "$line" >> "$rc"; added="$added $rc"; }
+  done
+  if [[ -z "$added" && ! -f "$HOME/.zshrc" && ! -f "$HOME/.bashrc" ]]; then
+    printf '%s\n' "$line" >> "$HOME/.profile"; added=" $HOME/.profile"
+  fi
+  [[ -n "$added" ]] && say "→ Añadido $ORCH_ROOT/bin al PATH en:$added (abre una terminal nueva para usar «orch»)."
+fi
+
+say "✓ AI Orchestrator $(cat "$APP/VERSION" 2>/dev/null) instalado"
+say "  Código: $APP"
+say "  Datos:  $ORCH_ROOT"
+
+# --- Arranque ---------------------------------------------------------------
+if [[ $START == 1 ]]; then
+  ORCH_ROOT="$ORCH_ROOT" "$APP/start.sh" --api
+  url="http://127.0.0.1:8000/"
+  if command -v open >/dev/null 2>&1; then open "$url"
+  elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$url" >/dev/null 2>&1 || true
+  fi
+  say "→ Panel: $url (el asistente de primer uso te guiará)"
+fi
