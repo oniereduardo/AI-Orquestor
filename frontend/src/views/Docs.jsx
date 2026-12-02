@@ -3,6 +3,7 @@ import { api, qs } from '../lib/api'
 import { useData, useToast } from '../lib/live'
 import { useT } from '../lib/i18n'
 import Icon from '../components/Icons'
+import { GlassTabs } from '../components/Form'
 import Markdown from '../components/Markdown'
 import { ErrorLine } from '../components/Shared'
 
@@ -68,11 +69,16 @@ export default function Docs({ project, projects, arg, go, setCrumb }) {
       <div style={{ flex: '999 1 480px', minWidth: 0, height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
           <span className="mono trunc" style={{ fontSize: 12, color: 'var(--muted)', flex: 1, minWidth: 200 }}>{path}</span>
-          <div style={{ display: 'flex', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }} role="tablist">
-            {[['read', L('Lectura', 'Read')], ['edit', L('Edición', 'Edit')]].map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={mode === k} className={`seg ${mode === k ? 'on' : ''}`} onClick={() => setMode(k)} style={{ padding: '4px 10px', borderRadius: 6, color: 'var(--muted)' }}>{l}</button>
-            ))}
-          </div>
+          <GlassTabs
+            value={mode}
+            onChange={setMode}
+            label={L('Modo del documento', 'Document mode')}
+            btnStyle={{ padding: '4px 10px' }}
+            options={[
+              { id: 'read', label: L('Lectura', 'Read') },
+              { id: 'edit', label: L('Edición', 'Edit') },
+            ]}
+          />
           <button className="btnp" onClick={save} disabled={!dirty} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 7, background: dirty ? 'var(--acc)' : 'var(--elev)', color: dirty ? 'var(--accfg)' : 'var(--muted)', fontWeight: 500, opacity: 1 }}>
             {L('Guardar', 'Save')} <span className="mono" style={{ fontSize: 10.5, opacity: 0.75 }}>⌘S</span>
           </button>

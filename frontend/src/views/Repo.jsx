@@ -5,6 +5,7 @@ import { ago, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
 import { splitCommitSubject } from '../lib/commitTasks'
 import Icon from '../components/Icons'
+import { GlassTabs } from '../components/Form'
 import { ErrorLine } from '../components/Shared'
 
 const PIPE = {
@@ -88,13 +89,14 @@ export default function Repo({ project, projects, byId, go, setCrumb }) {
       )}
 
       {project === 'all' && (
-        <div role="tablist" aria-label={L('Proyecto', 'Project')} style={{ display: 'flex', gap: 2, padding: 3, borderRadius: 8, background: 'var(--elev)', alignSelf: 'flex-start', flexWrap: 'wrap' }}>
-          {projects.map((x) => (
-            <button key={x.id} type="button" role="tab" aria-selected={sel === x.id} className={`seg ${sel === x.id ? 'on' : ''}`} onClick={() => setSel(x.id)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 6, color: sel === x.id ? 'var(--fg)' : 'var(--muted)' }}>
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: x.color }} />{x.short}
-            </button>
-          ))}
-        </div>
+        <GlassTabs
+          value={sel}
+          onChange={setSel}
+          label={L('Proyecto', 'Project')}
+          style={{ alignSelf: 'flex-start' }}
+          btnStyle={{ padding: '5px 10px' }}
+          options={projects.map((x) => ({ id: x.id, label: x.short, dot: x.color }))}
+        />
       )}
 
       {error && <ErrorLine text={error} />}

@@ -4,7 +4,7 @@ import { useData, useToast } from '../lib/live'
 import { useConfirm } from '../components/Confirm'
 import { useT } from '../lib/i18n'
 import Icon, { PlayIcon } from '../components/Icons'
-import { Btn } from '../components/Form'
+import { Btn, GlassTabs } from '../components/Form'
 import { ErrorLine, ResultConsole } from '../components/Shared'
 import McpForm from '../components/McpForm'
 import InfoNote from '../components/InfoNote'
@@ -99,11 +99,18 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
   return (
     <section className="fill-view" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <div style={{ flex: 'none', padding: '16px 20px 12px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }} role="tablist">
-          {[['all', L('Todos', 'All')], ['mcp', L('MCP nativo', 'Native MCP')], ['openapi', L('Contrato OpenAPI', 'OpenAPI contract')], ['script', L('Script externo', 'External script')], ['templates', L('Plantillas de módulo', 'Module templates')]].map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={kind === k} className={`seg ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)} style={{ padding: '5px 11px', borderRadius: 6, color: 'var(--muted)' }}>{l} <span className="mono" style={{ fontSize: 10.5, opacity: 0.7 }}>{count(k)}</span></button>
-          ))}
-        </div>
+        <GlassTabs
+          value={kind}
+          onChange={setKind}
+          label={L('Filtrar conectores', 'Filter connectors')}
+          options={[
+            { id: 'all', label: L('Todos', 'All'), count: count('all') },
+            { id: 'mcp', label: L('MCP nativo', 'Native MCP'), count: count('mcp') },
+            { id: 'openapi', label: L('Contrato OpenAPI', 'OpenAPI contract'), count: count('openapi') },
+            { id: 'script', label: L('Script externo', 'External script'), count: count('script') },
+            { id: 'templates', label: L('Plantillas de módulo', 'Module templates'), count: count('templates') },
+          ]}
+        />
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)' }}>● {activeN} {L('activos', 'active')} · ○ {servers.length - activeN} {L('inactivos', 'inactive')}</span>
         <button className="btnp" onClick={() => setForm({})} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12.5 }}><Icon name="plus" size={13} stroke={2.2} />{L('Nuevo conector', 'New connector')}</button>
       </div>

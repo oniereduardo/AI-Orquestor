@@ -45,7 +45,115 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 .hv:hover { background: var(--hov) !important; }
 .nav.on { background: var(--elev) !important; color: var(--fg) !important; box-shadow: inset 0 0 0 1px var(--line); }
 .seg.on { background: var(--card) !important; color: var(--fg) !important; box-shadow: 0 0 0 1px var(--line); }
-.pill.on { background: var(--fg) !important; color: var(--bg) !important; border-color: var(--fg) !important; }
+
+/* ---- Badges / píldoras de filtro con efecto liquid glass (Acciones, Habilidades, Artefactos) ---- */
+.orch .pill {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.025) 55%, rgba(255,255,255,.05) 100%),
+    color-mix(in srgb, var(--card) 50%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+  backdrop-filter: blur(14px) saturate(165%);
+  border: 1px solid rgba(255,255,255,.12) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 2px 8px rgba(0,0,0,.18);
+  color: var(--muted);
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.orch .pill:hover:not(.on) {
+  color: var(--fg);
+  border-color: rgba(168,168,255,.32) !important;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.15) 0%, rgba(255,255,255,.045) 55%, rgba(255,255,255,.08) 100%),
+    color-mix(in srgb, var(--card) 62%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 4px 12px rgba(0,0,0,.22);
+}
+.orch .pill.on {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.26) 0%, rgba(147,147,248,.22) 38%, rgba(124,124,240,.34) 100%),
+    color-mix(in srgb, var(--acc) 48%, transparent) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(176,176,255,.52) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.40), inset 0 -1px 0 rgba(86,86,211,.36), 0 4px 16px rgba(124,124,240,.32) !important;
+  font-weight: 500;
+}
+.orch.light .pill {
+  background: linear-gradient(180deg, rgba(255,255,255,.90) 0%, rgba(255,255,255,.54) 58%, rgba(255,255,255,.74) 100%);
+  border-color: rgba(20,23,28,.11) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(20,23,28,.06);
+}
+.orch.light .pill:hover:not(.on) {
+  color: var(--fg);
+  border-color: rgba(91,91,214,.32) !important;
+  background: linear-gradient(180deg, rgba(255,255,255,.98) 0%, rgba(255,255,255,.74) 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 4px 12px rgba(20,23,28,.09);
+}
+.orch.light .pill.on {
+  background: linear-gradient(180deg, rgba(132,132,244,.94) 0%, rgba(91,91,214,.88) 100%) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(91,91,214,.55) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 4px 14px rgba(91,91,214,.28) !important;
+}
+
+/* ---- Carril de barras de filtros y toggles con efecto liquid glass ---- */
+.glass-bar {
+  position: relative; isolation: isolate;
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.09) 0%, rgba(255,255,255,.022) 48%, rgba(255,255,255,.045) 100%),
+    color-mix(in srgb, var(--card) 52%, transparent) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  backdrop-filter: blur(18px) saturate(175%);
+  border: 1px solid rgba(255,255,255,.11);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 4px 16px rgba(0,0,0,.22);
+}
+.orch.light .glass-bar {
+  background: linear-gradient(180deg, rgba(255,255,255,.82) 0%, rgba(255,255,255,.46) 52%, rgba(255,255,255,.66) 100%) !important;
+  border-color: rgba(20,23,28,.09);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.96), 0 4px 14px rgba(20,23,28,.07);
+}
+.glass-bar.has-pill .seg.on { background: transparent !important; box-shadow: none !important; color: var(--fg) !important; font-weight: 500; }
+.glass-bar > button { position: relative; z-index: 1; transition: color var(--dur-fast) var(--ease-out); }
+.glass-bar > button:hover:not(.on) { color: var(--fg) !important; }
+
+/* ---- Tarjetas del Dashboard con elevación táctil ---- */
+.dash-card {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,.01) 30%, transparent 100%),
+    color-mix(in srgb, var(--card) 82%, transparent) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
+  backdrop-filter: blur(16px) saturate(155%);
+  border: 1px solid rgba(255,255,255,.10) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.10),
+    0 2px 5px rgba(0,0,0,.22),
+    0 12px 28px -6px rgba(0,0,0,.44);
+  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.dash-card.card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(147,147,248,.34) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.14),
+    0 6px 14px rgba(0,0,0,.28),
+    0 20px 38px -8px rgba(0,0,0,.54);
+}
+.orch.light .dash-card {
+  background: linear-gradient(180deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.80) 100%) !important;
+  border: 1px solid rgba(20,23,28,.085) !important;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 3px rgba(20,23,28,.06),
+    0 10px 26px -6px rgba(20,23,28,.12),
+    0 4px 12px -4px rgba(91,91,214,.07);
+}
+.orch.light .dash-card.card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(91,91,214,.30) !important;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 4px 10px rgba(20,23,28,.09),
+    0 20px 38px -8px rgba(20,23,28,.16),
+    0 6px 18px -4px rgba(91,91,214,.12);
+}
 .card {
   background: color-mix(in srgb, var(--card) 78%, transparent) !important;
   -webkit-backdrop-filter: blur(14px) saturate(150%);
@@ -141,10 +249,10 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
   box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 30px 80px rgba(0,0,0,.5);
 }
 .glass-pill {
-  background: linear-gradient(180deg, rgba(255,255,255,.15), rgba(255,255,255,.055));
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
-  backdrop-filter: blur(12px) saturate(160%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.1), 0 4px 14px rgba(0,0,0,.22);
+  background: linear-gradient(180deg, rgba(255,255,255,.19), rgba(255,255,255,.065));
+  -webkit-backdrop-filter: blur(14px) saturate(175%);
+  backdrop-filter: blur(14px) saturate(175%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 1px rgba(255,255,255,.12), 0 4px 14px rgba(0,0,0,.26);
 }
 .orch.light .glass, html.light .glass {
   background:

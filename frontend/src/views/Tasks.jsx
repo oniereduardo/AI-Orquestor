@@ -11,7 +11,7 @@ import Icon from '../components/Icons'
 import Markdown from '../components/Markdown'
 import Chat from '../components/Chat'
 import TaskForm from '../components/TaskForm'
-import { Btn, inputStyle } from '../components/Form'
+import { Btn, GlassTabs, inputStyle } from '../components/Form'
 import { CountUp, Empty, ErrorLine } from '../components/Shared'
 
 export { Empty, ErrorLine }
@@ -134,13 +134,16 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
   return (
     <section style={{ padding: '16px 20px 24px', display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }} role="tablist">
-          {[['kanban', 'Kanban', 'kanban'], ['list', L('Lista', 'List'), 'list']].map(([id, label, icon]) => (
-            <button key={id} role="tab" aria-selected={mode === id} className={`seg ${mode === id ? 'on' : ''}`} onClick={() => setMode(id)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 6, color: 'var(--muted)' }}>
-              <Icon name={icon} size={14} stroke={2} />{label}
-            </button>
-          ))}
-        </div>
+        <GlassTabs
+          value={mode}
+          onChange={setMode}
+          label={L('Vista del tablero', 'Board view')}
+          btnStyle={{ padding: '5px 10px' }}
+          options={[
+            { id: 'kanban', label: 'Kanban', icon: 'kanban' },
+            { id: 'list', label: L('Lista', 'List'), icon: 'list' },
+          ]}
+        />
         <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>
           {activeFilters ? L(`${tasks.length} de ${allTasks.length}`, `${tasks.length} of ${allTasks.length}`) : tasks.length} {L('tareas', 'tasks')} · {activeN} {L('activas', 'active')} · {curName}
         </span>

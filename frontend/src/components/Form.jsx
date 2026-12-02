@@ -117,8 +117,8 @@ export function Seg({ value, options, onChange, label }) {
       ref={groupRef}
       role="radiogroup"
       aria-label={label}
-      className={`seg-group ${pill ? 'has-pill' : ''}`}
-      style={{ display: 'flex', flexWrap: 'wrap', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }}
+      className={`seg-group glass-bar ${pill ? 'has-pill' : ''}`}
+      style={{ display: 'flex', flexWrap: 'wrap', padding: 3, borderRadius: 10, gap: 2 }}
     >
       {pill && (
         <span
@@ -192,6 +192,66 @@ export function Btn({ primary, danger, loading = false, success = false, disable
 }
 
 export const tagsToList = (s) => [...new Set(String(s).split(',').map((x) => x.trim()).filter(Boolean))]
+
+/** Barra de pestañas / toggle con carril y píldora deslizante de vidrio líquido (.glass-bar + .glass-pill). */
+export function GlassTabs({ value, options, onChange, label, style, btnStyle }) {
+  const groupRef = useRef(null)
+  const btnRefs = useRef({})
+  const [pill, setPill] = useState(null)
+
+  const measure = useCallback(() => {
+    const el = btnRefs.current[value]
+    if (!el || !groupRef.current) return
+    setPill({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight })
+  }, [value])
+
+  const keySig = options.map((o) => `${o.id}:${o.count ?? ''}:${o.label}`).join('|')
+  useEffect(() => {
+    measure()
+    if (typeof ResizeObserver === 'undefined' || !groupRef.current) return undefined
+    const ro = new ResizeObserver(measure)
+    ro.observe(groupRef.current)
+    return () => ro.disconnect()
+  }, [measure, keySig])
+
+  return (
+    <div
+      ref={groupRef}
+      role="tablist"
+      aria-label={label}
+      className={`glass-bar ${pill ? 'has-pill' : ''}`}
+      style={style}
+    >
+      {pill && (
+        <span
+          className="seg-pill glass-pill"
+          aria-hidden="true"
+          style={{ width: pill.w, height: pill.h, transform: `translate3d(${pill.x}px, ${pill.y}px, 0)` }}
+        />
+      )}
+      {options.map((o) => {
+        const active = value === o.id
+        return (
+          <button
+            ref={(el) => { if (el) btnRefs.current[o.id] = el; else delete btnRefs.current[o.id] }}
+            key={o.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            className={`seg ${active ? 'on' : ''}`}
+            onClick={() => onChange(o.id)}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 11px', borderRadius: 7, color: active ? 'var(--fg)' : 'var(--muted)', ...btnStyle }}
+          >
+            {o.dot && <span style={{ width: 7, height: 7, borderRadius: '50%', background: o.dot, flex: 'none' }} />}
+            {o.icon && <Icon name={o.icon} size={14} stroke={2} />}
+            <span>{o.label}</span>
+            {o.count != null && <span className="mono" style={{ fontSize: 10.5, opacity: 0.72 }}>{o.count}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 const MONTHS_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

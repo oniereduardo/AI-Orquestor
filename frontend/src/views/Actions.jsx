@@ -5,7 +5,7 @@ import { useConfirm } from '../components/Confirm'
 import { ago, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
 import Icon, { PlayIcon } from '../components/Icons'
-import { Btn, MonthPicker } from '../components/Form'
+import { Btn, GlassTabs, MonthPicker } from '../components/Form'
 import { ResultConsole } from '../components/Shared'
 import InfoNote from '../components/InfoNote'
 import { CustomActionModal, ImportExportModal, PresetsModal, RunActionModal, ShareToRepoModal, joinArgs } from '../components/ActionModals'
@@ -262,13 +262,17 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
             <div style={{ fontWeight: 600, fontSize: 14 }}>{L('Acciones propias y del repositorio', 'Custom & repository actions')} <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{allCustom.length}</span></div>
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>{L('Comandos reutilizables sin shell, lanzables desde aquí o con orch action run <id>.', 'Reusable shell-free commands, runnable from here or via orch action run <id>.')}</div>
           </div>
-          <div style={{ display: 'flex', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }} role="tablist">
-            {[['all', L('Todas', 'All'), allCustom.length], ['local', L('Propias', 'Local'), localActions.length], ['repo', L('Del repo', 'From repo'), repoActions.length]].map(([k, l, n]) => (
-              <button key={k} type="button" role="tab" aria-selected={sourceTab === k} className={`seg ${sourceTab === k ? 'on' : ''}`} onClick={() => setSourceTab(k)} style={{ padding: '4px 9px', borderRadius: 6, color: 'var(--muted)', fontSize: 12 }}>
-                {l} <span className="mono" style={{ fontSize: 10.5, opacity: 0.7 }}>{n}</span>
-              </button>
-            ))}
-          </div>
+          <GlassTabs
+            value={sourceTab}
+            onChange={setSourceTab}
+            label={L('Origen de las acciones', 'Action source')}
+            btnStyle={{ padding: '4px 9px', fontSize: 12 }}
+            options={[
+              { id: 'all', label: L('Todas', 'All'), count: allCustom.length },
+              { id: 'local', label: L('Propias', 'Local'), count: localActions.length },
+              { id: 'repo', label: L('Del repo', 'From repo'), count: repoActions.length },
+            ]}
+          />
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <button type="button" className="hv" onClick={() => setPresetsOpen(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
               <Icon name="spark" size={12} stroke={2} />{L('Añadir desde plantilla', 'Add from template')}

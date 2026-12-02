@@ -116,7 +116,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
         {!data && Array.from({ length: 4 }).map((_, i) => <div key={i} className="skel" style={{ height: 112 }} />)}
         {kpis.map((x) => (
-          <button key={x.label} className="card hv" onClick={x.go} style={{ textAlign: 'left', ...card, borderRadius: 10, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <button key={x.label} className="card dash-card hv" onClick={x.go} style={{ textAlign: 'left', ...card, borderRadius: 12, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)' }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: x.color }} />{x.label}</span>
             <span className="tnum" style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-.02em', lineHeight: 1.1, color: x.valueColor ?? 'var(--fg)' }}>
               <CountUp value={x.value} animateOnMount />{x.total != null ? <>/<CountUp value={x.total} animateOnMount /></> : null}
@@ -141,7 +141,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
           if (p.blocked) flags.push({ t: L(`${p.blocked} bloqueada${p.blocked === 1 ? '' : 's'}`, `${p.blocked} blocked`), bg: 'rgba(210,153,34,.14)', fg: '#D29922' })
           flags.push({ t: L(`${p.integrations} integraci${p.integrations === 1 ? 'ón' : 'ones'}`, `${p.integrations} integration${p.integrations === 1 ? '' : 's'}`), bg: 'var(--elev)', fg: 'var(--muted)' })
           return (
-            <div key={p.id} className={`card ${(data?.projects?.length ?? 0) <= 60 ? 'stagger-item' : ''}`} style={{ '--i': idx, ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div key={p.id} className={`card dash-card ${(data?.projects?.length ?? 0) <= 60 ? 'stagger-item' : ''}`} style={{ '--i': idx, ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ width: 30, height: 30, borderRadius: 8, display: 'grid', placeItems: 'center', background: tint(meta.color, 0.16), color: meta.color, flex: 'none' }}><Icon name="hex" size={15} stroke={2} /></span>
                 <span style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
@@ -193,7 +193,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
       <HistoryCharts history={data?.history} card={card} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 12 }}>
-        <div style={{ ...card, overflow: 'hidden' }}>
+        <div className="dash-card" style={{ ...card, overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid var(--line)' }}>
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#F05252' }} />
             <h2 style={{ margin: 0, fontSize: 13.5, fontWeight: 600, flex: 1 }}>{L('Requiere tu atención', 'Needs your attention')}</h2>
@@ -208,7 +208,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
           ))}
           {data && !attention.length && <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>{L('Nada pendiente', 'All caught up')}</div>}
         </div>
-        <div style={{ ...card, overflow: 'hidden' }}>
+        <div className="dash-card" style={{ ...card, overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid var(--line)' }}>
             <span className={live.connected && !live.paused ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: live.offline ? '#F05252' : live.paused ? '#8B93A1' : '#2FB67C' }} />
             <h2 style={{ margin: 0, fontSize: 13.5, fontWeight: 600, flex: 1 }}>{L('Actividad del agente', 'Agent activity')}</h2>
@@ -256,7 +256,7 @@ function WeeklyBars({ title, sub, items, field, color, emptyText, card }) {
   const barW = Math.min(26, step * 0.54)
 
   return (
-    <div style={{ ...card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+    <div className="dash-card" style={{ ...card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <h3 style={{ margin: 0, fontSize: 13, fontWeight: 600, flex: 1 }}>{title}</h3>
         <span className="mono" style={{ fontSize: 11.5, color: total ? color : 'var(--muted)', fontWeight: 600 }}>{sub(total)}</span>
@@ -311,7 +311,7 @@ function PhaseBars({ items, card }) {
   const trackW = W - labelW - valW - 10
 
   return (
-    <div style={{ ...card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+    <div className="dash-card" style={{ ...card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <h3 style={{ margin: 0, fontSize: 13, fontWeight: 600, flex: 1 }}>{L('Tiempo medio por fase', 'Average time per phase')}</h3>
         <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{active.length ? L(`${active.reduce((n, x) => n + x.samples, 0)} cambios`, `${active.reduce((n, x) => n + x.samples, 0)} transitions`) : L('sin datos', 'no data')}</span>
