@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { qs } from '../lib/api'
 import { useData, useToast } from '../lib/live'
-import { home } from '../lib/util'
 import { useT } from '../lib/i18n'
 import Icon from '../components/Icons'
 import Markdown from '../components/Markdown'
@@ -21,7 +20,7 @@ export default function Skills({ arg, go, setCrumb }) {
   const { data, error } = useData('/api/skills', [])
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('all')
-  useEffect(() => { setCrumb('skills / ~/.ai-orchestrator/skills') }, [setCrumb])
+  useEffect(() => { setCrumb(L('habilidades / catálogo', 'skills / catalog')) }, [setCrumb, en]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useMemo(() => {
     const src = CATS.find((c) => c[0] === cat)?.[3]
@@ -58,7 +57,7 @@ export default function Skills({ arg, go, setCrumb }) {
             </div>
             <p className="clamp3" style={{ margin: 0, color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.55 }}>{s.description || L('Sin descripción.', 'No description.')}</p>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 8, borderTop: '1px solid var(--line)' }}>
-              <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)', flex: 1 }} title={s.path}>{home(s.path)}</span>
+              <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)', flex: 1 }}>{s.source === 'global' ? L('Global', 'Global') : s.source === 'project' ? L(`Proyecto · ${s.project_id}`, `Project · ${s.project_id}`) : L('Sistema', 'System')}</span>
               <button className="hv" onClick={() => go('skills', s.id)} style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, whiteSpace: 'nowrap' }}>{L('Ver instrucciones', 'View instructions')}</button>
             </div>
           </div>
@@ -88,7 +87,6 @@ function SkillModal({ id, onClose }) {
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span style={{ fontSize: 16, fontWeight: 600 }}>{sk?.name ?? '…'}</span>
             <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>trigger: <span style={{ color: 'var(--fg)' }}>{sk?.triggers?.[0] || '—'}</span></span>
-            <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }}>{sk && `${home(sk.path)}/SKILL.md`}</span>
           </div>
           <button className="hv" onClick={onClose} aria-label={L('Cerrar', 'Close')} style={{ width: 30, height: 30, borderRadius: 7, display: 'grid', placeItems: 'center' }}><Icon name="close" size={15} stroke={2} /></button>
         </div>

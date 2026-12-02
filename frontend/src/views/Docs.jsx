@@ -23,9 +23,10 @@ export default function Docs({ project, projects, arg, go, setCrumb }) {
     return g.filter((x) => x.files.length)
   }, [docs, projects, project])
 
+  const stripMd = (s = '') => String(s).replace(/\.md$/i, '')
   const path = arg || groups[0]?.files.find((f) => f.name === 'ORCHESTRATOR.md')?.path || groups[0]?.files[0]?.path
   const { data: doc, error: docError, reload } = useData(path ? `/api/docs/file${qs({ path })}` : null, [])
-  useEffect(() => { setCrumb(`docs / ${path ?? ''}`) }, [path, setCrumb])
+  useEffect(() => { setCrumb(`docs / ${stripMd(path ?? '')}`) }, [path, setCrumb])
 
   const draft = drafts[path] ?? doc?.content ?? ''
   const dirty = doc && drafts[path] != null && drafts[path] !== doc.content
@@ -35,16 +36,16 @@ export default function Docs({ project, projects, arg, go, setCrumb }) {
       await api.put('/api/docs/file', { path, content: drafts[path] })
       await reload()
       setDrafts((d) => { const n = { ...d }; delete n[path]; return n })
-      toast(L('Documento guardado', 'Document saved'), `PUT /api/docs · ${path.split('/').pop()}`)
+      toast(L('Documento guardado', 'Document saved'), stripMd(path.split('/').pop()))
     } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) }
   }
-  const label = (f) => f.path.split('/').slice(f.scope === 'project' ? 2 : 0).join('/')
+  const label = (f) => stripMd(f.path.split('/').slice(f.scope === 'project' ? 2 : 0).join('/'))
 
   return (
     <section className="fill-view" style={{ display: 'flex', flexWrap: 'wrap', minHeight: 0 }}>
       <div style={{ flex: '1 1 250px', maxWidth: 270, borderRight: '1px solid var(--line)', overflowY: 'auto', height: '100%', padding: '12px 8px', background: 'var(--card)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 10px 10px' }}>
-          <span style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase' }}>{L('Archivos .md', '.md files')}</span>
+          <span style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase' }}>{L('Documentos', 'Documents')}</span>
           <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{groups.reduce((n, g) => n + g.files.length, 0)}</span>
         </div>
         {error && <ErrorLine text={error} />}
@@ -68,7 +69,7 @@ export default function Docs({ project, projects, arg, go, setCrumb }) {
 
       <div style={{ flex: '999 1 480px', minWidth: 0, height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
-          <span className="mono trunc" style={{ fontSize: 12, color: 'var(--muted)', flex: 1, minWidth: 200 }}>{path}</span>
+          <span className="mono trunc" style={{ fontSize: 12, color: 'var(--muted)', flex: 1, minWidth: 200 }}>{stripMd(path ?? '')}</span>
           <GlassTabs
             value={mode}
             onChange={setMode}

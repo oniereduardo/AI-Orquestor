@@ -122,8 +122,8 @@ export default function ArtifactEditor({
             style={{ fontSize: 10.5, color: "var(--muted)" }}
           >
             {L(
-              "Markdown · se guarda en ~/.ai-orchestrator · ⌘S",
-              "Markdown · saved in ~/.ai-orchestrator · ⌘S",
+              "Guardado local automático · ⌘S",
+              "Saved locally in workspace · ⌘S",
             )}
           </span>
           <span style={{ marginLeft: "auto" }} />

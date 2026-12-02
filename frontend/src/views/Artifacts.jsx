@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { useData, useToast } from '../lib/live'
-import { ago, home, tint } from '../lib/util'
+import { ago, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
 import { buildMonthlyDraftPrompt } from '../lib/monthlyPrompt'
 import Icon from '../components/Icons'
@@ -59,7 +59,7 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
       always: true, danger: true, ok: L('Mover a la papelera', 'Move to trash'),
       title: L(`¿Mover «${a.title}» a la papelera?`, `Move “${a.title}” to trash?`),
       detail: L('Se guardará 30 días. Podrás restaurarlo desde Ajustes › Papelera.', 'It will be kept for 30 days. You can restore it in Settings › Trash.'),
-      prefix: '✕', command: a.name,
+      prefix: '✕', command: a.title,
     })
     if (!ok) return
     try { await api.del(`/api/artifacts/${a.project_id}/${encodeURIComponent(a.name)}`); toast(L('Artefacto eliminado', 'Artifact deleted'), L('movido a la papelera', 'moved to trash')); go('artifacts') } catch (e) { toast(L('No se pudo eliminar', 'Could not delete'), e.message, true) }
@@ -87,7 +87,7 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
     setBusy(`${a.project_id}/${a.name}:${format}`)
     try {
       const r = await api.post(`/api/artifacts/${a.project_id}/${encodeURIComponent(a.name)}/export`, { format })
-      toast(L(`${r.path.split('/').pop()} descargado`, `${r.path.split('/').pop()} downloaded`), `${format === 'pdf' ? 'PDF' : 'Word · DOCX'} · ${home(r.path)}`)
+      toast(L(`${r.path.split('/').pop()} descargado`, `${r.path.split('/').pop()} downloaded`), format === 'pdf' ? 'PDF' : 'Word · DOCX')
     } catch (e) { toast(L('No se pudo exportar', 'Export failed'), e.message, true) } finally { setBusy(null) }
   }
   const isBusy = (a, f) => busy === `${a.project_id}/${a.name}:${f}`
@@ -200,7 +200,6 @@ function Preview({ a, p, go, toast, exportArt, isBusy, onEdit, onDelete, onBasec
     <>
       <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{a.name}</span>
           <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, padding: '2px 7px', borderRadius: 5, background: tint(p.color, 0.14) }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: p.color }} />{p.short}</span>
           <span className="mono" style={{ fontSize: 10.5, padding: '2px 7px', borderRadius: 5, border: '1px solid var(--line)', color: k[1] }}>{k[0]}</span>
           {a.task && <button className="hv mono" onClick={() => (a.task_id ? go('tasks', String(a.task_id)) : null)} style={{ fontSize: 10.5, padding: '2px 7px', borderRadius: 5, border: '1px solid var(--line)', color: 'var(--acc)' }}>{a.task} ↗</button>}
@@ -209,7 +208,7 @@ function Preview({ a, p, go, toast, exportArt, isBusy, onEdit, onDelete, onBasec
         </div>
         <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.35 }}>{a.title}</h2>
         <div className="mono" style={{ display: 'flex', gap: 14, fontSize: 11, color: 'var(--muted)', flexWrap: 'wrap', minWidth: 0 }}>
-          <span>{L('generado', 'generated')} {ago(a.created, Date.now(), lang)}{a.author ? ` · ${a.author}` : ''}</span><span className="tnum">≈ <CountUp value={pages} duration={260} /> {L('pág. A4', 'A4 pg.')}</span><span className="trunc" title={a.path}>{home(a.path)}</span>
+          <span>{L('generado', 'generated')} {ago(a.created, Date.now(), lang)}{a.author ? ` · ${a.author}` : ''}</span><span className="tnum">≈ <CountUp value={pages} duration={260} /> {L('pág. A4', 'A4 pg.')}</span>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Btn primary type="button" loading={isBusy(a, 'pdf')} onClick={() => exportArt(a, 'pdf')} style={{ padding: '7px 13px' }}>
@@ -225,14 +224,14 @@ function Preview({ a, p, go, toast, exportArt, isBusy, onEdit, onDelete, onBasec
             </Btn>
           )}
           {a.type === 'monthly' && <button className="hv" onClick={onBasecamp} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 7, border: '1px solid var(--line)' }}><Icon name="send" size={13} />{L('Publicar en Basecamp', 'Publish to Basecamp')}</button>}
-          <CopyBtn onClick={() => { try { navigator.clipboard.writeText(full?.raw ?? content) } catch { /* */ } toast(L('Markdown copiado', 'Markdown copied'), a.name) }} label={L('Copiar .md', 'Copy .md')} icon={<DocIcon kind="markdown" size={14} />} style={{ padding: '7px 11px', borderRadius: 7, color: 'var(--muted)' }} />
+          <CopyBtn onClick={() => { try { navigator.clipboard.writeText(full?.raw ?? content) } catch { /* */ } toast(L('Contenido copiado', 'Content copied'), a.title) }} label={L('Copiar texto', 'Copy text')} icon={<DocIcon kind="markdown" size={14} />} style={{ padding: '7px 11px', borderRadius: 7, color: 'var(--muted)' }} />
           <button className="hv" onClick={onDelete} aria-label={L('Eliminar artefacto', 'Delete artifact')} title={L('Eliminar', 'Delete')} style={{ marginLeft: 'auto', padding: '7px 9px', borderRadius: 7, color: '#F05252' }}><Icon name="trash" size={14} /></button>
         </div>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: 22, background: 'var(--elev)' }}>
         <div className="paper" style={{ maxWidth: 560, margin: '0 auto', background: '#FFFFFF', borderRadius: 4, boxShadow: '0 1px 2px rgba(0,0,0,.2), 0 12px 40px rgba(0,0,0,.25)', padding: '44px 48px 56px' }}>
           <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 9.5, color: '#6A717E', borderBottom: '1px solid #E3E6EB', paddingBottom: 10, marginBottom: 22 }}>
-            <span>{p.short} · {k[0]}</span><span className="trunc">{a.name}</span>
+            <span>{p.short} · {k[0]}</span>{a.task && <span className="trunc">{a.task}</span>}
           </div>
           {full ? <Markdown source={content} onCopy={() => toast(L('Bloque copiado', 'Snippet copied'), L('portapapeles', 'clipboard'))} />
             : Array.from({ length: 8 }).map((_, i) => <div key={i} style={{ height: 12, marginBottom: 12, width: `${95 - (i % 4) * 12}%`, background: '#F1F3F6', borderRadius: 4 }} />)}
@@ -284,7 +283,7 @@ function EmptyArtifacts({ project, byId, go, toast, onNew }) {
           <Btn type="button" onClick={seed} loading={busy} style={{ padding: '8px 15px', borderRadius: 8 }}>{L('Cargar artefactos de ejemplo', 'Load sample artifacts')}</Btn>
         </div>
         <InfoNote compact style={{ textAlign: 'left' }}
-          items={[{ label: L('Dónde se guardan', 'Where they are saved'), text: <span className="mono">~/.ai-orchestrator/projects/&lt;{L('proyecto', 'project')}&gt;/artifacts/</span> }]} />
+          items={[{ label: L('Almacenamiento local', 'Local storage'), text: L('Cada documento se guarda automáticamente por proyecto en tu espacio de trabajo.', 'Each document is saved automatically per project in your workspace.') }]} />
       </div>
     </section>
   )

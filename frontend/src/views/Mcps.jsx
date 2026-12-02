@@ -77,7 +77,7 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
     const cmd = isScript(s) ? `${commandOf(s)}${args.length ? ' ' + args.join(' ') : ''}` : `${s.type === 'stdio' ? '' : 'POST '}${commandOf(s)}  # initialize + tools/list`
     const ok = await confirm({
       title: isScript(s) ? L(`Ejecutar ${s.name}`, `Run ${s.name}`) : L(`Probar conexión con ${s.name}`, `Test connection to ${s.name}`),
-      detail: isScript(s) ? L('Se ejecutará este comando en tu máquina desde ~/.ai-orchestrator.', 'This command will run on your machine from ~/.ai-orchestrator.') : L('Se abre una sesión MCP y se piden sus herramientas; no se ejecuta ninguna.', 'Opens an MCP session and lists its tools without running any.'),
+      detail: isScript(s) ? L('Se ejecutará este comando en tu equipo desde el espacio local del orquestador.', 'This command will run on your machine from the local orchestrator workspace.') : L('Se abre una sesión MCP y se piden sus herramientas; no se ejecuta ninguna.', 'Opens an MCP session and lists its tools without running any.'),
       command: cmd,
       warning: needsConfirm ? L(`Incluye ${(s.confirm_flags ?? []).filter((f) => args.includes(f)).join(', ')}: produce efectos en un servicio externo.`, `Includes ${(s.confirm_flags ?? []).filter((f) => args.includes(f)).join(', ')}: produces effects on an external service.`) : null,
       danger: needsConfirm,
@@ -214,8 +214,7 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
           { label: L('Para todos los proyectos', 'For every project'), text: L('los conectores no se filtran por proyecto.', 'connectors are not filtered by project.') },
           { label: L('Probar', 'Test'), text: L('un MCP responde con la lista de sus herramientas; un script se ejecuta en tu equipo y muestra su salida.', 'an MCP replies with its list of tools; a script runs on your computer and shows its output.') },
           { label: L('Contrato OpenAPI', 'OpenAPI contract'), text: L('compara el contrato de una API (URL, archivo o WSO2) con el código del proyecto y crea tareas con subtareas por capa para los endpoints que faltan; las credenciales van al llavero.', 'compares an API contract (URL, file or WSO2) with the project code and creates tasks with per-layer subtasks for the missing endpoints; credentials go to the keychain.') },
-          { label: L('Plantillas de módulo', 'Module templates'), text: L('crean las carpetas y archivos de un módulo nuevo (Flutter Clean Architecture, Spring Boot por capas o las tuyas en ~/.ai-orchestrator/templates); nunca sobrescriben.', 'create the folders and files of a new module (Flutter Clean Architecture, layered Spring Boot or your own in ~/.ai-orchestrator/templates); they never overwrite.') },
-          { label: L('Registro', 'Registry'), text: <span className="mono">~/.ai-orchestrator/mcps/mcps.json</span>, color: 'var(--muted)' },
+          { label: L('Plantillas de módulo', 'Module templates'), text: L('crean las carpetas y archivos de un módulo nuevo (Flutter Clean Architecture, Spring Boot por capas o tus plantillas personalizadas); nunca sobrescriben.', 'create the folders and files of a new module (Flutter Clean Architecture, layered Spring Boot, or your custom templates); they never overwrite.') },
         ]} />
       </div>
     </section>
@@ -256,7 +255,7 @@ function EmptyConnectors({ kind, total, onReset, onNew, onNewOpenApi }) {
     templates: {
       icon: 'folder',
       title: L('No hay plantillas de módulo', 'No module templates'),
-      detail: L('Añade carpetas con template.json y files/ en ~/.ai-orchestrator/templates.', 'Add folders with template.json and files/ in ~/.ai-orchestrator/templates.'),
+      detail: L('Añade tus plantillas personalizadas con definición y archivos base en la carpeta de plantillas local.', 'Add your custom templates with definition and base files in your local templates folder.'),
     },
   }[kind] ?? {}
   return (

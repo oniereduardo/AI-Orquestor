@@ -17,7 +17,7 @@ const GRID = '72px minmax(260px, 1.8fr) minmax(150px, .9fr) 132px 112px'
 // [id, método, descEs, descEn, params, external, endpoint, bodyFn]
 const BUILTIN_ACTIONS = [
   ['workflow-status', 'GET', 'Tareas activas por proyecto y agente, y último relevo', 'Active tasks by project and agent, plus latest handoff', [], false, '/api/actions/workflow-status'],
-  ['project-map', 'POST', 'Regenera PROJECT_MAP.md del proyecto en el orquestador', 'Regenerates the project PROJECT_MAP.md inside the orchestrator', ['PROJECT'], false, '/api/actions/project-map', (c) => ({ project_id: c.project })],
+  ['project-map', 'POST', 'Regenera el mapa de arquitectura del proyecto en el orquestador', 'Regenerates the project architecture map inside the orchestrator', ['PROJECT'], false, '/api/actions/project-map', (c) => ({ project_id: c.project })],
   ['monthly-report', 'POST', 'Reúne tareas cerradas y commits del mes para el reporte', 'Collects closed tasks and commits for the monthly report', ['MONTH'], false, '/api/actions/monthly-report', (c) => ({ month: c.month })],
   ['graph-sync', 'POST', 'Regenera los módulos y dependencias de la red desde el código', 'Rebuilds use-case network modules and dependencies from code', ['PROJECT'], false, '/api/graph/sync', (c) => ({ project_id: c.project })],
   ['selftest', 'POST', 'Ejecuta las pruebas automáticas del orquestador sobre una copia temporal (no toca tus datos)', 'Runs automated orchestrator tests on a temporary copy (untouched real data)', [], false, '/api/actions/selftest'],

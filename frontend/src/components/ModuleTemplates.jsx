@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { useToast } from '../lib/live'
 import { useT } from '../lib/i18n'
-import { home } from '../lib/util'
 import { useConfirm } from './Confirm'
 import { Btn, Field, inputStyle } from './Form'
 
@@ -25,7 +24,6 @@ export default function ModuleTemplates({ templates, projects, dir }) {
           </button>
         ))}
         {!templates.length && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{L('No hay plantillas.', 'No templates.')}</span>}
-        <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{L('Añade las tuyas en', 'Add your own in')} {home(dir || '~/.ai-orchestrator/templates')}</span>
       </div>
       {t ? <TemplateRunner key={t.id} t={t} projects={projects} /> : <span />}
     </div>
