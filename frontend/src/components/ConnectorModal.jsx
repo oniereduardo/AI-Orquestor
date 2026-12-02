@@ -288,15 +288,11 @@ export default function ConnectorModal({
           <Btn type="button" onClick={onClose}>
             {L("Cancelar", "Cancel")}
           </Btn>
-          <Btn type="button" disabled={!!busy} onClick={saveAndTest}>
-            {busy === "test"
-              ? L("Probando…", "Testing…")
-              : L("Probar conexión", "Test connection")}
+          <Btn type="button" disabled={!!busy} loading={busy === "test"} onClick={saveAndTest}>
+            {L("Probar conexión", "Test connection")}
           </Btn>
-          <Btn primary type="submit" form="connector-form" disabled={!!busy}>
-            {busy === "save"
-              ? L("Guardando…", "Saving…")
-              : L("Guardar", "Save")}
+          <Btn primary type="submit" form="connector-form" disabled={!!busy} loading={busy === "save"}>
+            {L("Guardar", "Save")}
           </Btn>
         </>
       }
@@ -509,15 +505,14 @@ export default function ConnectorModal({
               <Btn
                 type="button"
                 disabled={!!busy}
+                loading={busy === "adopt"}
                 onClick={adopt}
                 style={{ padding: "5px 11px", fontSize: 12 }}
               >
-                {busy === "adopt"
-                  ? L("Pasando…", "Moving…")
-                  : L(
-                      "Pasar al llavero del orquestador",
-                      "Move to the orchestrator keychain",
-                    )}
+                {L(
+                  "Pasar al llavero del orquestador",
+                  "Move to the orchestrator keychain",
+                )}
               </Btn>
             </span>
           </span>

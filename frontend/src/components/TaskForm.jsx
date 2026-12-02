@@ -94,7 +94,7 @@ export default function TaskForm({ task, projects, agentsList = AGENTS, defaultP
         {editing && <Btn danger type="button" onClick={remove}><Icon name="trash" size={13} />{L('Eliminar', 'Delete')}</Btn>}
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--muted)' }}>{L('⌘↵ para guardar', '⌘↵ to save')}</span>
         <Btn type="button" onClick={onClose}>{L('Cancelar', 'Cancel')}</Btn>
-        <Btn primary type="submit" form="task-form" disabled={busy}>{busy ? L('Guardando…', 'Saving…') : editing ? L('Guardar', 'Save') : L('Crear tarea', 'Create task')}</Btn>
+        <Btn primary type="submit" form="task-form" loading={busy}>{editing ? L('Guardar', 'Save') : L('Crear tarea', 'Create task')}</Btn>
       </>}>
       <form id="task-form" onSubmit={save} onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') save(e) }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 12 }}>

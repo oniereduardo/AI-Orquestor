@@ -65,6 +65,27 @@ export function presenceLabel(presence, lang = 'es') {
   return lang === 'en' ? p.en : p.label
 }
 
+// Logos de agentes conocidos (public/agents). Se reconocen por el nombre: «Claude Code», «Gemini CLI», «Codex»…
+const AGENT_ICONS = [
+  [/antigravity/, 'antigravity.png'], [/claude/, 'claude.png'], [/codex|openai|chatgpt/, 'codex.svg'],
+  [/cursor/, 'cursor.png'], [/gemini/, 'gemini.png'], [/opencode/, 'opencode.png'],
+  [/openrouter/, 'openrouter.png'], [/windsurf|winsurf|codeium/, 'windsurf.png'],
+]
+
+export function agentIcon(name = '') {
+  const n = String(name).toLowerCase().replace(/[\s_-]+/g, '')
+  const hit = AGENT_ICONS.find(([re]) => re.test(n))
+  return hit ? `${import.meta.env.BASE_URL}agents/${hit[1]}` : null
+}
+
+/** Logo del agente o, si no hay o no carga, sus iniciales (lo que se pinte dentro lo decide `fallback`). */
+export function AgentLogo({ name, size, radius, fallback }) {
+  const [broken, setBroken] = useState(false)
+  const src = agentIcon(name)
+  if (!src || broken) return fallback
+  return <img src={src} alt="" width={size} height={size} draggable={false} onError={() => setBroken(true)} style={{ width: size, height: size, borderRadius: radius, objectFit: 'cover', display: 'block' }} />
+}
+
 export function initialsOf(name = '') {
   return name.trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || '?'
 }
@@ -122,7 +143,7 @@ export function AgentAvatar({ name, color = '#8B93A1', presence, size = 36 }) {
   const radius = Math.round(size * 0.26)
   return (
     <span style={{ position: 'relative', width: size, height: size, borderRadius: radius, display: 'grid', placeItems: 'center', background: tint(color, 0.16), color, fontWeight: 700, fontSize: Math.max(10, Math.round(size * 0.34)), flex: 'none' }} aria-hidden="true">
-      {initialsOf(name)}
+      <AgentLogo name={name} size={size} radius={radius} fallback={initialsOf(name)} />
       {p && <span className={p.pulse ? 'pulse' : ''} style={{ position: 'absolute', right: -2, bottom: -2, width: Math.max(8, Math.round(size * 0.28)), height: Math.max(8, Math.round(size * 0.28)), borderRadius: '50%', background: p.c, border: '2px solid var(--card)' }} />}
     </span>
   )

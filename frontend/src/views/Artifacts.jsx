@@ -5,6 +5,7 @@ import { ago, home, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
 import { buildMonthlyDraftPrompt } from '../lib/monthlyPrompt'
 import Icon from '../components/Icons'
+import { Btn } from '../components/Form'
 import Markdown from '../components/Markdown'
 import { ErrorLine } from '../components/Shared'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
@@ -131,12 +132,12 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
                     </span>
                   </span>
                 </button>
-                <button className="hv" onClick={() => exportArt(a, 'pdf')} aria-label={L(`Descargar ${a.title} en PDF`, `Download ${a.title} as PDF`)} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 8px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 11, flex: 'none' }}>
-                  {isBusy(a, 'pdf') ? <Spin /> : <DownArrow color="#F05252" />}PDF
-                </button>
-                <button className="hv" onClick={() => exportArt(a, 'docx')} aria-label={L(`Descargar ${a.title} en Word`, `Download ${a.title} as Word`)} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 8px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 11, flex: 'none' }}>
-                  {isBusy(a, 'docx') ? <Spin /> : <DownArrow color="#4C8DFF" />}Word
-                </button>
+                <Btn type="button" loading={isBusy(a, 'pdf')} onClick={() => exportArt(a, 'pdf')} aria-label={L(`Descargar ${a.title} en PDF`, `Download ${a.title} as PDF`)} style={{ padding: '5px 8px', borderRadius: 6, fontSize: 11, flex: 'none' }}>
+                  <DownArrow color="#F05252" />PDF
+                </Btn>
+                <Btn type="button" loading={isBusy(a, 'docx')} onClick={() => exportArt(a, 'docx')} aria-label={L(`Descargar ${a.title} en Word`, `Download ${a.title} as Word`)} style={{ padding: '5px 8px', borderRadius: 6, fontSize: 11, flex: 'none' }}>
+                  <DownArrow color="#4C8DFF" />Word
+                </Btn>
               </div>
             )
           })}
@@ -205,17 +206,17 @@ function Preview({ a, p, go, toast, exportArt, isBusy, onEdit, onDelete, onBasec
           <span>{L('generado', 'generated')} {ago(a.created, Date.now(), lang)}{a.author ? ` · ${a.author}` : ''}</span><span>≈ {pages} {L('pág. A4', 'A4 pg.')}</span><span className="trunc" title={a.path}>{home(a.path)}</span>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btnp" onClick={() => exportArt(a, 'pdf')} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '7px 13px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500 }}>
-            {isBusy(a, 'pdf') ? <Spin s={11} /> : <DownArrow size={13} />}{L('Descargar PDF', 'Download PDF')}
-          </button>
-          <button className="hv" onClick={() => exportArt(a, 'docx')} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '7px 13px', borderRadius: 7, border: '1px solid var(--line)', fontWeight: 500 }}>
-            {isBusy(a, 'docx') ? <Spin s={11} /> : <DownArrow size={13} />}{L('Descargar Word', 'Download Word')}
-          </button>
+          <Btn primary type="button" loading={isBusy(a, 'pdf')} onClick={() => exportArt(a, 'pdf')} style={{ padding: '7px 13px' }}>
+            <DownArrow size={13} />{L('Descargar PDF', 'Download PDF')}
+          </Btn>
+          <Btn type="button" loading={isBusy(a, 'docx')} onClick={() => exportArt(a, 'docx')} style={{ padding: '7px 13px' }}>
+            <DownArrow size={13} />{L('Descargar Word', 'Download Word')}
+          </Btn>
           <button className="hv" onClick={onEdit} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 7, border: '1px solid var(--line)' }}><Icon name="edit" size={13} />{L('Editar', 'Edit')}</button>
           {a.type === 'monthly' && (
-            <button className="hv" onClick={requestDraft} disabled={asking} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 7, border: '1px solid var(--line)' }}>
-              {asking ? <Spin s={11} /> : <Icon name="spark" size={13} />}{asking ? L('Enviando…', 'Sending…') : L('Pedir redacción a Claude Code', 'Ask Claude Code to draft')}
-            </button>
+            <Btn type="button" onClick={requestDraft} loading={asking} style={{ padding: '7px 11px' }}>
+              <Icon name="spark" size={13} />{L('Pedir redacción a Claude Code', 'Ask Claude Code to draft')}
+            </Btn>
           )}
           {a.type === 'monthly' && <button className="hv" onClick={onBasecamp} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 7, border: '1px solid var(--line)' }}><Icon name="send" size={13} />{L('Publicar en Basecamp', 'Publish to Basecamp')}</button>}
           <button className="hv" onClick={() => { try { navigator.clipboard.writeText(full?.raw ?? content) } catch { /* */ } toast(L('Markdown copiado', 'Markdown copied'), a.name) }} style={{ padding: '7px 11px', borderRadius: 7, color: 'var(--muted)' }}>{L('Copiar .md', 'Copy .md')}</button>
@@ -278,7 +279,7 @@ function EmptyArtifacts({ project, byId, go, toast, onNew }) {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
           <button className="btnp" onClick={() => go('actions')} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '8px 15px', borderRadius: 8, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500 }}><Icon name="bolt" size={13} stroke={2.2} />{L('Generar desde Acciones', 'Generate from Actions')}</button>
           <button className="hv" onClick={onNew} style={{ padding: '8px 15px', borderRadius: 8, border: '1px solid var(--line)' }}>{L('Escribir uno', 'Write one')}</button>
-          <button className="hv" onClick={seed} disabled={busy} style={{ padding: '8px 15px', borderRadius: 8, border: '1px solid var(--line)', opacity: 1 }}>{busy ? L('Cargando…', 'Loading…') : L('Cargar artefactos de ejemplo', 'Load sample artifacts')}</button>
+          <Btn type="button" onClick={seed} loading={busy} style={{ padding: '8px 15px', borderRadius: 8 }}>{L('Cargar artefactos de ejemplo', 'Load sample artifacts')}</Btn>
         </div>
         <InfoNote compact style={{ textAlign: 'left' }}
           items={[{ label: L('Dónde se guardan', 'Where they are saved'), text: <span className="mono">~/.ai-orchestrator/projects/&lt;{L('proyecto', 'project')}&gt;/artifacts/</span> }]} />

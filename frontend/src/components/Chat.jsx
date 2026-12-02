@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ago } from "../lib/util";
 import { useData, useToast } from "../lib/live";
 import { useT } from "../lib/i18n";
+import { Btn } from "./Form";
+import { AgentLogo } from "./Shared";
 
 export const KIND = {
   changes: { label: "Cambios pedidos", en: "Changes requested", c: "#D29922" },
@@ -321,9 +323,10 @@ export default function Chat({
                 background: mine ? "var(--acc)" : "var(--elev)",
                 color: mine ? "var(--accfg)" : "var(--fg)",
                 border: "1px solid var(--line)",
+                overflow: "hidden",
               }}
             >
-              {initials(m.sender, en)}
+              {mine ? initials(m.sender, en) : <AgentLogo name={m.sender} size={24} radius="50%" fallback={initials(m.sender, en)} />}
             </span>
             <div
               style={{
@@ -526,22 +529,16 @@ export default function Chat({
           >
             {L("⌘↵ para enviar", "⌘↵ to send")}
           </span>
-          <button
+          <Btn
+            primary
             type="button"
-            className="btnp"
             onClick={send}
-            disabled={!text.trim() || busy}
-            style={{
-              padding: "5px 12px",
-              borderRadius: 6,
-              background: "var(--acc)",
-              color: "var(--accfg)",
-              fontWeight: 500,
-              fontSize: 12,
-            }}
+            disabled={!text.trim()}
+            loading={busy}
+            style={{ padding: "5px 12px", borderRadius: 6, fontSize: 12 }}
           >
-            {busy ? L("Enviando…", "Sending…") : effectiveSubmit}
-          </button>
+            {effectiveSubmit}
+          </Btn>
         </div>
       </div>
     </div>

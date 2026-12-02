@@ -441,8 +441,8 @@ function TestModal({ projects, analyzers, initial, onClose }) {
           <Btn type="button" onClick={onClose}>
             {L("Cerrar", "Close")}
           </Btn>
-          <Btn primary type="button" onClick={run} disabled={!project || busy}>
-            {busy ? L("Leyendo…", "Reading…") : L("Probar", "Test")}
+          <Btn primary type="button" onClick={run} disabled={!project} loading={busy}>
+            {L("Probar", "Test")}
           </Btn>
         </>
       }
@@ -595,19 +595,15 @@ function EditorModal({ editor, projects, onClose }) {
               ))}
             </select>
           </label>
-          <Btn type="button" onClick={test} disabled={!!busy || !project}>
-            {busy === "test"
-              ? L("Leyendo…", "Reading…")
-              : L("Probar sin guardar", "Test without saving")}
+          <Btn type="button" onClick={test} disabled={!!busy || !project} loading={busy === "test"}>
+            {L("Probar sin guardar", "Test without saving")}
           </Btn>
           <span style={{ marginLeft: "auto" }} />
           <Btn type="button" onClick={onClose}>
             {L("Cancelar", "Cancel")}
           </Btn>
-          <Btn primary type="button" onClick={save} disabled={!!busy}>
-            {busy === "save"
-              ? L("Guardando…", "Saving…")
-              : L("Guardar", "Save")}
+          <Btn primary type="button" onClick={save} disabled={!!busy} loading={busy === "save"}>
+            {L("Guardar", "Save")}
           </Btn>
         </>
       }

@@ -53,6 +53,24 @@ export function PlayIcon({ size = 11 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
 }
 
-export function Spinner() {
-  return <span className="spin" style={{ width: 11, height: 11, borderRadius: '50%', border: '2px solid currentColor', borderTopColor: 'transparent', display: 'inline-block' }} />
+const SPIN_TONES = { current: 'currentColor', acc: 'var(--acc)', muted: 'var(--muted)', ok: 'var(--ok)', bad: 'var(--bad)', warn: 'var(--warn)' }
+
+export function Spinner({ size = 12, tone = 'current', style }) {
+  const color = SPIN_TONES[tone] ?? tone
+  return (
+    <span
+      className="spin"
+      aria-hidden="true"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: '50%',
+        border: `${size >= 16 ? 2.2 : 2}px solid ${color}`,
+        borderTopColor: 'transparent',
+        display: 'inline-block',
+        flex: 'none',
+        ...style,
+      }}
+    />
+  )
 }

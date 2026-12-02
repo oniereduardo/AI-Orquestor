@@ -223,12 +223,10 @@ export function AgentModal({
           <Btn type="button" onClick={onClose}>
             {L("Cancelar", "Cancel")}
           </Btn>
-          <Btn primary type="submit" form="agent-modal-form" disabled={busy}>
-            {busy
-              ? L("Guardando…", "Saving…")
-              : editing
-                ? L("Guardar cambios", "Save changes")
-                : L("Añadir agente", "Add agent")}
+          <Btn primary type="submit" form="agent-modal-form" loading={busy}>
+            {editing
+              ? L("Guardar cambios", "Save changes")
+              : L("Añadir agente", "Add agent")}
           </Btn>
         </>
       }
@@ -708,25 +706,25 @@ export function HookPreviewModal({
               <Btn
                 danger
                 type="button"
-                disabled={!allowed || busy || !plan}
+                disabled={!allowed || !plan}
+                loading={busy}
                 onClick={apply}
               >
-                {busy ? L("Retirando…", "Removing…") : removeLabel}
+                {removeLabel}
               </Btn>
             ) : (
               <Btn
                 primary
                 type="button"
-                disabled={!allowed || busy || !plan || (manual && !force)}
+                disabled={!allowed || !plan || (manual && !force)}
+                loading={busy}
                 onClick={apply}
               >
-                {busy
-                  ? L("Instalando…", "Installing…")
-                  : plan?.changes === false
-                    ? L("Ya está (volver a aplicar)", "Already there (reapply)")
-                    : isInstr
-                      ? L("Añadir", "Add")
-                      : L("Instalar", "Install")}
+                {plan?.changes === false
+                  ? L("Ya está (volver a aplicar)", "Already there (reapply)")
+                  : isInstr
+                    ? L("Añadir", "Add")
+                    : L("Instalar", "Install")}
               </Btn>
             )}
           </>

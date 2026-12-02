@@ -11,7 +11,7 @@ import Icon from '../components/Icons'
 import Markdown from '../components/Markdown'
 import Chat from '../components/Chat'
 import TaskForm from '../components/TaskForm'
-import { inputStyle } from '../components/Form'
+import { Btn, inputStyle } from '../components/Form'
 import { Empty, ErrorLine } from '../components/Shared'
 
 export { Empty, ErrorLine }
@@ -328,7 +328,7 @@ function EmptyBoard({ project, projects, go, onNew }) {
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         <button className="btnp" onClick={onNew} disabled={!projects.length} style={{ padding: '7px 14px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500 }}>{L('Crear una tarea', 'Create a task')}</button>
-        <button className="hv" onClick={seed} disabled={busy} style={{ padding: '7px 14px', borderRadius: 7, border: '1px solid var(--line)' }}>{busy ? L('Cargando…', 'Loading…') : L('Cargar tareas de ejemplo', 'Load sample tasks')}</button>
+        <Btn type="button" onClick={seed} loading={busy}>{L('Cargar tareas de ejemplo', 'Load sample tasks')}</Btn>
         <button className="hv" onClick={() => go('docs', 'core-rules/00-orchestrator-protocol.md')} style={{ padding: '7px 14px', borderRadius: 7, border: '1px solid var(--line)' }}>{L('Revisar reglas del orquestador', 'Review orchestrator rules')}</button>
       </div>
       <div className="mono" style={{ display: 'flex', gap: 18, flexWrap: 'wrap', justifyContent: 'center', fontSize: 11, color: 'var(--muted)', paddingTop: 6 }}>
@@ -412,7 +412,7 @@ function Subtasks({ t }) {
       <form onSubmit={add} style={{ display: 'flex', gap: 6, marginTop: 4 }}>
         <label className="sr-only" htmlFor={`sub-${t.id}`}>{L('Nueva subtarea', 'New subtask')}</label>
         <input id={`sub-${t.id}`} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L('Añadir subtarea…', 'Add subtask…')} style={{ ...inputStyle, padding: '5px 9px', fontSize: 12.5 }} />
-        <button type="submit" className="hv" disabled={!title.trim() || busy} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, flex: 'none' }}>{L('Añadir', 'Add')}</button>
+        <Btn type="submit" disabled={!title.trim()} loading={busy} style={{ padding: '4px 10px', borderRadius: 6, fontSize: 12, flex: 'none' }}>{L('Añadir', 'Add')}</Btn>
       </form>
     </section>
   )
@@ -469,7 +469,7 @@ function Dependencies({ t, allTasks, onOpenTask }) {
           <option value="">{L('Añadir «bloqueada por»…', 'Add “blocked by”…')}</option>
           {candidates.map((c) => <option key={c.id} value={c.id}>{c.ref} · {c.title}</option>)}
         </select>
-        <button type="submit" className="hv" disabled={!pick || busy} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, flex: 'none' }}>{L('Añadir', 'Add')}</button>
+        <Btn type="submit" disabled={!pick} loading={busy} style={{ padding: '4px 10px', borderRadius: 6, fontSize: 12, flex: 'none' }}>{L('Añadir', 'Add')}</Btn>
       </form>
       {depError && (
         <div role="alert" style={{ padding: '7px 10px', borderRadius: 7, border: '1px solid rgba(210,153,34,.45)', background: 'rgba(210,153,34,.09)', color: '#D29922', fontSize: 12 }}>

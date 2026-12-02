@@ -130,12 +130,8 @@ export default function ArtifactEditor({
           <Btn type="button" onClick={close}>
             {L("Cancelar", "Cancel")}
           </Btn>
-          <Btn primary type="button" onClick={save} disabled={busy || !loaded}>
-            {busy
-              ? L("Guardando…", "Saving…")
-              : editing
-                ? L("Guardar", "Save")
-                : L("Crear", "Create")}
+          <Btn primary type="button" onClick={save} disabled={!loaded} loading={busy}>
+            {editing ? L("Guardar", "Save") : L("Crear", "Create")}
           </Btn>
         </>
       }

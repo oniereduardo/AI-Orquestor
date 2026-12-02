@@ -59,8 +59,18 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 .pulse { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin .8s linear infinite; }
-@keyframes shimmer { 0% { opacity: .5; } 50% { opacity: 1; } 100% { opacity: .5; } }
-.skel { background: var(--elev); border-radius: 8px; animation: shimmer 1.4s ease-in-out infinite; }
+@keyframes shimmer-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+.skel { position: relative; overflow: hidden; background: var(--elev); border-radius: 8px; }
+.skel::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.07) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: shimmer-sweep 1.35s var(--ease-out) infinite;
+}
+.orch.light .skel::after, html.light .skel::after {
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.72) 50%, transparent 100%);
+}
+.orch button.is-loading { cursor: progress; opacity: .82; }
 .nnode { transition: opacity .2s; }
 .nnode:hover .ncore { transform: scale(1.06); }
 .ncore { transition: transform .2s; }

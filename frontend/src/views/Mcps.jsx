@@ -3,7 +3,8 @@ import { api } from '../lib/api'
 import { useData, useToast } from '../lib/live'
 import { useConfirm } from '../components/Confirm'
 import { useT } from '../lib/i18n'
-import Icon, { PlayIcon, Spinner } from '../components/Icons'
+import Icon, { PlayIcon } from '../components/Icons'
+import { Btn } from '../components/Form'
 import { ErrorLine, ResultConsole } from '../components/Shared'
 import McpForm from '../components/McpForm'
 import InfoNote from '../components/InfoNote'
@@ -151,9 +152,9 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }} title={s.status_detail}>
                     <span className={ok ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: ok ? '#2FB67C' : '#8B93A1', boxShadow: `0 0 0 3px ${ok ? 'rgba(47,182,124,.18)' : 'transparent'}` }} />{ok ? L('Activo', 'Active') : L('Inactivo', 'Inactive')}
                   </span>
-                  <button className="btnp" onClick={() => run(s)} disabled={!ok || !!running} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, background: isRunning || !ok ? 'var(--elev)' : 'var(--acc)', color: isRunning || !ok ? 'var(--muted)' : 'var(--accfg)', border: '1px solid var(--line)', fontWeight: 500, fontSize: 12 }}>
-                    {isRunning ? <Spinner /> : <PlayIcon />}{isRunning ? L('Ejecutando', 'Running') : isContract(s) ? L('Analizar', 'Analyze') : L('Probar', 'Test')}
-                  </button>
+                  <Btn primary={ok} type="button" onClick={() => run(s)} disabled={!ok || !!running} loading={isRunning} style={{ padding: '6px 10px', fontSize: 12, ...(!ok ? { background: 'var(--elev)', color: 'var(--muted)' } : {}) }}>
+                    <PlayIcon />{isContract(s) ? L('Analizar', 'Analyze') : L('Probar', 'Test')}
+                  </Btn>
                 </div>
                 {open === s.id && (
                   <div className="fade" style={{ padding: '0 16px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>

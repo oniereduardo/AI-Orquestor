@@ -42,7 +42,7 @@ export default function McpForm({ server, onClose, onOpenApi }) {
         <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{L('Las credenciales nunca se guardan aquí', 'Credentials are never stored here')}</span>
         <span style={{ marginLeft: 'auto' }} />
         <Btn type="button" onClick={onClose}>{L('Cancelar', 'Cancel')}</Btn>
-        <Btn primary type="submit" form="mcp-form" disabled={busy}>{busy ? L('Guardando…', 'Saving…') : editing ? L('Guardar', 'Save') : L('Añadir', 'Add')}</Btn>
+        <Btn primary type="submit" form="mcp-form" loading={busy}>{editing ? L('Guardar', 'Save') : L('Añadir', 'Add')}</Btn>
       </>}>
       <form id="mcp-form" onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!editing && <Field group label={L('Tipo', 'Type')}><Seg label={L('Tipo', 'Type')} value={f.type} onChange={(v) => (v === 'openapi' ? onOpenApi?.() : set('type')(v))} options={[['stdio', L('Comando local (stdio)', 'Local command (stdio)')], ['http', L('Servidor HTTP', 'HTTP server')], ...(onOpenApi ? [['openapi', L('Contrato OpenAPI → tareas', 'OpenAPI contract → tasks')]] : [])]} /></Field>}

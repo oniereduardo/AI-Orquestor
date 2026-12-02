@@ -80,7 +80,7 @@ const DICT_EN = {
   'Atajos': 'Shortcuts',
   'Dashboard': 'Dashboard',
   'Tablero de tareas': 'Task board',
-  'Tablero de orquestación': 'Orchestration board',
+  'Tablero de tareas': 'Tasks board',
   'Agentes': 'Agents',
   'Repositorio': 'Repository',
   'Guías y reglas': 'Guides & rules',

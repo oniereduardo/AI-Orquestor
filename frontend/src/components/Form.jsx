@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useScrollLock } from '../lib/scroll'
 import { useT } from '../lib/i18n'
-import Icon from './Icons'
+import Icon, { Spinner } from './Icons'
 
 // Piezas de formulario compartidas: ventana modal, campo con etiqueta, selector segmentado y estilos de entrada.
 
@@ -62,11 +62,42 @@ export function Seg({ value, options, onChange, label }) {
   )
 }
 
-export function Btn({ primary, danger, children, style, ...rest }) {
-  const base = { padding: '7px 14px', borderRadius: 7, fontWeight: 500, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }
-  if (primary) return <button className="btnp" style={{ ...base, background: 'var(--acc)', color: 'var(--accfg)', ...style }} {...rest}>{children}</button>
-  if (danger) return <button className="hv" style={{ ...base, border: '1px solid rgba(240,82,82,.45)', color: '#F05252', ...style }} {...rest}>{children}</button>
-  return <button className="hv" style={{ ...base, border: '1px solid var(--line)', ...style }} {...rest}>{children}</button>
+export function Btn({ primary, danger, loading = false, disabled, className = '', children, style, ...rest }) {
+  const base = {
+    position: 'relative',
+    padding: '7px 14px',
+    borderRadius: 7,
+    fontWeight: 500,
+    fontSize: 13,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  }
+  const variantStyle = primary
+    ? { background: 'var(--acc)', color: 'var(--accfg)' }
+    : danger
+      ? { border: '1px solid rgba(240,82,82,.45)', color: '#F05252' }
+      : { border: '1px solid var(--line)' }
+  const cls = [primary ? 'btnp' : 'hv', loading ? 'is-loading' : '', className].filter(Boolean).join(' ')
+  return (
+    <button
+      className={cls}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      style={{ ...base, ...variantStyle, ...style }}
+      {...rest}
+    >
+      <span style={{ visibility: loading ? 'hidden' : 'visible', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+        {children}
+      </span>
+      {loading && (
+        <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
+          <Spinner size={13} />
+        </span>
+      )}
+    </button>
+  )
 }
 
 export const tagsToList = (s) => [...new Set(String(s).split(',').map((x) => x.trim()).filter(Boolean))]

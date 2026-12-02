@@ -194,20 +194,18 @@ export default function BasecampModal({ artifact, onClose }) {
             type="button"
             onClick={() => run(false)}
             disabled={!draft || !!busy}
+            loading={busy === "preview"}
           >
-            {busy === "preview"
-              ? L("Consultando…", "Checking…")
-              : L("Vista previa", "Preview")}
+            {L("Vista previa", "Preview")}
           </Btn>
           <Btn
             primary
             type="button"
             onClick={() => run(true)}
             disabled={!draft || !!busy || out?.published}
+            loading={busy === "publish"}
           >
-            {busy === "publish"
-              ? L("Publicando…", "Publishing…")
-              : L("Publicar", "Publish")}
+            {L("Publicar", "Publish")}
           </Btn>
         </>
       }

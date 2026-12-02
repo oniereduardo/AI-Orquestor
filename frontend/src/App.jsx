@@ -5,7 +5,7 @@ import { SettingsProvider, useSettings } from './lib/settings'
 import { ConfirmProvider } from './components/Confirm'
 import { projectColor, tint } from './lib/util'
 import { useT } from './lib/i18n'
-import { initialsOf } from './components/Shared'
+import { AgentLogo, initialsOf } from './components/Shared'
 import Icon from './components/Icons'
 import Notifier from './components/Notifier'
 import { PairBanner } from './components/PairBrowser'
@@ -27,7 +27,7 @@ const Palette = lazy(() => import('./components/Palette'))
 
 const VIEWS = {
   dashboard: { label: 'Dashboard', title: 'Dashboard', icon: 'dash', C: Dashboard, noCount: true },
-  tasks: { label: 'Tablero de tareas', title: 'Tablero de orquestación', icon: 'board', C: Tasks },
+  tasks: { label: 'Tablero de tareas', title: 'Tablero de tareas', icon: 'board', C: Tasks },
   agents: { label: 'Agentes', title: 'Agentes', icon: 'users', C: Agents, fill: true },
   repo: { label: 'Repositorio', title: 'Repositorio', icon: 'git', C: Repo, noCount: true },
   docs: { label: 'Guías y reglas', title: 'Guías y reglas', icon: 'doc', C: Docs, fill: true },
@@ -190,7 +190,6 @@ export function Shell() {
         </div>
 
         <nav style={{ padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: 2 }} aria-label={t('Secciones')}>
-          <div className="side-label" style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '6px 10px' }}>{t('Orquestador')}</div>
           {Object.entries(VIEWS).filter(([, v]) => !v.bottom).map(([id, v]) => (
             <button key={id} className={`nav hv ${route.view === id ? 'on' : ''}`} onClick={() => go(id)} aria-current={route.view === id ? 'page' : undefined} title={collapsed ? `${t(v.label)}${!v.noCount && counts[id] != null ? ` · ${counts[id]}` : ''}` : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
               {collapsed && <Liquid />}
@@ -226,8 +225,8 @@ export function Shell() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span className="side-label" style={{ display: 'inline-flex', alignItems: 'center' }}>
               {configuredAgents.slice(0, 4).map((a, idx) => (
-                <span key={a.name} className="mono" style={{ width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 700, background: tint(a.color || '#8B93A1', 0.22), color: a.color || '#8B93A1', border: '1.5px solid var(--card)', marginLeft: idx ? -6 : 0 }}>
-                  {initialsOf(a.name)}
+                <span key={a.name} className="mono" style={{ width: 20, height: 20, borderRadius: '50%', overflow: 'hidden', display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 700, background: tint(a.color || '#8B93A1', 0.22), color: a.color || '#8B93A1', border: '1.5px solid var(--card)', marginLeft: idx ? -6 : 0 }}>
+                  <AgentLogo name={a.name} size={17} radius="50%" fallback={initialsOf(a.name)} />
                 </span>
               ))}
               {!configuredAgents.length && <span className={live.connected && !live.paused ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: live.connected ? (live.paused ? '#8B93A1' : '#2FB67C') : '#F05252' }} />}

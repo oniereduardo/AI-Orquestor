@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { useToast } from '../lib/live'
 import { useT } from '../lib/i18n'
-import Icon, { PlayIcon, Spinner } from './Icons'
+import Icon, { PlayIcon } from './Icons'
 import { Btn, Field, Modal, Seg, inputStyle } from './Form'
 import { Switch } from './Shared'
 import InfoNote from './InfoNote'
@@ -163,7 +163,7 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
       footer={<>
         <span style={{ marginLeft: 'auto' }} />
         <Btn type="button" onClick={onClose}>{L('Cancelar', 'Cancel')}</Btn>
-        <Btn primary type="submit" form="custom-action-form" disabled={busy}>{busy ? L('Guardando…', 'Saving…') : editing ? L('Guardar cambios', 'Save changes') : L('Crear acción', 'Create action')}</Btn>
+        <Btn primary type="submit" form="custom-action-form" loading={busy}>{editing ? L('Guardar cambios', 'Save changes') : L('Crear acción', 'Create action')}</Btn>
       </>}>
       <form id="custom-action-form" onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
@@ -494,10 +494,10 @@ export function PresetsModal({ projects, defaultProject, existingIds, onClose, o
           <button type="button" className="hv" onClick={() => onCustomize({ ...item, source: 'preset', description: en ? (item.description_en || item.description) : item.description })} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12 }}>
             {L('Personalizar', 'Customize')}
           </button>
-          <button type="button" className="btnp" disabled={already || busyId === item.id} onClick={() => addPreset(item)}
-            style={{ padding: '5px 10px', borderRadius: 6, background: already ? 'var(--elev)' : 'var(--acc)', color: already ? 'var(--muted)' : 'var(--accfg)', fontSize: 12, fontWeight: 500 }}>
-            {busyId === item.id ? <Spinner /> : already ? L('Añadida', 'Added') : L('Añadir', 'Add')}
-          </button>
+          <Btn primary={!already} type="button" disabled={already} loading={busyId === item.id} onClick={() => addPreset(item)}
+            style={{ padding: '5px 10px', borderRadius: 6, ...(already ? { background: 'var(--elev)', color: 'var(--muted)', border: 0 } : {}), fontSize: 12 }}>
+            {already ? L('Añadida', 'Added') : L('Añadir', 'Add')}
+          </Btn>
         </div>
       </div>
     )
@@ -564,7 +564,7 @@ export function ShareToRepoModal({ action, projects, defaultProject, onClose, on
       footer={<>
         <span style={{ marginLeft: 'auto' }} />
         <Btn type="button" onClick={onClose}>{L('Cancelar', 'Cancel')}</Btn>
-        <Btn primary type="button" disabled={!pid || busy} onClick={share}>{busy ? L('Guardando…', 'Saving…') : L('Escribir en el repo', 'Write to repo')}</Btn>
+        <Btn primary type="button" disabled={!pid} loading={busy} onClick={share}>{L('Escribir en el repo', 'Write to repo')}</Btn>
       </>}>
       <InfoNote compact>
         {L('Se escribirá en .spec2ship/actions.json dentro del proyecto elegido para que puedas versionarla con git. No se copian las variables con nombre de credencial (TOKEN, PASSWORD…) ni las referencias secret: (en el repo no se permiten).', 'Writes to .spec2ship/actions.json inside the chosen project so your team can commit it. Variables named like credentials (TOKEN, PASSWORD…) and secret: references are not copied (they are not allowed in the repo).')}
@@ -638,7 +638,7 @@ export function ImportExportModal({ actions, onClose, onImported }) {
         <Btn type="button" onClick={onClose}>{L('Cerrar', 'Close')}</Btn>
         {tab === 'export'
           ? <Btn primary type="button" onClick={copyExport}><Icon name="copy" size={13} />{L('Copiar JSON', 'Copy JSON')}</Btn>
-          : <Btn primary type="button" disabled={busy || !text.trim()} onClick={runImport}>{busy ? L('Importando…', 'Importing…') : L('Importar', 'Import')}</Btn>}
+          : <Btn primary type="button" disabled={!text.trim()} loading={busy} onClick={runImport}>{L('Importar', 'Import')}</Btn>}
       </>}>
       <Seg label={L('Modo', 'Mode')} value={tab} onChange={setTab} options={[['export', L('Exportar JSON', 'Export JSON')], ['import', L('Importar JSON', 'Import JSON')]]} />
       {tab === 'export' ? (

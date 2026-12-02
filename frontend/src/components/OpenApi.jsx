@@ -3,7 +3,6 @@ import { api } from '../lib/api'
 import { useToast } from '../lib/live'
 import { useT } from '../lib/i18n'
 import { useConfirm } from './Confirm'
-import { Spinner } from './Icons'
 import { Btn, Field, Modal, Seg, inputStyle } from './Form'
 
 /* Conector «Contrato OpenAPI → tareas»: formulario (con secretos que nunca vuelven del backend) y panel de
@@ -80,7 +79,7 @@ export function OpenApiForm({ server, projects, agents = [], onClose }) {
         <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{L('Las credenciales van al llavero y no se vuelven a mostrar', 'Credentials go to the keychain and are never shown again')}</span>
         <span style={{ marginLeft: 'auto' }} />
         <Btn type="button" onClick={onClose}>{L('Cancelar', 'Cancel')}</Btn>
-        <Btn primary type="submit" form="openapi-form" disabled={busy}>{busy ? L('Guardando…', 'Saving…') : editing ? L('Guardar', 'Save') : L('Añadir', 'Add')}</Btn>
+        <Btn primary type="submit" form="openapi-form" loading={busy}>{editing ? L('Guardar', 'Save') : L('Añadir', 'Add')}</Btn>
       </>}>
       <form id="openapi-form" onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={grid2}>
@@ -210,7 +209,7 @@ export function OpenApiPanel({ server, go }) {
   return (
     <div style={{ border: '1px solid var(--line)', borderRadius: 9, background: 'var(--bg)', padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Btn primary type="button" onClick={analyze} disabled={!!busy}>{busy === 'preview' ? <><Spinner /> {L('Analizando…', 'Analyzing…')}</> : L('Analizar contrato', 'Analyze contract')}</Btn>
+        <Btn primary type="button" onClick={analyze} disabled={!!busy} loading={busy === 'preview'}>{L('Analizar contrato', 'Analyze contract')}</Btn>
         {wso2 && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: dcr ? '#D29922' : 'var(--muted)' }} title={L('Solo si no hay uno guardado; queda en el llavero para las siguientes ejecuciones', 'Only if none is stored; it is kept in the keychain for later runs')}>
             <input type="checkbox" checked={dcr} onChange={(e) => setDcr(e.target.checked)} style={{ accentColor: '#D29922' }} />
@@ -260,8 +259,8 @@ export function OpenApiPanel({ server, go }) {
           ))}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Btn primary type="button" onClick={apply} disabled={!tags.length || !!busy}>
-            {busy === 'apply' ? <><Spinner /> {L('Creando…', 'Creating…')}</> : tags.length ? L(`Crear ${tags.length} tarea${tags.length === 1 ? '' : 's'} (${nEndpoints} endpoints)`, `Create ${tags.length} task${tags.length === 1 ? '' : 's'} (${nEndpoints} endpoints)`) : L('Nada pendiente', 'Nothing missing')}
+          <Btn primary type="button" onClick={apply} disabled={!tags.length || !!busy} loading={busy === 'apply'}>
+            {tags.length ? L(`Crear ${tags.length} tarea${tags.length === 1 ? '' : 's'} (${nEndpoints} endpoints)`, `Create ${tags.length} task${tags.length === 1 ? '' : 's'} (${nEndpoints} endpoints)`) : L('Nada pendiente', 'Nothing missing')}
           </Btn>
         </div>
       </>}

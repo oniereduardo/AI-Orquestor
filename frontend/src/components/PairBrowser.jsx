@@ -3,7 +3,6 @@ import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
 import { useSettings } from '../lib/settings'
 import { Btn, inputStyle } from './Form'
-import { Spinner } from './Icons'
 
 /* Emparejamiento del navegador con el panel (#728). El backend muestra un código de 6 dígitos en una ventana del
    sistema (o en la terminal donde corre); quien lo escribe aquí recibe una cookie HttpOnly. Solo un navegador
@@ -65,11 +64,11 @@ export function PairBrowser({ onPaired, intro = true }) {
               onChange={(e) => { setCode(e.target.value.replace(/\D/g, '')); setErr('') }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finish() } }}
               style={{ ...inputStyle, width: 120, letterSpacing: '.3em', textAlign: 'center' }} />
-            <Btn primary type="button" onClick={finish} disabled={!!busy}>{busy === 'finish' ? <Spinner /> : null}{L('Emparejar', 'Pair')}</Btn>
-            <Btn type="button" onClick={start} disabled={!!busy}>{L('Pedir otro', 'New code')}</Btn>
+            <Btn primary type="button" onClick={finish} disabled={!!busy} loading={busy === 'finish'}>{L('Emparejar', 'Pair')}</Btn>
+            <Btn type="button" onClick={start} disabled={!!busy} loading={busy === 'start'}>{L('Pedir otro', 'New code')}</Btn>
           </>
         ) : (
-          <Btn primary type="button" onClick={start} disabled={!!busy}>{busy === 'start' ? <Spinner /> : null}{L('Emparejar este navegador', 'Pair this browser')}</Btn>
+          <Btn primary type="button" onClick={start} loading={busy === 'start'}>{L('Emparejar este navegador', 'Pair this browser')}</Btn>
         )}
       </div>
       {err && <span role="alert" style={{ fontSize: 12, color: '#F05252' }}>{err}</span>}

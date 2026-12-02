@@ -4,7 +4,8 @@ import { useData, useToast } from '../lib/live'
 import { useConfirm } from '../components/Confirm'
 import { ago, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
-import Icon, { PlayIcon, Spinner } from '../components/Icons'
+import Icon, { PlayIcon } from '../components/Icons'
+import { Btn } from '../components/Form'
 import { ResultConsole } from '../components/Shared'
 import InfoNote from '../components/InfoNote'
 import { CustomActionModal, ImportExportModal, PresetsModal, RunActionModal, ShareToRepoModal, joinArgs } from '../components/ActionModals'
@@ -228,9 +229,9 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: r ? (r.ok ? '#2FB67C' : '#F05252') : 'var(--line)' }} />
                     <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{r ? `${r.ok ? '200' : 'error'} · ${ago(r.at, Date.now(), lang)}` : L('sin ejecutar', 'not run')}</span>
                   </span>
-                  <button type="button" className="btnp" onClick={() => runBuiltin(a)} disabled={!!running || !!customRunning} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, background: isRunning ? 'var(--elev)' : 'var(--acc)', color: isRunning ? 'var(--muted)' : 'var(--accfg)', border: '1px solid var(--line)', fontWeight: 500, fontSize: 12 }}>
-                    {isRunning ? <Spinner /> : <PlayIcon />}{isRunning ? L('Ejecutando', 'Running') : L('Ejecutar', 'Run')}
-                  </button>
+                  <Btn primary type="button" onClick={() => runBuiltin(a)} disabled={!!running || !!customRunning} loading={isRunning} style={{ padding: '6px 10px', fontSize: 12 }}>
+                    <PlayIcon />{L('Ejecutar', 'Run')}
+                  </Btn>
                 </div>
                 {open === id && (
                   <div className="fade" style={{ padding: '0 16px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -363,10 +364,9 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
                   {act.available ? (
-                    <button type="button" className="btnp" disabled={!!running || !!customRunning} onClick={() => triggerCustom(act)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 7, background: isRunning ? 'var(--elev)' : 'var(--acc)', color: isRunning ? 'var(--muted)' : 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
-                      {isRunning ? <Spinner /> : <PlayIcon />}{isRunning ? L('Ejecutando', 'Running') : L('Ejecutar', 'Run')}
-                    </button>
+                    <Btn primary type="button" disabled={!!running || !!customRunning} loading={isRunning} onClick={() => triggerCustom(act)} style={{ padding: '6px 11px', fontSize: 12 }}>
+                      <PlayIcon />{L('Ejecutar', 'Run')}
+                    </Btn>
                   ) : (
                     <span className="mono" style={{ fontSize: 11, padding: '5px 9px', borderRadius: 6, background: 'var(--elev)', color: 'var(--muted)' }}>{L('No disponible en este equipo', 'Not available on this machine')}</span>
                   )}

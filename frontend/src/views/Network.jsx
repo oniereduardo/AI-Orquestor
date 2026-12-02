@@ -5,6 +5,7 @@ import { useData, useToast } from '../lib/live'
 import { STATUS, UCST, home, tint } from '../lib/util'
 import { ucStatusLabel, useT } from '../lib/i18n'
 import Icon from '../components/Icons'
+import { Btn } from '../components/Form'
 import { ErrorLine } from '../components/Shared'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import { useConfirm } from '../components/Confirm'
@@ -233,9 +234,9 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 22, height: 1, background: 'var(--subtle)' }} />{L('Relación interna (imports)', 'Internal relation (imports)')}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 22, height: 2, background: 'linear-gradient(90deg, #7C7CF0, #2FB67C)' }} />{L('Integración entre proyectos', 'Cross-project integration')}</span>
         </div>
-        <button className="hv" onClick={sync} disabled={syncing} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--elev)', fontSize: 12 }}>
-          <Icon name="refresh" size={13} stroke={2} />{syncing ? L('Sincronizando…', 'Syncing…') : L('Sincronizar desde el código', 'Sync from code')}
-        </button>
+        <Btn type="button" onClick={sync} loading={syncing} style={{ padding: '6px 10px', background: 'var(--elev)', fontSize: 12 }}>
+          <Icon name="refresh" size={13} stroke={2} />{L('Sincronizar desde el código', 'Sync from code')}
+        </Btn>
         <button className="hv" onClick={() => setForm({ kind: 'node' })} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
           <Icon name="plus" size={13} stroke={2} />{L('Nuevo caso de uso', 'New use case')}
         </button>
@@ -427,10 +428,10 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
               {changedAnalyzer === projMeta.id ? (
                 <div style={{ padding: '9px 11px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
                   <span style={{ color: 'var(--muted)' }}>{L('Se volverán a leer los módulos de este proyecto.', 'Project modules will be rescanned.')}</span>
-                  <button type="button" className="btnp" disabled={syncing} onClick={async () => { await onSyncProject(projMeta.id); setChangedAnalyzer(null) }}
-                    style={{ alignSelf: 'flex-start', padding: '5px 11px', borderRadius: 6, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
-                    {syncing ? L('Sincronizando…', 'Syncing…') : L('Sincronizar ahora', 'Sync now')}
-                  </button>
+                  <Btn primary type="button" loading={syncing} onClick={async () => { await onSyncProject(projMeta.id); setChangedAnalyzer(null) }}
+                    style={{ alignSelf: 'flex-start', padding: '5px 11px', borderRadius: 6, fontSize: 12 }}>
+                    {L('Sincronizar ahora', 'Sync now')}
+                  </Btn>
                 </div>
               ) : noAn && (
                 <div style={{ padding: '9px 11px', borderRadius: 8, border: '1px solid rgba(210,153,34,.45)', background: 'rgba(210,153,34,.08)', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>

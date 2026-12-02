@@ -11,7 +11,7 @@ import Icon from '../components/Icons'
 import InfoNote from '../components/InfoNote'
 import ConnectorModal from '../components/ConnectorModal'
 import { AgentModal, HookPreviewModal } from '../components/AgentModals'
-import { Seg, inputStyle } from '../components/Form'
+import { Btn, Seg, inputStyle } from '../components/Form'
 import {
   AUTO_DELIVERY_TYPES, AgentAvatar, Card, CardHead, CardRow, ChipInput,
   DELIVERY_FILE_LABEL, DeliveryBadge, IntegrationItem, Switch,
@@ -592,7 +592,7 @@ function ReportBasecampSection() {
     <>
       <Card>
         <CardHead title={L('Plantilla del reporte mensual', 'Monthly report template')} sub={L('Se usa en la acción monthly-report y al redactar el reporte mensual.', 'Used by monthly-report and when publishing to Basecamp.')}
-          right={<button type="button" className="btnp" disabled={savingRep || hoursInvalid || !title.trim()} onClick={saveReport} style={{ padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>{savingRep ? L('Guardando…', 'Saving…') : L('Guardar', 'Save')}</button>} />
+          right={<Btn primary type="button" disabled={hoursInvalid || !title.trim()} loading={savingRep} onClick={saveReport} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar', 'Save')}</Btn>} />
         <div style={{ padding: 18, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 18, alignItems: 'start' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -625,7 +625,7 @@ function ReportBasecampSection() {
 
       <Card>
         <CardHead title={L('Publicación en Basecamp', 'Basecamp publishing')} sub={L('Cada sección del reporte va al grupo cuya regla coincide con su título.', 'Each report section maps to the Basecamp group whose rule matches its heading.')}
-          right={<button type="button" className="btnp" disabled={savingBc} onClick={saveBasecamp} style={{ padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>{savingBc ? L('Guardando…', 'Saving…') : L('Guardar reglas', 'Save rules')}</button>} />
+          right={<Btn primary type="button" loading={savingBc} onClick={saveBasecamp} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar reglas', 'Save rules')}</Btn>} />
         <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ fontWeight: 600, fontSize: 13 }}>{L('Qué sección va a qué grupo', 'Section-to-group mapping')}</div>
@@ -945,9 +945,9 @@ function TrashCard({ allProjects }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{total} {L(total === 1 ? 'elemento' : 'elementos', total === 1 ? 'item' : 'items')}</span>
             {total > 0 && (
-              <button type="button" className="hv" disabled={busy === 'empty'} onClick={emptyAll} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>
+              <Btn danger type="button" loading={busy === 'empty'} onClick={emptyAll} style={{ padding: '5px 10px', fontSize: 12 }}>
                 {L('Vaciar papelera', 'Empty trash')}
-              </button>
+              </Btn>
             )}
           </div>
         }
@@ -973,8 +973,8 @@ function TrashCard({ allProjects }) {
                 <span className="mono" style={{ fontSize: 10.5, padding: '2px 7px', borderRadius: 999, background: soon ? 'rgba(210,153,34,.14)' : 'var(--elev)', color: soon ? '#D29922' : 'var(--muted)' }}>
                   {L(`${t.days_left} d restantes`, `${t.days_left}d left`)}
                 </span>
-                <button type="button" className="hv" disabled={busy === `task:${t.id}`} onClick={() => restore('task', { id: t.id }, `${ref} · ${t.title}`)} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12 }}>{L('Restaurar', 'Restore')}</button>
-                <button type="button" className="hv" disabled={busy === `del:${t.id}`} onClick={() => purgeOne('task', t.id, `${ref} · ${t.title}`)} style={{ padding: '4px 9px', borderRadius: 6, border: '1px solid rgba(240,82,82,.35)', color: '#F05252', fontSize: 12 }}>{L('Eliminar', 'Delete')}</button>
+                <Btn type="button" loading={busy === `task:${t.id}`} onClick={() => restore('task', { id: t.id }, `${ref} · ${t.title}`)} style={{ padding: '4px 10px', borderRadius: 6, fontSize: 12 }}>{L('Restaurar', 'Restore')}</Btn>
+                <Btn danger type="button" loading={busy === `del:${t.id}`} onClick={() => purgeOne('task', t.id, `${ref} · ${t.title}`)} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 12 }}>{L('Eliminar', 'Delete')}</Btn>
               </div>
             )
           })}
@@ -991,8 +991,8 @@ function TrashCard({ allProjects }) {
                 <span className="mono" style={{ fontSize: 10.5, padding: '2px 7px', borderRadius: 999, background: soon ? 'rgba(210,153,34,.14)' : 'var(--elev)', color: soon ? '#D29922' : 'var(--muted)' }}>
                   {L(`${a.days_left} d restantes`, `${a.days_left}d left`)}
                 </span>
-                <button type="button" className="hv" disabled={busy === `artifact:${a.trash_name}`} onClick={() => restore('artifact', { trash_name: a.trash_name }, a.title)} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12 }}>{L('Restaurar', 'Restore')}</button>
-                <button type="button" className="hv" disabled={busy === `del:${a.trash_name}`} onClick={() => purgeOne('artifact', a.trash_name, a.title)} style={{ padding: '4px 9px', borderRadius: 6, border: '1px solid rgba(240,82,82,.35)', color: '#F05252', fontSize: 12 }}>{L('Eliminar', 'Delete')}</button>
+                <Btn type="button" loading={busy === `artifact:${a.trash_name}`} onClick={() => restore('artifact', { trash_name: a.trash_name }, a.title)} style={{ padding: '4px 10px', borderRadius: 6, fontSize: 12 }}>{L('Restaurar', 'Restore')}</Btn>
+                <Btn danger type="button" loading={busy === `del:${a.trash_name}`} onClick={() => purgeOne('artifact', a.trash_name, a.title)} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 12 }}>{L('Eliminar', 'Delete')}</Btn>
               </div>
             )
           })}
@@ -1029,9 +1029,9 @@ function BackupCard() {
         title={L('Copias de seguridad', 'Backups')}
         sub={L(`Se hace una copia automática al día y se guardan las ${retention} últimas en ${home(data?.dir ?? '~/.ai-orchestrator/backups')}.`, `An automatic backup is made once a day and the last ${retention} are kept in ${home(data?.dir ?? '~/.ai-orchestrator/backups')}.`)}
         right={
-          <button type="button" className="btnp" disabled={busy} onClick={run} style={{ padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
-            {busy ? L('Creando…', 'Creating…') : L('Crear copia ahora', 'Create backup now')}
-          </button>
+          <Btn primary type="button" loading={busy} onClick={run} style={{ padding: '6px 12px', fontSize: 12 }}>
+            {L('Crear copia ahora', 'Create backup now')}
+          </Btn>
         }
       />
       {!data ? (
