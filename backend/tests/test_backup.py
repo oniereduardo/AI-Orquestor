@@ -16,9 +16,10 @@ def test_backup_creates_valid_sqlite_and_keeps_last_14(client, root):
     bdir = root / "backups" / info["name"]
     assert (bdir / "orchestrator.db").is_file()
     assert (bdir / "config.json").is_file()
-    # Permisos restrictivos en config.json
-    mode = stat.S_IMODE(os.stat(bdir / "config.json").st_mode)
-    assert mode == 0o600
+    # Permisos restrictivos en config.json (en Windows chmod POSIX no aplica)
+    if os.name != "nt":
+        mode = stat.S_IMODE(os.stat(bdir / "config.json").st_mode)
+        assert mode == 0o600
 
     # La copia SQLite se puede abrir y consultar
     conn = sqlite3.connect(bdir / "orchestrator.db")

@@ -11,6 +11,7 @@ from app.services import hooks, secrets
 @pytest.fixture()
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     return tmp_path
 
 
@@ -35,7 +36,8 @@ def test_claude_hook_merges_and_uninstalls(home):
 def test_antigravity_and_opencode_hooks(home):
     hooks.apply("antigravity-hook", "Mi Agente")
     cfg = json.loads((home / ".gemini" / "config" / "hooks.json").read_text())
-    assert "ORCH_AGENT='Mi Agente'" in cfg["ai-orchestrator-inbox"]["PreInvocation"][0]["command"]
+    cmd = cfg["ai-orchestrator-inbox"]["PreInvocation"][0]["command"]
+    assert "ORCH_AGENT='Mi Agente'" in cmd or '--agent "Mi Agente"' in cmd
     hooks.apply("opencode-plugin", "OpenCode")
     plugin = (home / ".config" / "opencode" / "plugins" / "orch-inbox.js").read_text()
     assert '"OpenCode"' in plugin and "--hook=plain" in plugin

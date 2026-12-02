@@ -1,5 +1,6 @@
 """Arranque automático al iniciar sesión (launchd, systemd --user o carpeta Inicio)."""
 import plistlib
+from pathlib import Path
 
 import pytest
 
@@ -9,6 +10,7 @@ from app.services import autostart
 @pytest.fixture()
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     monkeypatch.setenv("APPDATA", str(tmp_path / "AppData" / "Roaming"))
     calls = []
     monkeypatch.setattr(autostart, "_run", lambda cmd: calls.append(cmd))
@@ -50,7 +52,7 @@ def test_windows_startup(env, monkeypatch):
     home, _ = env
     _as(monkeypatch, "Windows")
     st = autostart.enable()
-    assert st["enabled"] and st["file"].endswith("Startup/AI Orchestrator.cmd") and "start.ps1" in open(st["file"]).read()
+    assert st["enabled"] and Path(st["file"]).as_posix().endswith("Startup/AI Orchestrator.cmd") and "start.ps1" in open(st["file"]).read()
     autostart.disable()
 
 

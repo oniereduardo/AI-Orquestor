@@ -20,29 +20,34 @@ def test_integrations_lifecycle(client):
     assert off["status"] == "off" and client.post("/api/integrations/gitlab/test").status_code == 400
 
 
-def test_basecamp_credentials_and_test(client, monkeypatch):
+def test_basecamp_credentials_and_test(client, tmp_path, monkeypatch):
+    fake_script = tmp_path / "basecamp_tareas.py"
+    fake_script.write_text("# dummy\n", encoding="utf-8")
+    monkeypatch.setattr(bc_router, "_script", lambda: fake_script)
     client.put("/api/integrations/basecamp", json={"account_id": 123, "client_id": "cid", "client_secret": "csec", "refresh_token": "rt"})
-    item = next(i for i in client.get("/api/integrations").json()["integrations"] if i["id"] == "basecamp")
-    assert item["configured"] and item["account_id"] == 123 and "csec" not in json.dumps(item)
-    calls = []
+    try:
+        item = next(i for i in client.get("/api/integrations").json()["integrations"] if i["id"] == "basecamp")
+        assert item["configured"] and item["account_id"] == 123 and "csec" not in json.dumps(item)
+        calls = []
 
-    def fake_http(url, headers, data=None):
-        calls.append(url)
-        return {"access_token": "AT"} if "launchpad" in url else {"name": "Persona de prueba"}
-    monkeypatch.setattr(integrations, "_http", fake_http)
-    t = client.post("/api/integrations/basecamp/test").json()
-    assert t["status"] == "ok" and t["last_test"]["detail"] == "Conectado como Persona de prueba"
-    assert calls[1] == "https://3.basecampapi.com/123/my/profile.json"
-    # el script recibe las credenciales por entorno (no por argumentos)
-    seen = {}
+        def fake_http(url, headers, data=None):
+            calls.append(url)
+            return {"access_token": "AT"} if "launchpad" in url else {"name": "Persona de prueba"}
+        monkeypatch.setattr(integrations, "_http", fake_http)
+        t = client.post("/api/integrations/basecamp/test").json()
+        assert t["status"] == "ok" and t["last_test"]["detail"] == "Conectado como Persona de prueba"
+        assert calls[1] == "https://3.basecampapi.com/123/my/profile.json"
+        # el script recibe las credenciales por entorno (no por argumentos)
+        seen = {}
 
-    class P:
-        returncode, stdout, stderr = 0, "VISTA PREVIA", ""
-    monkeypatch.setattr(bc_router.subprocess, "run", lambda cmd, **kw: (seen.update(cmd=cmd, env=kw.get("env")), P())[1])
-    body = {"project_id": 1, "todoset_id": 2, "listas": [{"nombre": "G", "tareas": [{"titulo": "t", "dias": 1}]}]}
-    assert client.post("/api/basecamp/run", json=body).json()["ok"]
-    assert seen["env"]["BC_CLIENT_SECRET"] == "csec" and "csec" not in " ".join(seen["cmd"])
-    client.delete("/api/integrations/basecamp")
+        class P:
+            returncode, stdout, stderr = 0, "VISTA PREVIA", ""
+        monkeypatch.setattr(bc_router.subprocess, "run", lambda cmd, **kw: (seen.update(cmd=cmd, env=kw.get("env")), P())[1])
+        body = {"project_id": 1, "todoset_id": 2, "listas": [{"nombre": "G", "tareas": [{"titulo": "t", "dias": 1}]}]}
+        assert client.post("/api/basecamp/run", json=body).json()["ok"]
+        assert seen["env"]["BC_CLIENT_SECRET"] == "csec" and "csec" not in " ".join(seen["cmd"])
+    finally:
+        client.delete("/api/integrations/basecamp")
 
 
 def test_github_and_hosting(client, root, monkeypatch):
@@ -119,7 +124,10 @@ def test_integration_keys_status_never_expose_values(client):
     assert client.post("/api/integrations/basecamp/adopt-legacy", json={}).status_code == 404
 
 
-def test_removing_basecamp_also_drops_legacy_credentials(client, monkeypatch):
+def test_removing_basecamp_also_drops_legacy_credentials(client, tmp_path, monkeypatch):
+    fake_script = tmp_path / "basecamp_tareas.py"
+    fake_script.write_text("# dummy\n", encoding="utf-8")
+    monkeypatch.setattr(bc_router, "_script", lambda: fake_script)
     legacy = {"client_id": "old-id", "client_secret": "old-secret", "refresh_token": "old-rt"}
     deleted = []
     monkeypatch.setattr(integrations, "_legacy_keychain", lambda k: "" if deleted else legacy[k])

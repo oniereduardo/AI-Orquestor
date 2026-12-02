@@ -178,9 +178,9 @@ def apply_rule_pack(body: PackIn):
     for f in pack["files"]:
         target = dest / f["name"]
         if target.exists():
-            skipped.append(str(target.relative_to(ORCH_ROOT)))
+            skipped.append(target.relative_to(ORCH_ROOT).as_posix())
         else:
             target.write_text(f["preview"], encoding="utf-8")
-            created.append(str(target.relative_to(ORCH_ROOT)))
+            created.append(target.relative_to(ORCH_ROOT).as_posix())
     publish("doc.updated", {"created": created})
     return {"pack": body.pack, "created": created, "skipped": skipped}

@@ -10,6 +10,7 @@ def test_artifact_crud_and_export(client, root, tmp_path, monkeypatch):
     assert r.json()["title"] == "Nota editada"
     assert "Editada." in client.get(f"/api/artifacts/alpha/{a['name']}").json()["content"]
     monkeypatch.setenv("HOME", str(tmp_path))  # las descargas van a $HOME/Downloads
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     d = client.delete(f"/api/artifacts/alpha/{a['name']}").json()
     assert ".trash" in d["trash"]
     assert client.get(f"/api/artifacts/alpha/{a['name']}").status_code == 404
