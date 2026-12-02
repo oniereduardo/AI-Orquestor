@@ -1,0 +1,32 @@
+{
+  "id": "rails",
+  "name": "Ruby on Rails",
+  "priority": 88,
+  "description": "Carpetas de app/ (models, controllers, services…).",
+  "detect": [
+    "config/application.rb"
+  ],
+  "strategy": "dirs",
+  "roots": [
+    "app"
+  ],
+  "extensions": [
+    ".rb"
+  ],
+  "imports": [],
+  "tests": {
+    "dirs": [
+      "spec",
+      "test"
+    ],
+    "files": [
+      "*_spec.rb",
+      "*_test.rb"
+    ]
+  },
+  "tags": {
+    "controller": "<\\s*\\w*Controller\\b",
+    "model": "<\\s*(ApplicationRecord|ActiveRecord::Base)\\b",
+    "job": "<\\s*\\w*Job\\b"
+  }
+}

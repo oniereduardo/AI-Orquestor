@@ -1,0 +1,38 @@
+{
+  "id": "rust",
+  "name": "Rust",
+  "priority": 84,
+  "description": "Módulos de src/ (carpetas y archivos .rs).",
+  "detect": [
+    "Cargo.toml"
+  ],
+  "strategy": "dirs",
+  "roots": [
+    "src"
+  ],
+  "files_as_modules": true,
+  "extensions": [
+    ".rs"
+  ],
+  "aliases": [
+    "crate",
+    "super"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*(?:pub\\s+)?use\\s+((?:crate|super|self)::[\\w:]+)",
+      "mode": "qualified",
+      "sep": "::"
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "content": "#\\[cfg\\(test\\)\\]|#\\[test\\]"
+  },
+  "tags": {
+    "async": "async\\s+fn|tokio::",
+    "web": "actix_web|axum::|rocket::"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "id": "c-cpp",
+  "name": "C / C++ (CMake o Make)",
+  "priority": 30,
+  "description": "Carpetas de src/, lib/ y modules/.",
+  "detect": [
+    "CMakeLists.txt",
+    "Makefile",
+    "meson.build",
+    "configure.ac"
+  ],
+  "strategy": "dirs",
+  "roots": [
+    "src",
+    "lib",
+    "modules",
+    "components"
+  ],
+  "extensions": [
+    ".c",
+    ".cc",
+    ".cpp",
+    ".cxx",
+    ".h",
+    ".hpp",
+    ".hh"
+  ],
+  "include_roots": [
+    "include",
+    "src"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*#\\s*include\\s+\\\"([^\\\"]+)\\\"",
+      "mode": "path"
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "tests",
+      "test"
+    ],
+    "files": [
+      "test_*.c",
+      "*_test.cc",
+      "*_test.cpp",
+      "test_*.cpp"
+    ]
+  }
+}

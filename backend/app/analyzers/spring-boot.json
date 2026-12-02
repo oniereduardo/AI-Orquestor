@@ -1,0 +1,67 @@
+{
+  "id": "spring-boot",
+  "name": "Spring Boot (Java / Kotlin)",
+  "priority": 95,
+  "description": "Paquetes bajo la clase @SpringBootApplication. Etiqueta controladores, servicios, repositorios, entidades y configuración; cuenta endpoints.",
+  "detect": [
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "*/pom.xml",
+    "*/build.gradle",
+    "*/build.gradle.kts"
+  ],
+  "detect_contains": "spring-boot|org\\.springframework\\.boot",
+  "strategy": "marker",
+  "marker": {
+    "glob": [
+      "src/main/java/**/*.java",
+      "src/main/kotlin/**/*.kt",
+      "*/src/main/java/**/*.java",
+      "*/src/main/kotlin/**/*.kt"
+    ],
+    "contains": "@SpringBootApplication"
+  },
+  "roots": [
+    "src/main/java",
+    "src/main/kotlin"
+  ],
+  "extensions": [
+    ".java",
+    ".kt"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*import\\s+(?:static\\s+)?([\\w.]+)",
+      "mode": "qualified",
+      "sep": "\\."
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "src/test",
+      "*/src/test"
+    ],
+    "files": [
+      "*Test.java",
+      "*Tests.java",
+      "*IT.java",
+      "*Test.kt",
+      "*Tests.kt"
+    ]
+  },
+  "tags": {
+    "controller": "@(Rest)?Controller\\b",
+    "service": "@Service\\b",
+    "repository": "@Repository\\b|extends\\s+(Jpa|Crud|PagingAndSorting|Mongo|Reactive\\w*)Repository",
+    "entity": "@Entity\\b|@Document\\b|@Table\\b",
+    "config": "@Configuration\\b",
+    "dto": "\\b(record|class)\\s+\\w+(Dto|DTO|Request|Response)\\b",
+    "security": "SecurityFilterChain|@EnableWebSecurity|@PreAuthorize",
+    "scheduler": "@Scheduled\\b",
+    "messaging": "@(Kafka|Rabbit|Jms)Listener\\b"
+  },
+  "metrics": {
+    "endpoints": "@(Get|Post|Put|Delete|Patch|Request)Mapping\\b"
+  }
+}

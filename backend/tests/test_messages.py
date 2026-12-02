@@ -1,0 +1,124 @@
+"""Buzón: mensajes del usuario a los agentes, lectura y presencia (incluye el hook de Claude Code)."""
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+ORCH = Path(__file__).resolve().parents[2] / "bin" / "orch"
+
+
+def test_inbox_and_read(client):
+    m = client.post("/api/messages", json={"body": "Revisa NW-1", "recipient": "Antigravity", "project_id": "alpha"}).json()
+    unread = client.get("/api/inbox", params={"agent": "Antigravity"}).json()
+    assert any(x["id"] == m["id"] for x in unread)
+    a = next(x for x in client.get("/api/agents").json()["agents"] if x["name"] == "Antigravity")
+    assert a["unread"] >= 1 and isinstance(a["auto_delivery"], bool)
+    client.post("/api/inbox/read", json={"reader": "Antigravity", "ids": [m["id"]]})
+    assert not any(x["id"] == m["id"] for x in client.get("/api/inbox", params={"agent": "Antigravity"}).json())
+
+
+def test_agent_header_marks_presence(client):
+    client.get("/api/projects", headers={"X-Orchestrator-Agent": "OpenCode"})
+    a = next(x for x in client.get("/api/agents").json()["agents"] if x["name"] == "OpenCode")
+    assert a["presence"] == "online"
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture(scope="module")
+def live_server(root):
+    """Uvicorn real sobre el mismo ORCH_ROOT temporal, para probar bin/orch de extremo a extremo."""
+    port = _free_port()
+    env = {**os.environ}
+    proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
+                            cwd=Path(__file__).resolve().parents[1], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{port}"
+    for _ in range(50):
+        try:
+            urllib.request.urlopen(url + "/api/health", timeout=1)
+            break
+        except OSError:
+            time.sleep(0.2)
+    yield url
+    proc.terminate()
+    proc.wait(5)
+
+
+def _orch(url, *args, stdin="", agent="Claude Code"):
+    from app import settings
+    env = {**os.environ, "ORCH_API": url, "ORCH_TOKEN": settings.load()["token"], "ORCH_AGENT": agent}
+    return subprocess.run([sys.executable, str(ORCH), *args], input=stdin, capture_output=True, text=True, env=env, timeout=20)
+
+
+def test_hook_delivers_and_marks_read(client, live_server, root):
+    m = client.post("/api/messages", json={"body": "PRUEBA hook", "recipient": "Claude Code", "project_id": "alpha"}).json()
+    payload = json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(root / "repos" / "alpha" / "lib")})
+    out = _orch(live_server, "inbox", "--hook", stdin=payload)
+    assert out.returncode == 0
+    data = json.loads(out.stdout)
+    assert data["hookSpecificOutput"]["hookEventName"] == "UserPromptSubmit"
+    assert "PRUEBA hook" in data["hookSpecificOutput"]["additionalContext"]
+    again = _orch(live_server, "inbox", "--hook", stdin=payload)
+    assert again.stdout.strip() == ""  # ya leído
+    read = client.get("/api/inbox", params={"agent": "Claude Code", "unread": "false"}).json()
+    assert next(x for x in read if x["id"] == m["id"])["read_by"] == "Claude Code"
+
+
+def test_hook_is_silent_outside_projects_and_without_backend(live_server):
+    assert _orch(live_server, "inbox", "--hook", stdin=json.dumps({"cwd": "/tmp"})).stdout == ""
+    dead = _orch("http://127.0.0.1:9", "inbox", "--hook", stdin="{}")
+    assert dead.returncode == 0 and dead.stdout == ""
+
+
+def test_reply_reaches_user(client, live_server):
+    m = client.post("/api/messages", json={"body": "¿Usas Isar?", "recipient": "Claude Code", "project_id": "alpha"}).json()
+    r = _orch(live_server, "reply", str(m["id"]), "Sí, Isar 3")
+    assert r.returncode == 0, r.stderr
+    mine = client.get("/api/inbox", params={"agent": "Usuario"}).json()
+    assert any(x["body"] == "Sí, Isar 3" and x["reply_to"] == m["id"] for x in mine)
+
+
+def test_monthly_draft_request_reaches_claude_inbox(client):
+    body = "Redacta el reporte mensual (📅 Resumen de Tareas Realizadas — Noviembre 2026) y guarda con orch artifact save --type monthly."
+    r = client.post("/api/messages", json={"sender": "Usuario", "recipient": "Claude Code", "project_id": None, "body": body})
+    assert r.status_code == 201
+    mid = r.json()["id"]
+    inbox = client.get("/api/inbox", params={"agent": "Claude Code"}).json()
+    assert any(x["id"] == mid and "--type monthly" in x["body"] for x in inbox)
+    client.post("/api/inbox/read", json={"reader": "Claude Code", "ids": [mid]})
+
+
+def test_hook_antigravity_and_opencode_plain(client, live_server, root):
+    # Antigravity: formato injectSteps + {} cuando no hay mensajes o sin backend
+    m_agy = client.post("/api/messages", json={"body": "PRUEBA antigravity", "recipient": "Antigravity", "project_id": "alpha"}).json()
+    agy_in = json.dumps({"hookEventName": "PreInvocation", "workspacePaths": [str(root / "repos" / "alpha")]})
+    out = _orch(live_server, "inbox", "--hook=antigravity", stdin=agy_in, agent="Antigravity")
+    assert out.returncode == 0
+    data = json.loads(out.stdout)
+    assert "PRUEBA antigravity" in data["injectSteps"][0]["systemMessage"]["systemMessage"]
+    empty = _orch(live_server, "inbox", "--hook=antigravity", stdin=agy_in, agent="Antigravity")
+    assert empty.returncode == 0 and json.loads(empty.stdout) == {}
+    dead = _orch("http://127.0.0.1:9", "inbox", "--hook=antigravity", stdin="{}", agent="Antigravity")
+    assert dead.returncode == 0 and json.loads(dead.stdout) == {}
+    read = client.get("/api/inbox", params={"agent": "Antigravity", "unread": "false"}).json()
+    assert next(x for x in read if x["id"] == m_agy["id"])["read_by"] == "Antigravity"
+
+    # OpenCode (--hook=plain): texto plano y vacío si no hay mensajes
+    m_oc = client.post("/api/messages", json={"body": "PRUEBA opencode", "recipient": "OpenCode", "project_id": "alpha"}).json()
+    oc_in = json.dumps({"cwd": str(root / "repos" / "alpha")})
+    out_oc = _orch(live_server, "inbox", "--hook=plain", stdin=oc_in, agent="OpenCode")
+    assert out_oc.returncode == 0 and "PRUEBA opencode" in out_oc.stdout
+    again_oc = _orch(live_server, "inbox", "--hook=plain", stdin=oc_in, agent="OpenCode")
+    assert again_oc.returncode == 0 and again_oc.stdout.strip() == ""
+    read_oc = client.get("/api/inbox", params={"agent": "OpenCode", "unread": "false"}).json()
+    assert next(x for x in read_oc if x["id"] == m_oc["id"])["read_by"] == "OpenCode"

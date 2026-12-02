@@ -1,0 +1,37 @@
+{
+  "id": "elixir",
+  "name": "Elixir / Phoenix",
+  "priority": 82,
+  "description": "Contextos de lib/<app>/.",
+  "detect": [
+    "mix.exs"
+  ],
+  "strategy": "descend",
+  "roots": [
+    "lib"
+  ],
+  "extensions": [
+    ".ex",
+    ".exs"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*(?:alias|import|use|require)\\s+([\\w.]+)",
+      "mode": "qualified",
+      "sep": "\\."
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "test"
+    ],
+    "files": [
+      "*_test.exs"
+    ]
+  },
+  "tags": {
+    "schema": "use\\s+Ecto\\.Schema",
+    "controller": "use\\s+\\w+Web,\\s*:controller",
+    "liveview": "use\\s+\\w+Web,\\s*:live_view"
+  }
+}

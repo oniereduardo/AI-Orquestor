@@ -1,0 +1,44 @@
+{
+  "id": "swift",
+  "name": "Swift (SwiftPM / iOS)",
+  "priority": 78,
+  "description": "Targets de Sources/ o carpetas de la app.",
+  "detect": [
+    "Package.swift",
+    "*.xcodeproj",
+    "*.xcworkspace"
+  ],
+  "strategy": "dirs",
+  "roots": [
+    "Sources",
+    "*/Sources",
+    "App",
+    "*/Features",
+    "Features"
+  ],
+  "extensions": [
+    ".swift"
+  ],
+  "bare_imports": true,
+  "imports": [
+    {
+      "pattern": "^\\s*(?:@testable\\s+)?import\\s+(\\w+)",
+      "mode": "qualified",
+      "sep": "\\."
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "Tests"
+    ],
+    "files": [
+      "*Tests.swift",
+      "*Test.swift"
+    ]
+  },
+  "tags": {
+    "view": ":\\s*View\\b|UIViewController\\b",
+    "viewmodel": "ObservableObject|@Observable",
+    "model": "@Model\\b|Codable\\b"
+  }
+}

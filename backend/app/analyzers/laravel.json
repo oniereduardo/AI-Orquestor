@@ -1,0 +1,43 @@
+{
+  "id": "laravel",
+  "name": "Laravel (PHP)",
+  "priority": 90,
+  "description": "Carpetas de app/ (Http, Models, Services…). Cuenta rutas y migraciones.",
+  "detect": [
+    "artisan"
+  ],
+  "strategy": "dirs",
+  "roots": [
+    "app"
+  ],
+  "extensions": [
+    ".php"
+  ],
+  "aliases": [
+    "App"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*use\\s+([\\w\\\\]+)",
+      "mode": "qualified",
+      "sep": "\\\\+"
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "files": [
+      "*Test.php"
+    ]
+  },
+  "tags": {
+    "controller": "extends\\s+Controller\\b",
+    "model": "extends\\s+Model\\b",
+    "job": "implements\\s+ShouldQueue",
+    "middleware": "function\\s+handle\\s*\\(\\s*Request"
+  },
+  "metrics": {
+    "routes": "Route::(get|post|put|patch|delete|any)\\s*\\("
+  }
+}

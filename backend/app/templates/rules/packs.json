@@ -1,0 +1,29 @@
+{
+ "packs": [
+  {
+   "id": "neutral",
+   "name": "Neutro",
+   "description": "Protocolo de trabajo con los agentes y calidad mínima, para cualquier tecnología."
+  },
+  {
+   "id": "flutter",
+   "name": "Flutter",
+   "description": "Neutro + arquitectura por módulos, BLoC, l10n y comprobaciones de Flutter."
+  },
+  {
+   "id": "web",
+   "name": "Web (JS/TS)",
+   "description": "Neutro + módulos en src/features, TypeScript, accesibilidad y build."
+  },
+  {
+   "id": "python",
+   "name": "Python",
+   "description": "Neutro + paquetes por dominio, tipado y pytest."
+  },
+  {
+   "id": "empty",
+   "name": "Empezar vacío",
+   "description": "Sin reglas: las escribirás tú desde Guías y reglas."
+  }
+ ]
+}

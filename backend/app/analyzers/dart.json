@@ -1,0 +1,31 @@
+{
+  "id": "dart",
+  "name": "Dart (paquete)",
+  "priority": 35,
+  "description": "Carpetas de lib/src de un paquete Dart sin lib/features.",
+  "detect": [
+    "pubspec.yaml"
+  ],
+  "strategy": "dirs",
+  "roots": [
+    "lib/src",
+    "lib"
+  ],
+  "extensions": [
+    ".dart"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*import\\s+['\\\"]([^'\\\"]+)['\\\"]",
+      "mode": "path"
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "test"
+    ],
+    "files": [
+      "*_test.dart"
+    ]
+  }
+}

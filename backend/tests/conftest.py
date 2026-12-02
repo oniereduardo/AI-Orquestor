@@ -1,0 +1,89 @@
+"""Entorno aislado: cada ejecución usa un ORCH_ROOT temporal con dos repos git de juguete.
+
+Nunca toca ~/.ai-orchestrator real (ni su base de datos, config.json, registro MCP o artefactos).
+"""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(tempfile.mkdtemp(prefix="orch-test-"))
+os.environ["ORCH_ROOT"] = str(ROOT)
+os.environ["ORCH_DB"] = str(ROOT / "projects" / "orchestrator.db")
+os.environ["ORCH_SECRETS"] = "file"  # nunca tocar el llavero real del sistema
+
+REAL = Path(__file__).resolve().parents[2]  # ~/.ai-orchestrator
+
+
+def _git(path: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(path), *args], check=True, capture_output=True,
+                   env={**os.environ, "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "t@example.com",
+                        "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "t@example.com"})
+
+
+def _scaffold() -> None:
+    (ROOT / "core-rules").mkdir(parents=True)
+    (ROOT / "core-rules" / "00-orchestrator-protocol.md").write_text("# Protocolo\n\nLos agentes reportan con orch.\n")
+    (ROOT / "ORCHESTRATOR.md").write_text("# Orquestador\n\nPuntero.\n")
+    (ROOT / "skills" / "demo").mkdir(parents=True)
+    (ROOT / "skills" / "demo" / "SKILL.md").write_text("---\nname: demo\ndescription: Firma biométrica\n---\n# Demo\n\nUsa biometría.\n")
+    (ROOT / "mcps" / "adapters").mkdir(parents=True)
+    (ROOT / "mcps" / "adapters" / "fake.py").write_text("print('ok')\n")
+    (ROOT / "mcps" / "mcps.json").write_text(json.dumps({"servers": [
+        {"id": "script-demo", "name": "Script demo", "type": "external-script", "command": "python3", "script": "fake.py",
+         "default_args": [], "confirm_flags": ["--yes"], "enabled": True, "tags": []},
+        {"id": "http-secret", "name": "HTTP con secreto", "type": "http", "secret_source": {"file": "/no/existe.json", "path": ["x"]},
+         "enabled": True, "tags": []},
+    ]}, indent=2))
+    (ROOT / "projects").mkdir(exist_ok=True)
+    (ROOT / "artifacts").mkdir()
+    for name in ("alpha", "beta"):
+        repo = ROOT / "repos" / name
+        (repo / "lib").mkdir(parents=True)
+        (repo / "lib" / "main.dart").write_text("void main() {}\n")
+        _git(repo, "init", "-q", "-b", "dev")
+        _git(repo, "remote", "add", "origin", f"https://gitlab.example.com/grupo/{name}.git")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-q", "-m", f"feat: inicio de {name}")
+        (repo / "lib" / "nuevo.dart").write_text("// sin commitear\n")
+
+
+_scaffold()
+
+
+@pytest.fixture(scope="session")
+def root() -> Path:
+    return ROOT
+
+
+@pytest.fixture(scope="session")
+def app_client():
+    from fastapi.testclient import TestClient
+
+    from app import settings
+    from app.main import app
+
+    with TestClient(app, base_url="http://127.0.0.1:8000") as c:
+        token = settings.load()["token"]
+        c.headers.update({"X-Orchestrator-Client": "pytest", "Authorization": f"Bearer {token}"})
+        for name in ("alpha", "beta"):
+            r = c.post("/api/projects", json={"id": name, "name": name.capitalize(), "path": str(ROOT / "repos" / name)})
+            assert r.status_code in (200, 201), r.text
+        # Instalación nueva: no hay agentes fijos; se registran como lo haría el asistente.
+        for name, delivery in (("Claude Code", "claude-hook"), ("Antigravity", "antigravity-hook"), ("OpenCode", "opencode-plugin")):
+            r = c.post("/api/agents/config", json={"name": name, "role": "pruebas", "color": "#7C7CF0", "delivery": delivery})
+            assert r.status_code == 201, r.text
+        yield c
+
+
+@pytest.fixture()
+def client(app_client):
+    return app_client
+
+
+def pytest_sessionfinish(session, exitstatus):
+    shutil.rmtree(ROOT, ignore_errors=True)

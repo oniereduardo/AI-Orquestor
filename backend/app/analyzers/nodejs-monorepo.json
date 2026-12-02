@@ -1,0 +1,41 @@
+{
+  "id": "nodejs-monorepo",
+  "name": "Monorepo JS/TS (packages/*)",
+  "priority": 60,
+  "description": "Cada paquete de packages/ o apps/ con package.json es un módulo.",
+  "detect": [
+    "pnpm-workspace.yaml",
+    "lerna.json",
+    "turbo.json",
+    "nx.json"
+  ],
+  "strategy": "manifest",
+  "manifest": [
+    "packages/*/package.json",
+    "apps/*/package.json",
+    "libs/*/package.json"
+  ],
+  "extensions": [
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".vue",
+    ".svelte"
+  ],
+  "bare_imports": true,
+  "imports": [
+    {
+      "pattern": "(?:from\\s+|require\\(\\s*|import\\(\\s*)['\\\"](?:@[\\w-]+/)?([\\w-]+)",
+      "mode": "qualified",
+      "sep": "/"
+    }
+  ],
+  "tests": {
+    "files": [
+      "*.test.*",
+      "*.spec.*"
+    ]
+  }
+}

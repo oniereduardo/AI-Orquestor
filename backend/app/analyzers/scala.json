@@ -1,0 +1,32 @@
+{
+  "id": "scala",
+  "name": "Scala",
+  "priority": 81,
+  "description": "Paquetes de src/main/scala.",
+  "detect": [
+    "build.sbt"
+  ],
+  "strategy": "descend",
+  "roots": [
+    "src/main/scala"
+  ],
+  "extensions": [
+    ".scala"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*import\\s+([\\w.]+)",
+      "mode": "qualified",
+      "sep": "\\."
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "src/test"
+    ],
+    "files": [
+      "*Spec.scala",
+      "*Test.scala"
+    ]
+  }
+}

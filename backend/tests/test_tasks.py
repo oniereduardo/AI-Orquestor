@@ -1,0 +1,165 @@
+"""Tareas: alta, código sugerido, edición, subtareas, revisión del plan y bloqueo de `claim`."""
+
+
+def _new(client, **kw):
+    body = {"project_id": "alpha", "title": "Tarea de prueba", **kw}
+    r = client.post("/api/tasks", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_next_code_follows_latest_prefix(client):
+    assert client.get("/api/tasks/next-code", params={"project_id": "beta"}).json()["code"] == "BET-001"
+    _new(client, code="AL-009")
+    _new(client, code="AL-010")
+    assert client.get("/api/tasks/next-code", params={"project_id": "alpha"}).json()["code"] == "AL-011"
+
+
+def test_duplicate_code_is_rejected(client):
+    _new(client, code="DUP-001")
+    assert client.post("/api/tasks", json={"project_id": "alpha", "title": "x", "code": "DUP-001"}).status_code == 409
+
+
+def test_edit_and_subtasks(client):
+    t = _new(client, title="Original")
+    r = client.patch(f"/api/tasks/{t['id']}", json={"title": "Editada", "priority": "low", "tags": ["ui"], "note": "desde test"})
+    assert r.json()["title"] == "Editada" and r.json()["tags"] == ["ui"]
+    s = client.post(f"/api/tasks/{t['id']}/subtasks", json={"title": "Sub A"}).json()
+    client.patch(f"/api/tasks/{s['id']}", json={"status": "done"})
+    full = client.get(f"/api/tasks/{t['id']}").json()
+    assert [x["status"] for x in full["subtasks"]] == ["done"]
+
+
+def test_plan_review_gate(client):
+    client.patch("/api/settings", json={"plan_review": "high"})
+    t = _new(client, priority="high")
+    client.post(f"/api/tasks/{t['id']}/plan", json={"plan": "1. Dominio", "agent": "Claude Code"})
+    assert client.get(f"/api/tasks/{t['id']}").json()["review_state"] == "pending_review"
+    assert client.post("/api/actions/claim", json={"task_id": t["id"], "agent": "Claude Code"}).status_code == 409
+    client.post(f"/api/tasks/{t['id']}/review", json={"decision": "changes", "comment": "Añade caché"})
+    assert client.post("/api/actions/claim", json={"task_id": t["id"], "agent": "Claude Code"}).status_code == 409
+    inbox = client.get("/api/inbox", params={"agent": "Claude Code"}).json()
+    assert any(m["kind"] == "changes" and "caché" in m["body"] for m in inbox)
+    client.post(f"/api/tasks/{t['id']}/plan", json={"plan": "1. Dominio\n2. Caché", "agent": "Claude Code"})
+    client.post(f"/api/tasks/{t['id']}/review", json={"decision": "approve"})
+    r = client.post("/api/actions/claim", json={"task_id": t["id"], "agent": "Claude Code"})
+    assert r.status_code == 200 and r.json()["status"] == "in_progress"
+
+
+def test_low_priority_needs_no_review(client):
+    t = _new(client, priority="low")
+    client.post(f"/api/tasks/{t['id']}/plan", json={"plan": "x", "agent": "Claude Code"})
+    assert client.get(f"/api/tasks/{t['id']}").json()["review_state"] == ""
+
+
+def test_delete(client):
+    t = _new(client)
+    assert client.delete(f"/api/tasks/{t['id']}").status_code == 200
+    assert client.get(f"/api/tasks/{t['id']}").status_code == 404
+
+
+def test_task_commits_and_repo_task_links(client, root):
+    from conftest import _git
+
+    repo = root / "repos" / "commits-demo"
+    (repo / "lib").mkdir(parents=True)
+    (repo / "lib" / "a.dart").write_text("void a() {}\n")
+    _git(repo, "init", "-q", "-b", "dev")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "chore: inicio")
+    (repo / "lib" / "b.dart").write_text("void b() {}\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "feat(CD-5): primer cambio")
+    (repo / "lib" / "c.dart").write_text("void c() {}\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "fix: detalle menor\n\nRelacionado con cd-5 en el cuerpo")
+    (repo / "lib" / "d.dart").write_text("void d() {}\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "feat(CD-50): otra tarea distinta")
+    for idx in range(3):
+        (repo / "lib" / f"extra_{idx}.dart").write_text(f"void e{idx}() {{}}\n")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-q", "-m", f"chore(CD-50): seguimiento {idx}")
+
+    assert client.post("/api/projects", json={"id": "commits-demo", "name": "Commits Demo", "path": str(repo)}).status_code in (200, 201)
+    t5 = _new(client, project_id="commits-demo", code="CD-5", title="Tarea 5")
+    t50 = _new(client, project_id="commits-demo", code="CD-50", title="Tarea 50")
+    t_no_code = _new(client, project_id="commits-demo", title="Sin código")
+
+    # Incluso con limit=2 y 4 commits más recientes de CD-50, siguen saliendo los 2 de CD-5.
+    r5 = client.get(f"/api/tasks/{t5['id']}/commits", params={"limit": 2})
+    assert r5.status_code == 200
+    body5 = r5.json()
+    assert body5["code"] == "CD-5" and body5["is_git"] is True
+    subjects5 = [c["subject"] for c in body5["commits"]]
+    assert subjects5 == ["fix: detalle menor", "feat(CD-5): primer cambio"]
+
+    r50 = client.get(f"/api/tasks/{t50['id']}/commits").json()
+    assert len(r50["commits"]) == 4 and "feat(CD-50): otra tarea distinta" in [c["subject"] for c in r50["commits"]]
+
+    r_none = client.get(f"/api/tasks/{t_no_code['id']}/commits").json()
+    assert r_none["code"] is None and r_none["commits"] == []
+
+    assert client.get("/api/tasks/999999/commits").status_code == 404
+
+    # En /api/repo/{id} los commits incluyen las tareas detectadas y el mapa task_codes.
+    repo_data = client.get("/api/repo/commits-demo").json()
+    assert repo_data["task_codes"]["CD-5"] == t5["id"]
+    assert repo_data["task_codes"]["CD-50"] == t50["id"]
+    by_subj = {c["subject"]: c["tasks"] for c in repo_data["commits"]}
+    assert by_subj["feat(CD-5): primer cambio"] == [{"id": t5["id"], "code": "CD-5"}]
+    assert by_subj["feat(CD-50): otra tarea distinta"] == [{"id": t50["id"], "code": "CD-50"}]
+    assert by_subj["chore: inicio"] == []
+
+    # Proyecto sin .git devuelve is_git=False y lista vacía.
+    plain = root / "repos" / "nogit-demo"
+    plain.mkdir(parents=True)
+    assert client.post("/api/projects", json={"id": "nogit-demo", "name": "Sin Git", "path": str(plain)}).status_code in (200, 201)
+    t_ng = _new(client, project_id="nogit-demo", code="NG-1", title="Sin repo")
+    r_ng = client.get(f"/api/tasks/{t_ng['id']}/commits").json()
+    assert r_ng["is_git"] is False and r_ng["commits"] == []
+
+
+def test_bulk_update_tasks(client):
+    a = _new(client, title="Lote A", status="pending", agent="")
+    b = _new(client, title="Lote B", status="pending", agent="")
+    r = client.post("/api/tasks/bulk", json={"ids": [a["id"], b["id"]], "status": "in_progress", "agent": "Antigravity"})
+    assert r.status_code == 200 and r.json()["updated"] == 2
+    for tid in (a["id"], b["id"]):
+        t = client.get(f"/api/tasks/{tid}").json()
+        assert t["status"] == "in_progress" and t["agent"] == "Antigravity"
+    assert client.post("/api/tasks/bulk", json={"ids": [], "status": "done"}).status_code == 400
+
+
+def test_task_dependencies_and_dashboard_attention(client):
+    dep = _new(client, code="DP-001", title="Base de datos lista")
+    blocked = _new(client, code="DP-002", title="Pantalla dependiente")
+
+    # Auto-dependencia rechazada
+    assert client.post(f"/api/tasks/{blocked['id']}/deps", json={"depends_on_id": blocked["id"]}).status_code == 400
+
+    # Añadir dependencia
+    r = client.post(f"/api/tasks/{blocked['id']}/deps", json={"depends_on_id": dep["id"]})
+    assert r.status_code == 201 and [d["id"] for d in r.json()["blocked_by"]] == [dep["id"]]
+
+    # Ciclo rechazado
+    assert client.post(f"/api/tasks/{dep['id']}/deps", json={"depends_on_id": blocked["id"]}).status_code == 409
+
+    # Aparece en /api/tasks, en detalle y en avisos del dashboard
+    listed = next(x for x in client.get("/api/tasks", params={"project_id": "alpha"}).json() if x["id"] == blocked["id"])
+    assert [d["code"] for d in listed["blocked_by"]] == ["DP-001"]
+    detail = client.get(f"/api/tasks/{blocked['id']}").json()
+    assert [d["code"] for d in detail["blocked_by"]] == ["DP-001"]
+    dash = client.get("/api/dashboard", params={"projects": "alpha"}).json()
+    assert any(a["kind"] == "BLOQUEADA" and a["task_id"] == blocked["id"] and "DP-001" in a["sub"] for a in dash["attention"])
+
+    # Al completar la dependencia, deja de bloquear
+    client.patch(f"/api/tasks/{dep['id']}", json={"status": "done"})
+    listed2 = next(x for x in client.get("/api/tasks", params={"project_id": "alpha"}).json() if x["id"] == blocked["id"])
+    assert listed2["blocked_by"] == []
+    dash2 = client.get("/api/dashboard", params={"projects": "alpha"}).json()
+    assert not any(a["kind"] == "BLOQUEADA" and a["task_id"] == blocked["id"] for a in dash2["attention"])
+
+    # Eliminar dependencia
+    d_del = client.delete(f"/api/tasks/{blocked['id']}/deps/{dep['id']}")
+    assert d_del.status_code == 200 and d_del.json()["blocked_by"] == []

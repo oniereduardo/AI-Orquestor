@@ -1,0 +1,37 @@
+{
+  "id": "go",
+  "name": "Go",
+  "priority": 84,
+  "description": "Paquetes de internal/, pkg/ y cmd/.",
+  "detect": [
+    "go.mod"
+  ],
+  "strategy": "dirs",
+  "roots": [
+    "internal",
+    "pkg",
+    "cmd",
+    "app",
+    "services"
+  ],
+  "extensions": [
+    ".go"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*(?:import\\s+)?(?:[\\w.]+\\s+)?\\\"([\\w./-]+)\\\"\\s*$",
+      "mode": "qualified",
+      "sep": "/"
+    }
+  ],
+  "tests": {
+    "files": [
+      "*_test.go"
+    ]
+  },
+  "tags": {
+    "http": "http\\.Handle|gin\\.|echo\\.|fiber\\.|chi\\.",
+    "grpc": "grpc\\.",
+    "db": "database/sql|gorm\\.|sqlx\\."
+  }
+}

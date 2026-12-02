@@ -1,0 +1,43 @@
+{
+  "id": "java",
+  "name": "Java / Kotlin (Maven o Gradle)",
+  "priority": 80,
+  "description": "Paquetes bajo el paquete base de src/main (sin Spring Boot).",
+  "detect": [
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "settings.gradle",
+    "settings.gradle.kts"
+  ],
+  "strategy": "descend",
+  "roots": [
+    "src/main/java",
+    "src/main/kotlin"
+  ],
+  "extensions": [
+    ".java",
+    ".kt"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*import\\s+(?:static\\s+)?([\\w.]+)",
+      "mode": "qualified",
+      "sep": "\\."
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "src/test"
+    ],
+    "files": [
+      "*Test.java",
+      "*Tests.java",
+      "*Test.kt"
+    ]
+  },
+  "tags": {
+    "interface": "\\binterface\\s+\\w+",
+    "entity": "@Entity\\b"
+  }
+}

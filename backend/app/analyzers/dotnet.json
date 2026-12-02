@@ -1,0 +1,65 @@
+{
+  "id": "dotnet",
+  "name": ".NET (C# / F#)",
+  "priority": 86,
+  "description": "Cada proyecto (.csproj) es un módulo; si solo hay uno, sus carpetas.",
+  "detect": [
+    "*.sln",
+    "*.csproj",
+    "*/*.csproj",
+    "src/*/*.csproj",
+    "*.fsproj"
+  ],
+  "strategy": "manifest",
+  "manifest": [
+    "*.csproj",
+    "*/*.csproj",
+    "src/*/*.csproj",
+    "tests/*/*.csproj",
+    "*.fsproj",
+    "*/*.fsproj"
+  ],
+  "single_manifest": "folders",
+  "extensions": [
+    ".cs",
+    ".fs"
+  ],
+  "exclude": [
+    "Migrations",
+    "Properties",
+    "wwwroot"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*using\\s+(?:static\\s+)?([\\w.]+)\\s*;",
+      "mode": "qualified",
+      "sep": "\\."
+    },
+    {
+      "pattern": "^\\s*open\\s+([\\w.]+)",
+      "mode": "qualified",
+      "sep": "\\."
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "tests",
+      "test"
+    ],
+    "files": [
+      "*Tests.cs",
+      "*Test.cs"
+    ],
+    "content": "\\[(Fact|Test|TestMethod|Theory)\\]"
+  },
+  "tags": {
+    "controller": ":\\s*(Controller|ControllerBase)\\b|\\[ApiController\\]",
+    "service": "\\bclass\\s+\\w+Service\\b",
+    "repository": "\\bclass\\s+\\w+Repository\\b",
+    "entity": "DbSet<|\\[Table\\(",
+    "hub": ":\\s*Hub\\b"
+  },
+  "metrics": {
+    "endpoints": "\\[Http(Get|Post|Put|Delete|Patch)\\b|Map(Get|Post|Put|Delete|Patch)\\s*\\("
+  }
+}

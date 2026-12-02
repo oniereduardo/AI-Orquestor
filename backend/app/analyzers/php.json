@@ -1,0 +1,33 @@
+{
+  "id": "php",
+  "name": "PHP (Composer)",
+  "priority": 70,
+  "description": "Carpetas de src/ con namespaces PSR-4.",
+  "detect": [
+    "composer.json"
+  ],
+  "strategy": "dirs",
+  "roots": [
+    "src",
+    "lib",
+    "app"
+  ],
+  "extensions": [
+    ".php"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*use\\s+([\\w\\\\]+)",
+      "mode": "qualified",
+      "sep": "\\\\+"
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "files": [
+      "*Test.php"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "ruby",
+  "name": "Ruby (gema)",
+  "priority": 70,
+  "description": "Carpetas de lib/<gema>/.",
+  "detect": [
+    "Gemfile",
+    "*.gemspec"
+  ],
+  "strategy": "descend",
+  "roots": [
+    "lib"
+  ],
+  "extensions": [
+    ".rb"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*require_relative\\s+['\\\"]([^'\\\"]+)['\\\"]",
+      "mode": "path"
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "spec",
+      "test"
+    ],
+    "files": [
+      "*_spec.rb",
+      "*_test.rb"
+    ]
+  }
+}

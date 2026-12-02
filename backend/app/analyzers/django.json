@@ -1,0 +1,45 @@
+{
+  "id": "django",
+  "name": "Django (Python)",
+  "priority": 87,
+  "description": "Cada app de Django (carpeta con apps.py) es un módulo.",
+  "detect": [
+    "manage.py"
+  ],
+  "strategy": "manifest",
+  "manifest": [
+    "apps.py",
+    "*/apps.py",
+    "*/*/apps.py"
+  ],
+  "extensions": [
+    ".py"
+  ],
+  "bare_imports": true,
+  "imports": [
+    {
+      "pattern": "^\\s*(?:from|import)\\s+([\\w.]+)",
+      "mode": "qualified",
+      "sep": "\\."
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "files": [
+      "test*.py",
+      "*_test.py",
+      "tests.py"
+    ]
+  },
+  "tags": {
+    "model": "models\\.Model\\b",
+    "view": "\\bView\\b|@api_view|ViewSet\\b",
+    "serializer": "Serializer\\b",
+    "admin": "admin\\.register|ModelAdmin"
+  },
+  "metrics": {
+    "urls": "\\b(path|re_path)\\s*\\("
+  }
+}

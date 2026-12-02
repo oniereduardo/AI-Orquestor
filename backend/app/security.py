@@ -1,0 +1,50 @@
+"""Protección de la API local: el panel puede lanzar comandos en la máquina.
+
+- Host y Origin deben ser locales (evita DNS rebinding y peticiones desde otras webs).
+- Las peticiones que modifican o ejecutan (POST/PUT/PATCH/DELETE) exigen la cabecera
+  X-Orchestrator-Client (fuerza un preflight CORS que otras webs no superan) y el token
+  Bearer de config.json. Las lecturas GET siguen abiertas para curl.
+"""
+import re
+import secrets
+
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
+
+from . import settings
+from .events import publish
+
+LOCAL = re.compile(r"^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$")
+LOCAL_ORIGIN = re.compile(r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$")
+SAFE = {"GET", "HEAD", "OPTIONS"}
+OPEN_PATHS = {"/api/health"}
+
+
+def _deny(status: int, detail: str) -> JSONResponse:
+    return JSONResponse({"detail": detail}, status_code=status)
+
+
+class LocalOnlyMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        host = request.headers.get("host", "")
+        if host and not LOCAL.match(host):
+            return _deny(403, f"Host no local rechazado: {host}")
+        origin = request.headers.get("origin")
+        if origin and origin != "null" and not LOCAL_ORIGIN.match(origin):
+            return _deny(403, f"Origen no permitido: {origin}")
+        if request.method not in SAFE and request.url.path.startswith("/api/") and request.url.path not in OPEN_PATHS:
+            if not request.headers.get("x-orchestrator-client"):
+                return _deny(403, "Falta la cabecera X-Orchestrator-Client")
+            auth = request.headers.get("authorization", "")
+            token = settings.load()["token"]
+            if not secrets.compare_digest(auth, f"Bearer {token}"):
+                return _deny(401, "Token inválido o ausente (Authorization: Bearer …). Ver ~/.ai-orchestrator/config.json")
+        agent = request.headers.get("x-orchestrator-agent")
+        if agent:
+            first = agent not in settings.agents_seen
+            settings.seen(agent)
+            from .routers.agents import touch  # import diferido: evita ciclo al arrancar
+            touch(agent)
+            if first:
+                publish("agent.seen", {"agent": agent})
+        return await call_next(request)

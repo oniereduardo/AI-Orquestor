@@ -1,0 +1,45 @@
+{
+  "id": "android",
+  "name": "Android (Kotlin / Java)",
+  "priority": 92,
+  "description": "Paquetes de app/src/main. Etiqueta actividades, fragmentos, ViewModels y composables.",
+  "detect": [
+    "app/build.gradle",
+    "app/build.gradle.kts"
+  ],
+  "detect_contains": "com\\.android\\.application|android\\s*\\{",
+  "strategy": "descend",
+  "roots": [
+    "app/src/main/java",
+    "app/src/main/kotlin"
+  ],
+  "extensions": [
+    ".kt",
+    ".java"
+  ],
+  "imports": [
+    {
+      "pattern": "^\\s*import\\s+(?:static\\s+)?([\\w.]+)",
+      "mode": "qualified",
+      "sep": "\\."
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "app/src/test",
+      "app/src/androidTest"
+    ],
+    "files": [
+      "*Test.kt",
+      "*Test.java"
+    ]
+  },
+  "tags": {
+    "activity": "\\bclass\\s+\\w+\\s*:\\s*\\w*Activity\\b|extends\\s+\\w*Activity\\b",
+    "fragment": "Fragment\\(\\)|extends\\s+Fragment\\b",
+    "viewmodel": "ViewModel\\(\\)|extends\\s+ViewModel\\b",
+    "compose": "@Composable\\b",
+    "room": "@Dao\\b|@Database\\b|@Entity\\b",
+    "hilt": "@HiltViewModel|@Module\\b|@Inject\\b"
+  }
+}

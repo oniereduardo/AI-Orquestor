@@ -1,0 +1,319 @@
+"""Agentes (estado, tarea actual, relevos) y buzón de mensajes entre el usuario y los agentes."""
+import os
+import time
+from datetime import datetime, timezone
+from typing import Literal, Optional
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from .. import settings
+from ..db import get_conn, now, row, rows
+from ..events import publish
+
+router = APIRouter(prefix="/api", tags=["agents"])
+
+USER = "Usuario"
+
+# Dónde queda instalada la entrega automática de cada tipo (se busca «inbox» y «--hook» en el archivo).
+DELIVERY_FILES = {
+    "claude-hook": ["~/.claude/settings.json"],
+    "antigravity-hook": ["~/.gemini/config/hooks.json"],
+    "opencode-plugin": ["~/.config/opencode/plugins/orch-inbox.js", "~/.config/opencode/plugins/orch-inbox.ts"],
+}
+
+
+def configured() -> list[dict]:
+    return list(settings.load().get("agents", []))
+
+
+def known_names() -> list[str]:
+    return [a["name"] for a in configured()]
+_last_write: dict[str, float] = {}
+
+
+def touch(agent: str, project_id: Optional[str] = None) -> None:
+    """Registra la conexión de un agente (como mucho una escritura cada 10 s por agente)."""
+    agent = agent.strip()[:60]
+    if not agent or agent == USER or time.monotonic() - _last_write.get(agent, 0) < 10:
+        return
+    _last_write[agent] = time.monotonic()
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO agents(name,last_seen,last_project,requests) VALUES(?,?,?,1) ON CONFLICT(name) DO UPDATE SET "
+            "last_seen=excluded.last_seen, last_project=COALESCE(excluded.last_project, agents.last_project), requests=agents.requests+1",
+            (agent, now(), project_id))
+
+
+def _auto_delivery(name: str) -> bool:
+    """True si el agente recibe los mensajes solo, sin ejecutar `orch inbox` (hook o plugin instalado)."""
+    cfg = next((a for a in configured() if a["name"] == name), None)
+    paths = [os.path.expanduser(p) for p in DELIVERY_FILES.get((cfg or {}).get("delivery", ""), [])]
+    for p in paths:
+        try:
+            with open(p, encoding="utf-8") as fh:
+                txt = fh.read()
+                if "inbox" in txt and "--hook" in txt:
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def _age_s(iso: Optional[str]) -> Optional[int]:
+    if not iso:
+        return None
+    return int((datetime.now(timezone.utc) - datetime.fromisoformat(iso)).total_seconds())
+
+
+def _presence(age: Optional[int]) -> str:
+    if age is None:
+        return "never"
+    if age < 120:
+        return "online"
+    if age < 1800:
+        return "recent"
+    return "idle"
+
+
+# ---------------------------------------------------------------- agentes
+@router.get("/agents")
+def list_agents():
+    cfg = settings.load()
+    disabled = set(cfg.get("disabled_agents", []))
+    with get_conn() as conn:
+        seen = {r["name"]: r for r in rows(conn.execute("SELECT * FROM agents"))}
+        conf = {a["name"]: a for a in configured()}
+        names = list(dict.fromkeys(list(conf) + sorted(seen)))
+        last_handoff = row(conn.execute(
+            "SELECT l.*, t.code task_code, t.title task_title FROM task_logs l LEFT JOIN tasks t ON t.id=l.task_id "
+            "WHERE l.kind='handoff' ORDER BY l.created_at DESC, l.id DESC LIMIT 1").fetchone())
+        holder = (last_handoff or {}).get("data", {}).get("to") if last_handoff else None
+        out = []
+        for name in names:
+            s = seen.get(name)
+            age = _age_s(s["last_seen"]) if s else None
+            current = row(conn.execute(
+                "SELECT id, code, title, status, project_id, updated_at FROM tasks WHERE agent=? AND parent_id IS NULL AND deleted_at IS NULL "
+                "AND status IN ('in_progress','testing','planning') ORDER BY CASE status WHEN 'in_progress' THEN 0 "
+                "WHEN 'testing' THEN 1 ELSE 2 END, updated_at DESC LIMIT 1", (name,)).fetchone())
+            open_subs = conn.execute(
+                "SELECT COUNT(*) FROM tasks WHERE agent=? AND parent_id IS NOT NULL AND deleted_at IS NULL AND status!='done'", (name,)).fetchone()[0]
+            assigned = rows(conn.execute(
+                "SELECT id, code, title, status, project_id FROM tasks WHERE agent=? AND parent_id IS NULL AND deleted_at IS NULL AND status!='done' "
+                "ORDER BY updated_at DESC LIMIT 12", (name,)))
+            # Relevos recibidos cuya tarea sigue asignada a este agente y sin tomar (no está en curso).
+            pending = rows(conn.execute(
+                """SELECT t.id, t.code, t.title, t.status, t.project_id, l.created_at, l.message
+                   FROM tasks t JOIN task_logs l ON l.task_id=t.id AND l.kind='handoff'
+                   WHERE t.agent=? AND t.deleted_at IS NULL AND t.status IN ('pending','planning','testing') AND l.id = (
+                     SELECT MAX(id) FROM task_logs WHERE task_id=t.id AND kind='handoff')
+                   ORDER BY l.created_at DESC LIMIT 10""", (name,)))
+            unread = conn.execute(
+                "SELECT COUNT(*) FROM messages WHERE read_at IS NULL AND (recipient=? OR recipient='*')", (name,)).fetchone()[0]
+            recent = rows(conn.execute(
+                "SELECT l.message, l.kind, l.level, l.created_at, l.project_id, t.code, t.id task_id FROM task_logs l "
+                "LEFT JOIN tasks t ON t.id=l.task_id WHERE l.agent=? ORDER BY l.created_at DESC, l.id DESC LIMIT 6", (name,)))
+            out.append({
+                "name": name, "enabled": name not in disabled, "presence": _presence(age), "last_seen": s["last_seen"] if s else None,
+                "last_seen_age_s": age, "last_project": s["last_project"] if s else None, "requests": s["requests"] if s else 0,
+                "holder": holder == name, "current": current, "assigned": assigned, "open_subtasks": open_subs,
+                "pending_handoffs": pending, "unread": unread, "recent": recent, "auto_delivery": _auto_delivery(name),
+                "configured": name in conf, "role": conf.get(name, {}).get("role", ""),
+                "color": conf.get(name, {}).get("color", ""), "delivery": conf.get(name, {}).get("delivery", "manual"),
+            })
+    return {"agents": out, "last_handoff": last_handoff}
+
+
+class AgentConfig(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+    role: str = Field("", max_length=120)
+    color: str = Field("#8B93A1", pattern=r"^#[0-9A-Fa-f]{6}$")
+    delivery: Literal["claude-hook", "antigravity-hook", "opencode-plugin", "manual", "none"] = "manual"
+
+
+class AgentConfigPatch(BaseModel):
+    role: Optional[str] = Field(None, max_length=120)
+    color: Optional[str] = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    delivery: Optional[Literal["claude-hook", "antigravity-hook", "opencode-plugin", "manual", "none"]] = None
+
+
+@router.get("/agents/config")
+def get_agents_config():
+    return {"agents": configured(), "delivery_types": list(settings.DELIVERY_TYPES), "delivery_files": DELIVERY_FILES}
+
+
+@router.post("/agents/config", status_code=201)
+def add_agent(body: AgentConfig):
+    name = body.name.strip()
+    if name.lower() == USER.lower():
+        raise HTTPException(400, f"«{USER}» está reservado")
+    agents = configured()
+    if any(a["name"].lower() == name.lower() for a in agents):
+        raise HTTPException(409, f"Ya existe el agente {name}")
+    agents.append({**body.model_dump(), "name": name})
+    settings.update({"agents": agents})
+    publish("agent.updated", {"agent": name, "configured": True})
+    return agents[-1]
+
+
+@router.put("/agents/config/{name}")
+def edit_agent(name: str, body: AgentConfigPatch):
+    agents = configured()
+    a = next((x for x in agents if x["name"] == name), None)
+    if not a:
+        raise HTTPException(404, f"El agente {name} no está configurado")
+    a.update(body.model_dump(exclude_none=True))
+    settings.update({"agents": agents})
+    publish("agent.updated", {"agent": name})
+    return a
+
+
+@router.delete("/agents/config/{name}")
+def remove_agent(name: str):
+    agents = configured()
+    if not any(x["name"] == name for x in agents):
+        raise HTTPException(404, f"El agente {name} no está configurado")
+    settings.update({"agents": [x for x in agents if x["name"] != name]})
+    publish("agent.updated", {"agent": name, "configured": False})
+    return {"removed": name, "note": "Su historial de tareas y mensajes se conserva."}
+
+
+def _agent_or_404(name: str) -> dict:
+    a = next((x for x in configured() if x["name"] == name), None)
+    if not a:
+        raise HTTPException(404, f"El agente {name} no está configurado")
+    return a
+
+
+@router.get("/agents/config/{name}/hook")
+def preview_hook(name: str, action: Literal["install", "uninstall"] = "install"):
+    """Vista previa del archivo que se modificaría para la entrega automática (no toca nada)."""
+    from ..services import hooks
+    a = _agent_or_404(name)
+    try:
+        return {"agent": name, "delivery": a["delivery"], **hooks.plan(a["delivery"], name, action == "install")}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class HookIn(BaseModel):
+    action: Literal["install", "uninstall"] = "install"
+    confirm: bool = False
+
+
+@router.post("/agents/config/{name}/hook")
+def apply_hook(name: str, body: HookIn):
+    from ..services import hooks
+    if not body.confirm:
+        raise HTTPException(400, "Modificar la configuración del agente exige confirmación explícita")
+    a = _agent_or_404(name)
+    try:
+        out = hooks.apply(a["delivery"], name, body.action == "install")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    publish("agent.updated", {"agent": name, "hook": body.action})
+    return {"agent": name, **out, "installed": _auto_delivery(name)}
+
+
+class AgentPatch(BaseModel):
+    enabled: bool
+
+
+@router.patch("/agents/{name}")
+def patch_agent(name: str, body: AgentPatch):
+    cfg = settings.load()
+    disabled = set(cfg.get("disabled_agents", []))
+    (disabled.discard if body.enabled else disabled.add)(name)
+    settings.update({"disabled_agents": sorted(disabled)})
+    publish("agent.updated", {"agent": name, "enabled": body.enabled})
+    return {"name": name, "enabled": body.enabled}
+
+
+# ---------------------------------------------------------------- mensajes
+class MessageIn(BaseModel):
+    body: str = Field(..., min_length=1, max_length=20000)
+    sender: str = USER
+    recipient: str = Field("*", description="agente concreto, '*' (cualquier agente) o 'Usuario'")
+    task_id: Optional[int] = None
+    project_id: Optional[str] = None
+    reply_to: Optional[int] = None
+    kind: Literal["comment", "changes", "approval", "question", "answer"] = "comment"
+
+
+def create_message(conn, *, body: str, sender: str, recipient: str, task_id=None, project_id=None, reply_to=None, kind="comment") -> dict:
+    if task_id and not project_id:
+        t = conn.execute("SELECT project_id FROM tasks WHERE id=? AND deleted_at IS NULL", (task_id,)).fetchone()
+        if not t:
+            raise HTTPException(404, f"Tarea {task_id} no existe")
+        project_id = t[0]
+    cur = conn.execute(
+        "INSERT INTO messages(project_id,task_id,sender,recipient,kind,body,reply_to,created_at) VALUES(?,?,?,?,?,?,?,?)",
+        (project_id, task_id, sender, recipient, kind, body, reply_to, now()))
+    m = row(conn.execute("SELECT * FROM messages WHERE id=?", (cur.lastrowid,)).fetchone())
+    if task_id:
+        conn.execute("UPDATE tasks SET updated_at=? WHERE id=?", (now(), task_id))
+    return m
+
+
+@router.post("/messages", status_code=201)
+def post_message(body: MessageIn):
+    from .actions import notify_if_closed
+    with get_conn() as conn:
+        m = create_message(conn, **body.model_dump())
+    publish("message.created", m)
+    if m["recipient"] == USER and m["sender"] != USER:
+        verb = "te pregunta" if m["kind"] == "question" else "te escribe"
+        notify_if_closed("questions", f"{m['sender']} {verb}", m["body"])
+    return m
+
+
+@router.get("/inbox")
+def inbox(agent: str = USER, unread: bool = True, project_id: Optional[str] = None, task_id: Optional[int] = None,
+          limit: int = 50):
+    """Mensajes para `agent` (incluye los dirigidos a cualquier agente si `agent` no es el usuario)."""
+    where = ["(m.recipient=?" + (" OR m.recipient='*')" if agent != USER else ")")]
+    args: list = [agent]
+    if unread:
+        where.append("m.read_at IS NULL")
+    if project_id:
+        where.append("(m.project_id=? OR m.project_id IS NULL)")
+        args.append(project_id)
+    if task_id:
+        where.append("m.task_id=?")
+        args.append(task_id)
+    sql = ("SELECT m.*, t.code task_code, t.title task_title FROM messages m LEFT JOIN tasks t ON t.id=m.task_id WHERE "
+           + " AND ".join(where) + " ORDER BY m.created_at DESC, m.id DESC LIMIT ?")
+    with get_conn() as conn:
+        return rows(conn.execute(sql, (*args, limit)))
+
+
+@router.get("/messages")
+def conversation(agent: str, limit: int = 30):
+    """Conversación general (sin tarea) entre el usuario y un agente."""
+    with get_conn() as conn:
+        return list(reversed(rows(conn.execute(
+            "SELECT * FROM messages WHERE task_id IS NULL AND ((sender=? AND recipient=?) OR (sender=? AND recipient IN (?, '*'))) "
+            "ORDER BY created_at DESC, id DESC LIMIT ?", (agent, USER, USER, agent, limit)))))
+
+
+class ReadIn(BaseModel):
+    reader: str = USER
+    ids: list[int] = []
+    task_id: Optional[int] = None
+
+
+@router.post("/inbox/read")
+def mark_read(body: ReadIn):
+    with get_conn() as conn:
+        if body.ids:
+            n = conn.execute(f"UPDATE messages SET read_at=?, read_by=? WHERE read_at IS NULL AND id IN ({','.join('?' * len(body.ids))})",
+                             (now(), body.reader, *body.ids)).rowcount
+        else:
+            cond = "recipient=?" if body.reader == USER else "(recipient=? OR recipient='*')"
+            extra = " AND task_id=?" if body.task_id else ""
+            n = conn.execute(f"UPDATE messages SET read_at=?, read_by=? WHERE read_at IS NULL AND {cond}{extra}",
+                             (now(), body.reader, body.reader, *([body.task_id] if body.task_id else []))).rowcount
+    if n:
+        publish("message.read", {"reader": body.reader, "count": n})
+    return {"marked": n}

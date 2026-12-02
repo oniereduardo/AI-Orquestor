@@ -1,0 +1,118 @@
+"""Ajustes persistentes en ~/.ai-orchestrator/config.json (permisos 600: contiene el token)."""
+import json
+import os
+import secrets
+import threading
+import time
+from typing import Any
+
+from .config import ORCH_ROOT, PROJECTS_DIR
+
+CONFIG_FILE = ORCH_ROOT / "config.json"
+_lock = threading.Lock()
+
+DEFAULTS: dict[str, Any] = {
+    "backend_url": "http://127.0.0.1:8000",
+    "transport": "sse",          # sse | poll
+    "poll_s": 3,                 # 2 | 3 | 5
+    "confirm_run": True,         # confirmar antes de ejecutar conectores y acciones
+    "density": "comfy",          # comfy | compact
+    "theme": "dark",
+    "hidden_projects": [],
+    "workspace": str(ORCH_ROOT.parent),
+    "language": "es",               # es | en
+    "onboarded": False,
+    "plan_review": "high",          # never | high (prioridad alta y crítica) | always
+    "disabled_agents": [],          # agentes a los que no se puede hacer relevo
+    "gitlab_url": "",
+    "github_url": "https://api.github.com",
+    "gitlab_token": "",             # secreto: nunca sale por la API ni por los eventos
+    "notifications": {"enabled": False, "questions": True, "reviews": True, "tests": True, "done": False},
+    "basecamp": {"script": "~/.ai-orchestrator/mcps/adapters/basecamp_tareas.py", "project_id": None,
+                 "todoset_id": None, "lista_id": None, "sprint_todosets": {},
+                 # rules: [{"match": ["palabra", …], "group": "Grupo en Basecamp"}]; exclude: secciones que no se publican
+                 "rules": [], "exclude": [], "account_id": None, "user_agent": ""},
+    "report": {"hours": 160, "language": "es", "title": "Reporte mensual · {mes}"},
+    # [{"name", "role", "color", "delivery": claude-hook|antigravity-hook|opencode-plugin|manual|none}]
+    "agents": [],
+}
+
+DELIVERY_TYPES = ("claude-hook", "antigravity-hook", "opencode-plugin", "manual", "none")
+
+def _migrate(cfg: dict, existed: bool) -> bool:
+    """Completa configuraciones de versiones anteriores con las claves nuevas. Devuelve True si cambió algo."""
+    changed = False
+    bc = cfg.get("basecamp")
+    if isinstance(bc, dict) and "rules" not in bc:
+        # Formato antiguo {"groups": {"<proyecto>": "<grupo>"}} → una regla por proyecto.
+        groups = bc.pop("groups", {}) or {}
+        bc["rules"] = [{"match": [pid], "group": g} for pid, g in groups.items() if g]
+        bc.setdefault("exclude", [])
+        changed = True
+    if isinstance(bc, dict):
+        for k, v in DEFAULTS["basecamp"].items():
+            if k not in bc:
+                bc[k] = v
+                changed = True
+    return changed
+
+
+# Secretos: nunca salen por la API ni por los eventos; se guardan en el llavero del sistema (services/secrets.py).
+SECRET_KEYS = {"gitlab_token", "github_token", "basecamp_client_id", "basecamp_client_secret", "basecamp_refresh_token"}
+
+# Agentes vistos (cabecera X-Orchestrator-Agent): {nombre: epoch}. Solo en memoria.
+agents_seen: dict[str, float] = {}
+
+
+def new_token() -> str:
+    return "orch_" + secrets.token_hex(16)
+
+
+def _write(cfg: dict) -> None:
+    tmp = CONFIG_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(CONFIG_FILE)
+
+
+def load() -> dict:
+    with _lock:
+        cfg: dict = {}
+        existed = CONFIG_FILE.exists()
+        if existed:
+            try:
+                cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                cfg = {}
+        changed = False
+        changed = _migrate(cfg, existed)
+        for k, v in DEFAULTS.items():
+            if k not in cfg:
+                cfg[k] = json.loads(json.dumps(v))  # copia: los valores por defecto no se comparten
+                changed = True
+        if not cfg.get("token"):
+            cfg["token"] = new_token()
+            changed = True
+        if not CONFIG_FILE.exists():
+            # Instalación migrada (ya hay proyectos): no se fuerza el asistente de primer uso.
+            cfg["onboarded"] = any(PROJECTS_DIR.glob("*/project.json"))
+            changed = True
+        if changed:
+            _write(cfg)
+        return cfg
+
+
+def update(patch: dict) -> dict:
+    cfg = load()
+    with _lock:
+        cfg.update(patch)
+        _write(cfg)
+    return cfg
+
+
+def rotate_token() -> str:
+    return update({"token": new_token()})["token"]
+
+
+def seen(agent: str) -> None:
+    agents_seen[agent[:60]] = time.time()
