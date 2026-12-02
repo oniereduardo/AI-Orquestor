@@ -166,7 +166,7 @@ export function Shell() {
   return (
     <div className={`orch orch-shell ${theme === 'light' ? 'light' : ''} ${settings.density === 'compact' ? 'compact' : ''}`} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', position: 'relative' }}>
       {/* ===== Sidebar ===== */}
-      <aside className={`side ${collapsed ? 'collapsed' : ''}`} style={{ flex: collapsed ? '0 0 60px' : '1 1 240px', maxWidth: collapsed ? 60 : 240, minWidth: collapsed ? 60 : 240, background: 'var(--card)', borderRight: '1px solid var(--line)', display: 'flex', flexDirection: 'column', overflowY: 'auto', zIndex: 20 }}>
+      <aside className={`side ${collapsed ? 'collapsed' : ''}`} style={{ flex: collapsed ? '0 0 60px' : '1 1 240px', maxWidth: collapsed ? 60 : 240, minWidth: collapsed ? 60 : 240, display: 'flex', flexDirection: 'column', overflowY: 'auto', zIndex: 20 }}>
         <div style={{ padding: 12, borderBottom: '1px solid var(--line)', position: 'relative' }}>
           <button className="hv" onClick={() => { if (collapsed) { setCollapsed(false); setProjMenu(true) } else setProjMenu((m) => !m) }} aria-label={t('Seleccionar proyecto')} title={collapsed ? (project === 'all' ? t('Todos los proyectos') : cur.name) : undefined} aria-expanded={projMenu} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--elev)' }}>
             <Isotype size={26} />
@@ -240,8 +240,16 @@ export function Shell() {
         </button>
       </aside>
 
+      {/* Tirador en el borde de la barra: siempre visible, aunque el pie de la barra quede fuera de la vista. */}
+      <button type="button" className="side-handle" onClick={() => { setCollapsed((c) => !c); setProjMenu(false) }} aria-expanded={!collapsed}
+        aria-label={collapsed ? L('Expandir menú', 'Expand menu') : L('Contraer menú', 'Collapse menu')}
+        title={collapsed ? L('Expandir menú (⌘B / Ctrl+B)', 'Expand menu (⌘B / Ctrl+B)') : L('Contraer menú (⌘B / Ctrl+B)', 'Collapse menu (⌘B / Ctrl+B)')}
+        style={{ left: (collapsed ? 60 : 240) - 12 }}>
+        <Icon name="chevron" size={13} stroke={2.4} style={{ transform: collapsed ? 'rotate(-90deg)' : 'rotate(90deg)' }} />
+      </button>
+
       {/* ===== Main ===== */}
-      <main style={{ flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <main style={{ flex: '999 1 560px', minWidth: 0, position: 'relative', zIndex: 1, background: 'var(--bg)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <header style={{ minHeight: 56, display: 'flex', alignItems: 'center', gap: 12, padding: '8px 20px', borderBottom: '1px solid var(--line)', background: 'var(--bg)', flexWrap: 'wrap', zIndex: 15, flex: 'none' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0, flex: 1 }}>
             <h1 style={{ margin: 0, fontSize: 15, fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap' }}>{t(view.title)}</h1>

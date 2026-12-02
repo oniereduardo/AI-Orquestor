@@ -6,7 +6,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Sin publicar]
 
 ### Añadido
-- **Barra lateral contraíble:** se reduce a una columna de iconos y muestra el nombre y el contador al pasar el ratón. Se alterna con el botón «Contraer menú» o con ⌘B / Ctrl+B, y el navegador lo recuerda.
+- **Barra lateral contraíble:** se reduce a una columna de iconos y muestra el nombre y el contador al pasar el ratón. Se alterna con el tirador redondo del borde, con el botón «Contraer menú» o con ⌘B / Ctrl+B, y el navegador lo recuerda.
+- **Vidrio líquido en la barra lateral:**
+  - La barra es translúcida y desenfoca y satura unas manchas de color de la marca que se mueven despacio detrás.
+  - Lleva brillo superior, borde de luz y una pastilla de vidrio para el apartado activo.
+  - Tiene versión para el tema claro y el oscuro, y se queda quieta si el sistema pide reducir el movimiento.
 
 ### Cambiado
 - **Tablero:** las tarjetas y la lista muestran siempre el código y el número de la tarea (p. ej. «S2S-020 · #731»).
