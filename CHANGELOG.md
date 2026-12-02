@@ -12,6 +12,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
   - La carpeta de datos sigue siendo `~/.ai-orchestrator`.
 
 ### Corregido
+- **Tablero:** con nombres de proyecto largos o ventanas estrechas, el código de la tarea bajaba a una segunda línea. Ahora la cabecera de la tarjeta ocupa una línea, la etiqueta del proyecto se recorta con «…» (nombre completo al pasar el ratón) y el código queda arriba a la derecha, con el número de tarea en el tooltip.
 - **Instalador:**
   - Si falla un paso (pip, npm, git), se muestran las últimas líneas de su salida y la ruta del registro completo; antes la instalación se detenía sin explicar por qué.
   - En Windows, un fallo de npm o pip ya no deja continuar la instalación como si nada.

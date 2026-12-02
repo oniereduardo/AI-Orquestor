@@ -228,18 +228,18 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
                     const isChecked = selected.has(t.id)
                     return (
                       <button key={t.id} draggable={!selecting} onDragStart={(e) => e.dataTransfer.setData('text/task', String(t.id))} className={`card ${flashing(t)} ${parseInt(arg, 10) === t.id || isChecked ? 'is-selected' : ''}`} aria-current={parseInt(arg, 10) === t.id || undefined} onClick={() => open(t)} style={{ textAlign: 'left', width: '100%', background: 'var(--bg)', border: `1px solid ${isChecked ? 'var(--acc)' : 'var(--line)'}`, borderRadius: 8, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                           {selecting && <input type="checkbox" checked={isChecked} onChange={() => {}} aria-label={L(`Seleccionar ${t.ref}`, `Select ${t.ref}`)} style={{ accentColor: 'var(--acc)', pointerEvents: 'none' }} />}
                           <ProjBadge p={t.p} />
-                          {t.sprint && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)' }}>{t.sprint}</span>}
+                          {t.sprint && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{t.sprint}</span>}
                           {(t.blocked_by?.length > 0 || t.tags?.includes('blocked')) && (
                             <span className="mono" title={t.blocked_by?.length ? `${L('Bloqueada por', 'Blocked by')}: ${t.blocked_by.map((d) => `${d.code || '#' + d.id} ${d.title}`).join(', ')}` : L('Bloqueada', 'Blocked')}
-                              style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, color: '#F05252', border: '1px solid rgba(240,82,82,.35)' }}>
+                              style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, color: '#F05252', border: '1px solid rgba(240,82,82,.35)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
                               {t.blocked_by?.length ? `${L('bloqueada por', 'blocked by')} ${t.blocked_by.slice(0, 2).map((d) => d.code || `#${d.id}`).join(', ')}${t.blocked_by.length > 2 ? ` +${t.blocked_by.length - 2}` : ''}` : L('bloqueada', 'blocked')}
                             </span>
                           )}
                           <PrioBars t={t} lang={lang} />
-                          <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{t.ref}</span>
+                          <span className="mono" title={t.code ? `#${t.id}` : undefined} style={{ fontSize: 10.5, color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{t.ref}</span>
                         </span>
                         <span style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4 }}>{t.title}</span>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -345,14 +345,14 @@ export function Dot({ c, s = 6 }) {
 }
 export function ProjBadge({ p }) {
   return (
-    <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '2px 7px 2px 6px', borderRadius: 5, background: tint(p.color, 0.14), color: 'var(--fg)', whiteSpace: 'nowrap' }}>
-      <Dot c={p.color} />{p.short}
+    <span className="mono" title={p.name || p.short} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '2px 7px 2px 6px', borderRadius: 5, background: tint(p.color, 0.14), color: 'var(--fg)', whiteSpace: 'nowrap', minWidth: 0, flex: '0 1 auto' }}>
+      <Dot c={p.color} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{p.short}</span>
     </span>
   )
 }
 function PrioBars({ t, lang }) {
   return (
-    <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'flex-end', gap: 2, height: 11 }} role="img" aria-label={`${lang === 'en' ? 'Priority' : 'Prioridad'} ${priorityLabel(t.priority, lang).toLowerCase()}`}>
+    <span style={{ marginLeft: 'auto', flex: 'none', display: 'flex', alignItems: 'flex-end', gap: 2, height: 11 }} role="img" aria-label={`${lang === 'en' ? 'Priority' : 'Prioridad'} ${priorityLabel(t.priority, lang).toLowerCase()}`}>
       {t.bars.map((b, i) => <span key={i} style={{ width: 3, height: b.h, borderRadius: 1, background: b.c }} />)}
     </span>
   )
