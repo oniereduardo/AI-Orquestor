@@ -142,7 +142,51 @@ html, body { height: 100%; overflow: hidden; }
 }
 .orch.light .side .hv:hover { background: rgba(255,255,255,.65) !important; }
 .orch.light .side-handle { background: linear-gradient(180deg, #fff, rgba(255,255,255,.7)) !important; border-color: rgba(20,23,28,.1) !important; box-shadow: inset 0 1px 0 #fff, 0 4px 12px rgba(20,23,28,.15); }
-@media (prefers-reduced-motion: reduce) { .orch-shell::before { animation: none; } .side, .side-handle { transition: none; } }
+
+/* ---- Indicador líquido (barra contraída) ----
+   Cada botón es un envase: dos superficies onduladas (cuadrados redondeados que giran) cuyo nivel es «top». Al
+   dejar de estar activo se vacía acelerando; el nuevo se llena un instante después y frena al llegar arriba. */
+.side.collapsed nav button, .side.collapsed .nav { position: relative; overflow: hidden; isolation: isolate; }
+.side.collapsed nav button > svg, .side.collapsed .nav > svg { position: relative; z-index: 1; transition: color .3s ease .25s; }
+.side.collapsed .nav.on { background: rgba(255,255,255,.04) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1) !important; }
+.side.collapsed .nav.on > svg { color: #fff; }
+.liquid { position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit; overflow: hidden; }
+.liquid-wave {
+  position: absolute; left: 50%; width: 380%; aspect-ratio: 1 / 1; top: 165%;
+  border-radius: 40%; transform: translateX(-50%) rotate(0deg);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 92%, #fff 8%), color-mix(in srgb, var(--acc) 70%, #000 10%));
+  opacity: .85;
+  animation: liquid-spin 5.5s linear infinite;
+  transition: top .55s cubic-bezier(.55, 0, .9, .45);   /* vaciado: acelera hacia el fondo */
+}
+.liquid-wave-2 { width: 400%; border-radius: 43%; opacity: .45; animation-duration: 8s; animation-direction: reverse; }
+.nav.on .liquid-wave {
+  top: 9%;
+  transition: top .85s cubic-bezier(.12, .7, .25, 1) .18s;   /* llenado: empieza tras el vaciado y frena arriba */
+}
+.nav.on .liquid-wave-2 { top: 3%; transition-delay: .24s; }
+@keyframes liquid-spin { to { transform: translateX(-50%) rotate(360deg); } }
+.liquid-bubble {
+  position: absolute; bottom: -6px; left: 30%; width: 4px; height: 4px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.95), rgba(255,255,255,.35));
+}
+.nav.on .liquid-bubble { animation: liquid-bubble 2.6s ease-in 1s infinite; }
+.nav.on .liquid-bubble-2 { left: 64%; width: 3px; height: 3px; animation-duration: 3.4s; animation-delay: 1.7s; }
+@keyframes liquid-bubble {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: .9; }
+  50% { transform: translate(2px, -14px); }
+  85% { opacity: .7; }
+  100% { transform: translate(-1px, -26px); opacity: 0; }
+}
+.orch.light .liquid-wave { opacity: .75; }
+.orch.light .side.collapsed .nav.on { background: rgba(255,255,255,.5) !important; box-shadow: inset 0 0 0 1px rgba(20,23,28,.08) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .orch-shell::before { animation: none; } .side, .side-handle { transition: none; }
+  .liquid-wave, .nav.on .liquid-wave { animation: none; transition: none; }
+  .nav.on .liquid-bubble { animation: none; }
+}
 .side.collapsed .side-label { display: none !important; }
 .side.collapsed nav button, .side.collapsed .side-btn, .side.collapsed button[aria-label] { justify-content: center; padding-left: 0 !important; padding-right: 0 !important; }
 .side.collapsed .side-foot { align-items: center; padding-left: 0 !important; padding-right: 0 !important; }

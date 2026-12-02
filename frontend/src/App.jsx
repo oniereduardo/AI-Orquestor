@@ -193,6 +193,7 @@ export function Shell() {
           <div className="side-label" style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '6px 10px' }}>{t('Orquestador')}</div>
           {Object.entries(VIEWS).filter(([, v]) => !v.bottom).map(([id, v]) => (
             <button key={id} className={`nav hv ${route.view === id ? 'on' : ''}`} onClick={() => go(id)} aria-current={route.view === id ? 'page' : undefined} title={collapsed ? `${t(v.label)}${!v.noCount && counts[id] != null ? ` · ${counts[id]}` : ''}` : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+              {collapsed && <Liquid />}
               <Icon name={v.icon} />
               <span className="side-label" style={{ flex: 1 }}>{t(v.label)}</span>
               {collapsed ? null : id === 'network'
@@ -218,7 +219,7 @@ export function Shell() {
             <Icon name="sidebar" style={{ transform: collapsed ? 'scaleX(-1)' : undefined }} /><span className="side-label" style={{ flex: 1 }}>{L('Contraer menú', 'Collapse menu')}</span>
           </button>
           <button className={`nav hv ${route.view === 'settings' ? 'on' : ''}`} onClick={() => go('settings')} aria-current={route.view === 'settings' ? 'page' : undefined} title={collapsed ? t('Ajustes') : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
-            <Icon name="gear" /><span className="side-label" style={{ flex: 1 }}>{t('Ajustes')}</span>
+            {collapsed && <Liquid />}<Icon name="gear" /><span className="side-label" style={{ flex: 1 }}>{t('Ajustes')}</span>
           </button>
         </div>
         <button type="button" className="hv side-foot" onClick={() => go('agents')} title={collapsed ? (offline ? t('Sin conexión') : configuredAgents.length ? L(`${onlineAgents} de ${configuredAgents.length} en línea`, `${onlineAgents} of ${configuredAgents.length} online`) : t('Sin agentes')) : undefined} style={{ padding: 12, borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left' }}>
@@ -317,5 +318,18 @@ export function Shell() {
         {showOb && <Onboarding onClose={() => setObOpen(false)} projects={allProjects} go={go} />}
       </Suspense>
     </div>
+  )
+}
+
+/* Indicador líquido de la barra contraída: al cambiar de pantalla, el botón que deja de estar activo se vacía y el
+   nuevo se llena (styles.css › «Indicador líquido»). Solo decorativo. */
+function Liquid() {
+  return (
+    <span className="liquid" aria-hidden="true">
+      <span className="liquid-wave" />
+      <span className="liquid-wave liquid-wave-2" />
+      <span className="liquid-bubble" />
+      <span className="liquid-bubble liquid-bubble-2" />
+    </span>
   )
 }

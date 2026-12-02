@@ -11,6 +11,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
   - La barra es translúcida y desenfoca y satura unas manchas de color de la marca que se mueven despacio detrás.
   - Lleva brillo superior, borde de luz y una pastilla de vidrio para el apartado activo.
   - Tiene versión para el tema claro y el oscuro, y se queda quieta si el sistema pide reducir el movimiento.
+- **Indicador líquido con la barra contraída:** al cambiar de pantalla, el botón anterior se vacía como un envase y el nuevo se llena, con la superficie ondulada y burbujas. Respeta «reducir movimiento».
 
 ### Cambiado
 - **Tablero:** las tarjetas y la lista muestran siempre el código y el número de la tarea (p. ej. «S2S-020 · #731»).
