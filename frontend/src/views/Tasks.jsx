@@ -243,7 +243,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
                         </span>
                         <span style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4 }}>{t.title}</span>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span style={{ flex: 1, height: 4, borderRadius: 2, background: 'var(--elev)', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${t.pct}%`, background: col.color, borderRadius: 2 }} /></span>
+                          <span className="pbar-track" style={{ flex: 1, height: 4 }}><span className="pbar-fill" style={{ background: col.color, transform: `scaleX(${Math.max(0, Math.min(1, (t.pct ?? 0) / 100))})` }} /></span>
                           <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{t.sub}</span>
                           <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{ago(t.updated_at, Date.now(), lang)}</span>
                         </span>

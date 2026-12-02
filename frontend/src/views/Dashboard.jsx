@@ -118,7 +118,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
           <button key={x.label} className="card hv" onClick={x.go} style={{ textAlign: 'left', ...card, borderRadius: 10, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)' }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: x.color }} />{x.label}</span>
             <span style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-.02em', lineHeight: 1.1, color: x.valueColor ?? 'var(--fg)' }}>{x.value}</span>
-            <span style={{ display: 'flex', height: 5, borderRadius: 3, overflow: 'hidden', background: 'var(--elev)', marginTop: 2 }}>{x.segs.map((sg, i) => <span key={i} style={{ width: `${sg.w}%`, background: sg.c }} />)}</span>
+            <span className="pbar-track" style={{ display: 'flex', height: 5, marginTop: 2 }}>{x.segs.map((sg, i) => <span key={i} className="pbar-seg" style={{ width: `${sg.w}%`, background: sg.c, animationDelay: `${i * 35}ms` }} />)}</span>
             <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }} title={x.sub}>{x.sub}</span>
           </button>
         ))}
@@ -148,8 +148,8 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
                 <button className="hv" onClick={() => go('tasks', null, p.id)} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, whiteSpace: 'nowrap' }}>{L('Ver tablero', 'Open board')}</button>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <span style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', background: 'var(--elev)', gap: 2 }}>
-                  {(p.total ? segsOf(p.columns, p.total) : []).map((sg, i) => sg.w > 0 && <span key={i} style={{ width: `${sg.w}%`, background: sg.c }} />)}
+                <span className="pbar-track" style={{ display: 'flex', height: 8, borderRadius: 4, gap: 2 }}>
+                  {(p.total ? segsOf(p.columns, p.total) : []).map((sg, i) => sg.w > 0 && <span key={i} className="pbar-seg" style={{ width: `${sg.w}%`, background: sg.c, animationDelay: `${i * 35}ms` }} />)}
                 </span>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
                   {COLUMNS.map((c) => (
@@ -162,7 +162,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <span style={{ display: 'flex', alignItems: 'center', fontSize: 12 }}><span style={{ flex: 1, color: 'var(--muted)' }}>{L('Casos de uso implementados', 'Implemented use cases')}</span><span className="mono">{p.uc_done}/{p.uc_total}</span></span>
-                <span style={{ height: 4, borderRadius: 2, background: 'var(--elev)', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${pct(p.uc_done, p.uc_total)}%`, background: '#2FB67C' }} /></span>
+                <span className="pbar-track" style={{ height: 4 }}><span className="pbar-fill" style={{ background: '#2FB67C', transform: `scaleX(${pct(p.uc_done, p.uc_total) / 100})` }} /></span>
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {flags.map((f) => <span key={f.t} className="mono" style={{ fontSize: 10.5, padding: '2px 7px', borderRadius: 4, background: f.bg, color: f.fg }}>{f.t}</span>)}
@@ -237,6 +237,7 @@ function fmtHours(h) {
 }
 
 function WeeklyBars({ title, sub, items, field, color, emptyText, card }) {
+  const [hov, setHov] = useState(null)
   const vals = items.map((w) => w[field] ?? 0)
   const total = vals.reduce((a, b) => a + b, 0)
   const max = Math.max(1, ...vals)
@@ -260,26 +261,35 @@ function WeeklyBars({ title, sub, items, field, color, emptyText, card }) {
       {total === 0 ? (
         <div style={{ height: H, display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--muted)' }}>{emptyText}</div>
       ) : (
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={title} style={{ display: 'block', overflow: 'visible' }}>
-          <line x1={padL} y1={padT + innerH} x2={W - padR} y2={padT + innerH} stroke="var(--line)" strokeWidth="1" />
-          <line x1={padL} y1={padT + innerH / 2} x2={W - padR} y2={padT + innerH / 2} stroke="var(--line)" strokeDasharray="2 3" strokeWidth="1" opacity="0.5" />
-          {items.map((w, i) => {
-            const v = w[field] ?? 0
-            const bh = v ? Math.max(4, (v / max) * innerH) : 2
-            const x = padL + i * step + (step - barW) / 2
-            const y = padT + innerH - bh
-            return (
-              <g key={w.week}>
-                <title>{`${w.label} (${w.week}): ${v}`}</title>
-                <rect x={x} y={y} width={barW} height={bh} rx="3" fill={v ? color : 'var(--elev)'} opacity={v ? 0.9 : 1} />
-                {v > 0 && (
-                  <text x={x + barW / 2} y={y - 5} textAnchor="middle" fill="var(--fg)" fontSize="10" className="mono">{v}</text>
-                )}
-                <text x={x + barW / 2} y={H - 6} textAnchor="middle" fill="var(--muted)" fontSize="9.5" className="mono">{w.label}</text>
-              </g>
-            )
-          })}
-        </svg>
+        <div style={{ position: 'relative' }} onMouseLeave={() => setHov(null)}>
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={title} style={{ display: 'block', overflow: 'visible' }}>
+            <line x1={padL} y1={padT + innerH} x2={W - padR} y2={padT + innerH} stroke="var(--line)" strokeWidth="1" />
+            <line x1={padL} y1={padT + innerH / 2} x2={W - padR} y2={padT + innerH / 2} stroke="var(--line)" strokeDasharray="2 3" strokeWidth="1" opacity="0.5" />
+            {items.map((w, i) => {
+              const v = w[field] ?? 0
+              const bh = v ? Math.max(4, (v / max) * innerH) : 2
+              const x = padL + i * step + (step - barW) / 2
+              const y = padT + innerH - bh
+              const hot = hov?.i === i
+              return (
+                <g key={w.week} onMouseEnter={() => setHov({ i, xPct: ((x + barW / 2) / W) * 100, yPct: (y / H) * 100, text: `${w.label} (${w.week}): ${v}` })} style={{ cursor: 'default' }}>
+                  <title>{`${w.label} (${w.week}): ${v}`}</title>
+                  <rect x={padL + i * step} y={padT} width={step} height={innerH} fill="transparent" />
+                  <rect className="chart-bar-y" x={x} y={y} width={barW} height={bh} rx="3" fill={v ? color : 'var(--elev)'} opacity={hov ? (hot ? 1 : 0.45) : (v ? 0.9 : 1)} style={{ animationDelay: `${i * 35}ms` }} />
+                  {v > 0 && (
+                    <text x={x + barW / 2} y={y - 5} textAnchor="middle" fill="var(--fg)" fontSize="10" className="mono">{v}</text>
+                  )}
+                  <text x={x + barW / 2} y={H - 6} textAnchor="middle" fill={hot ? 'var(--fg)' : 'var(--muted)'} fontSize="9.5" className="mono">{w.label}</text>
+                </g>
+              )
+            })}
+          </svg>
+          {hov && (
+            <div className="chart-tip glass mono" style={{ left: `${Math.max(18, Math.min(82, hov.xPct))}%`, top: `${Math.max(12, hov.yPct - 4)}%` }}>
+              {hov.text}
+            </div>
+          )}
+        </div>
       )}
     </div>
   )
@@ -287,6 +297,7 @@ function WeeklyBars({ title, sub, items, field, color, emptyText, card }) {
 
 function PhaseBars({ items, card }) {
   const { lang, L } = useT()
+  const [hov, setHov] = useState(null)
   const active = items.filter((p) => p.avg_hours != null)
   const max = Math.max(0.1, ...active.map((p) => p.avg_hours))
   const W = 320
@@ -305,23 +316,33 @@ function PhaseBars({ items, card }) {
       {!active.length ? (
         <div style={{ height: 128, display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--muted)' }}>{L('Aún no hay cambios de fase registrados', 'No phase transitions recorded yet')}</div>
       ) : (
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={L('Tiempo medio por fase', 'Average time per phase')} style={{ display: 'block' }}>
-          {items.map((p, i) => {
-            const y = 8 + i * rowH
-            const c = STATUS[p.phase]?.color ?? '#8B93A1'
-            const w = p.avg_hours != null ? Math.max(6, (p.avg_hours / max) * trackW) : 0
-            const lbl = statusLabel(p.phase, lang)
-            return (
-              <g key={p.phase}>
-                <title>{`${lbl}: ${fmtHours(p.avg_hours)} (${p.samples} ${L(p.samples === 1 ? 'registro' : 'registros', p.samples === 1 ? 'sample' : 'samples')})`}</title>
-                <text x={0} y={y + 13} fill="var(--muted)" fontSize="11">{lbl}</text>
-                <rect x={labelW} y={y + 4} width={trackW} height={11} rx="4" fill="var(--elev)" />
-                {w > 0 && <rect x={labelW} y={y + 4} width={w} height={11} rx="4" fill={c} opacity="0.9" />}
-                <text x={W - 2} y={y + 13} textAnchor="end" fill={p.avg_hours != null ? 'var(--fg)' : 'var(--muted)'} fontSize="10.5" className="mono">{fmtHours(p.avg_hours)}</text>
-              </g>
-            )
-          })}
-        </svg>
+        <div style={{ position: 'relative' }} onMouseLeave={() => setHov(null)}>
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={L('Tiempo medio por fase', 'Average time per phase')} style={{ display: 'block' }}>
+            {items.map((p, i) => {
+              const y = 8 + i * rowH
+              const c = STATUS[p.phase]?.color ?? '#8B93A1'
+              const w = p.avg_hours != null ? Math.max(6, (p.avg_hours / max) * trackW) : 0
+              const lbl = statusLabel(p.phase, lang)
+              const tip = `${lbl}: ${fmtHours(p.avg_hours)} (${p.samples} ${L(p.samples === 1 ? 'registro' : 'registros', p.samples === 1 ? 'sample' : 'samples')})`
+              const hot = hov?.i === i
+              return (
+                <g key={p.phase} onMouseEnter={() => setHov({ i, yPct: ((y + 4) / H) * 100, text: tip })} style={{ cursor: 'default' }}>
+                  <title>{tip}</title>
+                  <rect x={0} y={y} width={W} height={rowH - 4} fill="transparent" />
+                  <text x={0} y={y + 13} fill={hot ? 'var(--fg)' : 'var(--muted)'} fontSize="11">{lbl}</text>
+                  <rect x={labelW} y={y + 4} width={trackW} height={11} rx="4" fill="var(--elev)" />
+                  {w > 0 && <rect className="chart-bar-x" x={labelW} y={y + 4} width={w} height={11} rx="4" fill={c} opacity={hov ? (hot ? 1 : 0.45) : 0.9} style={{ animationDelay: `${i * 40}ms` }} />}
+                  <text x={W - 2} y={y + 13} textAnchor="end" fill={p.avg_hours != null ? 'var(--fg)' : 'var(--muted)'} fontSize="10.5" className="mono">{fmtHours(p.avg_hours)}</text>
+                </g>
+              )
+            })}
+          </svg>
+          {hov && (
+            <div className="chart-tip glass mono" style={{ left: '52%', top: `${Math.max(12, hov.yPct)}%` }}>
+              {hov.text}
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

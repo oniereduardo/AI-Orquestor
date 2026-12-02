@@ -421,6 +421,50 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 .orch.light input[type="datetime-local"]::-webkit-calendar-picker-indicator,
 .orch.light input[type="month"]::-webkit-calendar-picker-indicator { filter: none; }
 
+/* ---- Barras de progreso (scaleX) y gráficos SVG animados (Fase 6) ---- */
+@keyframes pbar-grow { from { transform: scaleX(0); } }
+@keyframes pbar-sweep {
+  0% { transform: translateX(-60%) scaleX(.35); }
+  50% { transform: translateX(45%) scaleX(.55); }
+  100% { transform: translateX(160%) scaleX(.35); }
+}
+.pbar-track { position: relative; overflow: hidden; background: var(--elev); border-radius: 999px; }
+.pbar-fill {
+  display: block; width: 100%; height: 100%; border-radius: inherit;
+  transform-origin: left center;
+  transition: transform var(--dur-slow) var(--ease-out);
+  animation: pbar-grow var(--dur-slow) var(--ease-out);
+  will-change: transform;
+}
+.pbar-seg {
+  display: block; height: 100%; transform-origin: left center;
+  animation: pbar-grow var(--dur-slow) var(--ease-out) backwards;
+}
+.pbar-indeterminate {
+  position: relative; height: 2px; width: 100%; overflow: hidden;
+  background: color-mix(in srgb, var(--acc) 18%, transparent);
+}
+.pbar-indeterminate::after {
+  content: ''; position: absolute; inset: 0; width: 65%;
+  background: linear-gradient(90deg, transparent, var(--acc), transparent);
+  animation: pbar-sweep 1.3s var(--ease-out) infinite;
+}
+
+@keyframes chart-bar-y { from { transform: scaleY(0); opacity: .2; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes chart-bar-x { from { transform: scaleX(0); opacity: .2; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes chart-draw { from { stroke-dashoffset: var(--dash-len, 320); } to { stroke-dashoffset: 0; } }
+.chart-bar-y { transform-box: fill-box; transform-origin: bottom center; animation: chart-bar-y var(--dur-slow) var(--ease-out) backwards; transition: opacity var(--dur-fast) var(--ease-out); }
+.chart-bar-x { transform-box: fill-box; transform-origin: left center; animation: chart-bar-x var(--dur-slow) var(--ease-out) backwards; transition: opacity var(--dur-fast) var(--ease-out); }
+.chart-line, .chart-ring { stroke-dasharray: var(--dash-len, 320); animation: chart-draw var(--dur-slow) var(--ease-out) backwards; }
+.chart-tip {
+  position: absolute; pointer-events: none; z-index: 20;
+  padding: 5px 9px; border-radius: 7px; font-size: 11px; white-space: nowrap;
+  transform: translate(-50%, -100%);
+  animation: fade var(--dur-fast) var(--ease-out);
+}
+@keyframes net-fade { from { opacity: 0; } to { opacity: 1; } }
+.net-canvas { animation: net-fade var(--dur-slow) var(--ease-out); }
+
 /* Vista previa «papel» de los artefactos: siempre con tokens claros, como el documento exportado. */
 .paper { --fg: #14171C; --muted: #555C68; --subtle: #6A717E; --line: #E3E6EB; --elev: #F1F3F6; --card: #FFFFFF; --acc: #5B5BD6; --accfg: #FFFFFF;
   --hl-k: #8E2DB0; --hl-s: #2F7A1F; --hl-n: #9A5200; --hl-f: #2A5CC4; --hl-c: #6A717E; color: #14171C; }

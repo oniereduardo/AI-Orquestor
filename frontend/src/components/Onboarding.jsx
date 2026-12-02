@@ -215,8 +215,8 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
               <span className="mono" style={{ color: 'var(--muted)' }}>{L(`Paso ${step + 1} de 6`, `Step ${step + 1} of 6`)}</span>
               <span style={{ fontWeight: 500 }}>{stepNames[step]}</span>
             </div>
-            <div style={{ height: 4, borderRadius: 999, background: 'var(--elev)', overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: `${((step + 1) / 6) * 100}%`, background: 'var(--acc)', transition: 'width .2s ease' }} />
+            <div className="pbar-track" style={{ height: 4 }}>
+              <div className="pbar-fill" style={{ background: 'var(--acc)', transform: `scaleX(${(step + 1) / 6})` }} />
             </div>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11 }}>
               {stepNames.map((label, i) => (
