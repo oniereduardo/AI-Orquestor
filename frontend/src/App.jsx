@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import { Isotype } from './components/Brand'
 import { LiveProvider, ToastProvider, useData, useLive } from './lib/live'
 import { SettingsProvider, useSettings } from './lib/settings'
 import { ConfirmProvider } from './components/Confirm'
@@ -7,6 +8,7 @@ import { useT } from './lib/i18n'
 import { initialsOf } from './components/Shared'
 import Icon from './components/Icons'
 import Notifier from './components/Notifier'
+import { PairBanner } from './components/PairBrowser'
 
 // Carga diferida por vista para mantener el bundle principal ligero (< 500 KB).
 const Dashboard = lazy(() => import('./views/Dashboard'))
@@ -31,7 +33,7 @@ const VIEWS = {
   docs: { label: 'Guías y reglas', title: 'Guías y reglas', icon: 'doc', C: Docs, fill: true },
   artifacts: { label: 'Artefactos', title: 'Artefactos', icon: 'archive', C: Artifacts, fill: true },
   skills: { label: 'Habilidades', title: 'Habilidades globales', icon: 'spark', C: Skills },
-  mcp: { label: 'MCPs y conectores', title: 'MCPs y conectores', icon: 'plug', C: Mcps },
+  mcp: { label: 'MCPs y conectores', title: 'MCPs y conectores', icon: 'plug', C: Mcps, fill: true },
   network: { label: 'Red de casos de uso', title: 'Red de casos de uso', icon: 'network', C: Network, fill: true },
   actions: { label: 'Acciones', title: 'Acciones', icon: 'bolt', C: Actions },
   settings: { label: 'Ajustes', title: 'Ajustes', icon: 'gear', C: Settings, bottom: true },
@@ -163,10 +165,10 @@ export function Shell() {
       <aside style={{ flex: '1 1 240px', maxWidth: 240, minWidth: 240, background: 'var(--card)', borderRight: '1px solid var(--line)', display: 'flex', flexDirection: 'column', overflowY: 'auto', zIndex: 20 }}>
         <div style={{ padding: 12, borderBottom: '1px solid var(--line)', position: 'relative' }}>
           <button className="hv" onClick={() => setProjMenu((m) => !m)} aria-label={t('Seleccionar proyecto')} aria-expanded={projMenu} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--elev)' }}>
-            <span style={{ width: 22, height: 22, borderRadius: 6, display: 'grid', placeItems: 'center', background: tint(cur.color, 0.16), color: cur.color, flex: 'none' }}><Icon name="hex" size={13} stroke={2.2} /></span>
+            <Isotype size={26} />
             <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, flex: 1 }}>
               <span style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.04em', textTransform: 'uppercase' }}>{t('Proyecto')}</span>
-              <span className="trunc" style={{ fontWeight: 600, fontSize: 13, maxWidth: 150 }}>{project === 'all' ? t('Todos los proyectos') : cur.name}</span>
+              <span className="trunc" style={{ fontWeight: 600, fontSize: 13, maxWidth: '100%' }}>{project === 'all' ? t('Todos los proyectos') : cur.name}</span>
             </span>
             <Icon name="chevron" size={14} stroke={2} style={{ color: 'var(--muted)' }} />
           </button>
@@ -284,6 +286,7 @@ export function Shell() {
             </button>
           </div>
         )}
+        <PairBanner />
         <div className={`content-scroll ${view.fill ? 'fill' : ''} ${offline && route.view !== 'settings' ? 'stale' : ''}`} aria-busy={offline || undefined}>
           <Suspense fallback={<ViewFallback />}>
             <View key={route.view} {...ctx} />

@@ -1,14 +1,15 @@
-"""Acciones que sustituyen a los scripts del orquestador (sync_agents.sh, update_project_map.py,
-sync_swagger.js, migración, reporte mensual)."""
+"""Acciones nativas del panel: relevos, mapa del proyecto, reporte mensual, avisos y pruebas (sustituyen a los
+antiguos sync_agents.sh y update_project_map.py). El contrato OpenAPI → tareas es un conector: routers/openapi.py."""
 import json
 import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
-from ..config import APP_ROOT, ORCH_ROOT, PROJECTS_DIR, port
+from ..config import APP_ROOT, ORCH_ROOT, PROJECTS_DIR
 from ..db import get_conn, now, row, rows
 from ..events import publish
 from ..schemas import ClaimIn, HandoffIn, MonthlyReportIn, NotifyIn, ProjectMapIn
@@ -43,9 +44,9 @@ def notify_desktop(title: str, message: str) -> bool:
     system = platform.system()
     try:
         if system == "Darwin" and shutil.which("osascript"):
-            cmd = ["osascript", "-e", f'display notification "{message}" with title "{title}" subtitle "Spec2Ship AI Orquestor" sound name "Glass"']
+            cmd = ["osascript", "-e", f'display notification "{message}" with title "{title}" subtitle "Spec2Ship AI Assistant" sound name "Glass"']
         elif system == "Linux" and shutil.which("notify-send"):
-            cmd = ["notify-send", "--app-name=Spec2Ship AI Orquestor", title, message]
+            cmd = ["notify-send", "--app-name=Spec2Ship AI Assistant", title, message]
         elif system == "Windows" and shutil.which("powershell"):
             esc = lambda x: x.replace("'", "''")  # noqa: E731
             cmd = ["powershell", "-NoProfile", "-Command",
@@ -129,7 +130,7 @@ def handoff(body: HandoffIn):
         raise HTTPException(409, f"{body.to_agent} está deshabilitado: no se le pueden asignar relevos (Agentes → activar).")
     with get_conn() as conn:
         t = get_task_or_404(conn, body.task_id)
-        changes = {"agent": body.to_agent}
+        changes: dict[str, Any] = {"agent": body.to_agent}
         if body.status:
             changes["status"] = body.status
         if body.files:
@@ -152,9 +153,10 @@ def regenerate_project_map(body: ProjectMapIn):
     root = Path(p["path"])
     if not root.exists():
         raise HTTPException(404, f"No existe la ruta {root}")
-    hint = f"`curl -X POST localhost:{port()}/api/actions/project-map -H 'content-type: application/json' " \
-           f"-d '{{\"project_id\":\"{p['id']}\"}}'`"
-    content = project_map.generate_tree(root, hint)
+    # `orch` añade el token y la cabecera de cliente; un curl sin ellos sería rechazado.
+    orch = str(ORCH_ROOT / "bin" / "orch").replace(str(Path.home()), "~", 1)
+    hint = f"`{orch} -p {p['id']} map`"
+    content = project_map.generate_tree(root, hint, p.get("analyzer") or "auto")
     out = PROJECTS_DIR / p["id"] / "context" / "PROJECT_MAP.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(content, encoding="utf-8")
@@ -180,7 +182,7 @@ def monthly_report(body: MonthlyReportIn):
         projects = rows(conn.execute("SELECT * FROM projects" + (
             f" WHERE id IN ({','.join('?' * len(body.project_ids))})" if body.project_ids else ""),
             body.project_ids))
-        out = []
+        out: list[dict[str, Any]] = []
         for p in projects:
             done = rows(conn.execute(
                 "SELECT id, code, title, description, completed_at FROM tasks WHERE project_id=? AND parent_id IS NULL"
@@ -194,9 +196,9 @@ def monthly_report(body: MonthlyReportIn):
                            for line in proc.stdout.splitlines() if "\t" in line]
             out.append({"project_id": p["id"], "project": p["name"], "tasks_done": done, "commits": commits,
                         "active_days": len({c["date"] for c in commits})})
-    total_days = sum(x["active_days"] for x in out) or 1
+    total_days = sum(int(x["active_days"]) for x in out) or 1
     for x in out:
-        x["suggested_hours"] = round(_report_cfg()["hours"] * x["active_days"] / total_days)
+        x["suggested_hours"] = round(_report_cfg()["hours"] * int(x["active_days"]) / total_days)
     out_file = PROJECTS_DIR / f"report-{body.month}.json"
     out_file.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
     art = _monthly_artifact(body.month, out)
@@ -241,10 +243,10 @@ def _monthly_artifact(month: str, data: list[dict]) -> dict:
 EXAMPLES = [
     ("planning", "medium", "Plan de ejemplo: revisar reglas del proyecto antes de empezar",
      ["Leer core-rules y PROJECT_MAP", "Proponer plan técnico"], 0),
-    ("in_progress", "high", "Ejemplo: implementar caso de uso con BLoC y tests",
-     ["Dominio y repositorio", "BLoC con estados inmutables", "Tests con bloc_test"], 1),
-    ("testing", "medium", "Ejemplo: QA de la pantalla y flutter analyze",
-     ["flutter analyze sin errores", "Revisión visual en claro y oscuro"], 2),
+    ("in_progress", "high", "Ejemplo: implementar un caso de uso con sus tests",
+     ["Lógica del caso de uso", "Acceso a datos", "Tests unitarios"], 1),
+    ("testing", "medium", "Ejemplo: QA de la funcionalidad y análisis estático",
+     ["Linter y análisis estático sin errores", "Revisión visual en claro y oscuro"], 2),
     ("done", "low", "Ejemplo: tarea cerrada tras QA", ["Commit y relevo"], 1),
 ]
 

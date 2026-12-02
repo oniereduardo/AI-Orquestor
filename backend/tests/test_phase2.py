@@ -47,6 +47,24 @@ def test_antigravity_and_opencode_hooks(home):
         hooks.plan("manual", "X")
 
 
+def test_opencode_plugin_matches_installed_version(monkeypatch):
+    """OpenCode 2.x exige `export default { id, setup }`; 1.x, funciones exportadas."""
+    v2 = hooks.opencode_plugin("OpenCode", 2)
+    assert "export default {" in v2 and 'id: "spec2ship.orch-inbox"' in v2 and "setup(api)" in v2
+    assert 'api.session.hook("context"' in v2 and "location?.directory" in v2 and "experimental.chat" not in v2
+    assert "api.session.synthetic(" in v2 and "resume: false" in v2  # visible en el chat, sin lanzar otra respuesta
+    v1 = hooks.opencode_plugin("OpenCode", 1)
+    assert "experimental.chat.system.transform" in v1 and "export default OrchInboxPlugin" in v1
+    monkeypatch.setattr(hooks.shutil, "which", lambda _: None)
+    assert hooks.opencode_major() == 2  # sin OpenCode instalado se asume la versión actual
+
+    class Done:
+        stdout = "opencode v1.4.2\n"
+    monkeypatch.setattr(hooks.shutil, "which", lambda _: "/usr/bin/opencode")
+    monkeypatch.setattr("subprocess.run", lambda *a, **k: Done())
+    assert hooks.opencode_major() == 1
+
+
 def test_hook_endpoints(client, home):
     client.post("/api/agents/config", json={"name": "Gemini", "delivery": "antigravity-hook"})
     prev = client.get("/api/agents/config/Gemini/hook").json()
@@ -60,7 +78,7 @@ def test_hook_endpoints(client, home):
 
 
 # ---------------------------------------------------------------- acciones propias
-def test_custom_actions(client):
+def test_custom_actions(client, panel):
     assert client.post("/api/custom-actions", json={"name": "Malo", "command": "rm -rf"}).status_code == 400
     a = client.post("/api/custom-actions", json={"name": "Contar archivos", "command": sys.executable,
                                                   "args": ["-c", "import os,sys;print(len(os.listdir(sys.argv[1])))", "{PROJECT_ROOT}"],
@@ -70,8 +88,8 @@ def test_custom_actions(client):
     r = client.post("/api/custom-actions/contar-archivos/run", json={"project_id": "alpha"}).json()
     assert r["ok"] and r["stdout"].strip().isdigit() and r["artifact"].endswith("accion-contar-archivos.md")
     client.post("/api/custom-actions", json={"name": "Externa", "command": sys.executable, "args": ["-c", "print(1)"], "external": True})
-    assert client.post("/api/custom-actions/externa/run", json={}).status_code == 409
-    assert client.post("/api/custom-actions/externa/run", json={"confirm": True}).json()["ok"]
+    assert client.post("/api/custom-actions/externa/run", json={}, headers=panel).status_code == 409
+    assert client.post("/api/custom-actions/externa/run", json={"confirm": True}, headers=panel).json()["ok"]
     assert client.put("/api/custom-actions/externa", json={"command": "bash -c x"}).status_code == 400
     assert client.delete("/api/custom-actions/externa").status_code == 200
     assert client.delete("/api/custom-actions/contar-archivos").status_code == 200

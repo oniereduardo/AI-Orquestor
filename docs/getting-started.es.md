@@ -1,4 +1,4 @@
-# Guía de inicio · Spec2Ship AI Orquestor
+# Guía de inicio · Spec2Ship AI Assistant
 
 > [Read this guide in English](getting-started.en.md)
 
@@ -66,6 +66,8 @@ Puedes configurar o probar integraciones en cualquier momento desde **Ajustes �
 - **GitLab:** dirección de tu instancia (p. ej. `https://gitlab.com`) y un *Personal Access Token* con permiso `read_api`. Habilita la vista de ramas remotas, merge requests abiertas y pipelines en **Repositorio**.
 - **GitHub:** dirección de la API (`https://api.github.com`) y un *Personal Access Token* de solo lectura (`repo` / `actions:read`). Muestra pull requests abiertas y ejecuciones de GitHub Actions en **Repositorio**.
 - **Basecamp:** credenciales OAuth (`client_id`, `client_secret`, `refresh_token`) e ID de cuenta. Permite publicar reportes mensuales como tareas en un sprint desde **Artefactos** (siempre con vista previa y confirmación explícita).
+
+**Proyectos en distintos servidores o cuentas.** Con «+ Otra conexión de GitLab/GitHub» añades tantas conexiones como necesites, cada una con su nombre, dirección y clave (p. ej. `gitlab.com` y el GitLab de tu empresa, o dos cuentas de GitHub). Cada proyecto usa automáticamente la conexión cuyo servidor coincide con su remoto. Si hace falta otra (dos cuentas en el mismo servidor, un alias SSH…), elígela en **Repositorio › Conexión**. Cada clave solo se envía al servidor de su conexión.
 
 ---
 

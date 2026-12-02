@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""orch — cliente mínimo de Spec2Ship AI Orquestor para agentes (solo stdlib).
+"""orch — cliente mínimo de Spec2Ship AI Assistant para agentes (solo stdlib).
 
 El proyecto se detecta por el directorio actual (cwd dentro de la ruta registrada);
 se puede forzar con -p <id>. Las tareas se referencian por id numérico o por código (WEB-040).
@@ -28,6 +28,8 @@ se puede forzar con -p <id>. Las tareas se referencian por id numérico o por c�
   orch artifact save -t "Título" -f informe.md [--type informe] [--tags a,b] [--general]
   orch artifact list [--all]
   orch artifact export <nombre.md> --format pdf|docx|md
+  orch action list [--source all|local|repo]
+  orch action run <id> [--param clave=valor ...]   (las externas y las del repo se confirman en el panel)
 """
 import argparse
 import json
@@ -67,7 +69,7 @@ def token():
         return ""
 
 
-def call(method, path, body=None):
+def call(method, path, body=None, timeout=60):
     data = json.dumps(body).encode() if body is not None else None
     headers = {"X-Orchestrator-Client": "orch-cli", "X-Orchestrator-Agent": DEFAULT_AGENT,
                "Authorization": f"Bearer {token()}"}
@@ -75,7 +77,7 @@ def call(method, path, body=None):
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(API + path, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             raw = r.read().decode()
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
@@ -89,7 +91,7 @@ def call(method, path, body=None):
         sys.exit(f"✗ Backend no disponible en {API}. Arráncalo con {os.path.join(ROOT, 'start.ps1' if os.name == 'nt' else 'start.sh')}")
 
 
-def detect_project(explicit):
+def detect_project(explicit, required=True):
     if explicit:
         return explicit
     cwd = os.path.realpath(os.getcwd())
@@ -100,6 +102,8 @@ def detect_project(explicit):
             if not best or len(root) > len(best[1]):
                 best = (p["id"], root)
     if not best:
+        if not required:
+            return None
         sys.exit("✗ No se pudo detectar el proyecto por el directorio actual; usa -p <id>")
     return best[0]
 
@@ -178,13 +182,28 @@ def hook_inbox(mode="auto", agent=None):
                     best = (p["id"], root)
             if best:
                 break
-        if not best:
-            return finish_empty()
-        msgs = req("GET", "/api/inbox?" + urllib.parse.urlencode(
-            {"agent": agent_name, "unread": "true", "project_id": best[0], "limit": 20}))
+        if best:
+            scope = [best[0]]
+            msgs = req("GET", "/api/inbox?" + urllib.parse.urlencode(
+                {"agent": agent_name, "unread": "true", "project_id": best[0], "limit": 20}))
+        else:
+            # Carpeta que contiene proyectos registrados (p. ej. se abrió la carpeta padre del repo):
+            # se entregan los mensajes de esos proyectos y los que no son de ningún proyecto.
+            scope = []
+            for candidate in cwds:
+                cwd = os.path.normcase(os.path.realpath(candidate))
+                scope += [p["id"] for p in projects
+                          if os.path.normcase(os.path.realpath(p["path"])).startswith(cwd.rstrip(os.sep) + os.sep)
+                          and p["id"] not in scope]
+            if not scope:
+                return finish_empty()
+            msgs = [m for m in req("GET", "/api/inbox?" + urllib.parse.urlencode(
+                {"agent": agent_name, "unread": "true", "limit": 50})) or []
+                if m.get("project_id") in scope or m.get("project_id") is None][:20]
         if not msgs:
             return finish_empty()
-        lines = [f"📬 Mensajes del usuario enviados desde el panel del orquestador para {agent_name} (proyecto {best[0]}):"]
+        lines = [f"📬 Mensajes del usuario enviados desde el panel del orquestador para {agent_name} "
+                 f"({'proyecto' if len(scope) == 1 else 'proyectos'} {', '.join(scope)}):"]
         for m in reversed(msgs):
             ref = f" · tarea {m['task_code'] or '#' + str(m['task_id'])} {m['task_title'] or ''}".rstrip() if m["task_id"] else ""
             lines.append(f"\n[{m['id']}] {KINDS.get(m['kind'], m['kind'])}{ref}")
@@ -231,7 +250,7 @@ def main():
                 server = json.loads(r.read().decode()).get("version", "?")
         except (OSError, ValueError):
             server = "sin conexión"
-        print(f"Spec2Ship AI Orquestor {local_version()} · backend: {server} · código: {APP_DIR}")
+        print(f"Spec2Ship AI Assistant {local_version()} · backend: {server} · código: {APP_DIR}")
         return
     if len(sys.argv) >= 2 and sys.argv[1] in ("update", "open"):
         if os.name == "nt":  # Windows: sin bash
@@ -314,6 +333,12 @@ def main():
     x.add_argument("--status", default="planned"); x.add_argument("--tags", default="")
     x = gs.add_parser("edge"); x.add_argument("source"); x.add_argument("target"); x.add_argument("type")
     x.add_argument("--label", default=""); x.add_argument("-d", "--description", default="")
+
+    ac = sub.add_parser("action"); acs = ac.add_subparsers(dest="action", required=True)
+    x = acs.add_parser("list"); x.add_argument("--source", choices=["all", "local", "repo"], default="all")
+    x = acs.add_parser("run"); x.add_argument("action_id")
+    x.add_argument("--param", action="append", default=[], help="parámetro clave=valor (repetible)")
+    x.add_argument("--confirm", action="store_true", help="(obsoleto) las acciones externas o de repositorio solo se confirman desde el panel")
 
     a = ap.parse_args()
     J = a.json
@@ -457,6 +482,51 @@ def main():
             r = call("POST", "/api/graph/edges", {"source": a.source, "target": a.target, "type": a.type,
                                                    "relation_label": a.label, "description": a.description})
             return out(r, None if J else f"✓ arista {r['source']} -[{r['type']}]-> {r['target']}")
+    if a.cmd == "action":
+        if a.action == "list":
+            q = {"source": a.source}
+            if a.project:
+                q["project_id"] = a.project
+            r = call("GET", "/api/custom-actions?" + urllib.parse.urlencode(q))
+            if J:
+                return out(r)
+            acts = r.get("actions", [])
+            if not acts:
+                print("Sin acciones configuradas.")
+                return
+            for act in acts:
+                src = "repo" if act.get("source") == "repo" else "local"
+                pnames = ",".join(p["name"] for p in act.get("params", []))
+                extra = f"  params=[{pnames}]" if pnames else ""
+                ok = "●" if act.get("available") else "○"
+                print(f"{ok} [{src:<5}] {act['id']:<28} {act['command']} {' '.join(act.get('args', []))}{extra}")
+            for w in r.get("warnings", []):
+                print(f"! aviso ({w['project_id']} {w['file']}): {w['message']}", file=sys.stderr)
+            return
+        if a.action == "run":
+            params = {}
+            for item in a.param:
+                if "=" not in item:
+                    sys.exit(f"✗ Formato de parámetro no válido (usa clave=valor): {item}")
+                k, v = item.split("=", 1)
+                params[k.strip()] = v
+            pid = None if a.action_id.startswith("repo:") else detect_project(a.project, required=False)
+            body = {"project_id": pid, "confirm": bool(a.confirm), "params": params}
+            r = call("POST", f"/api/custom-actions/{urllib.parse.quote(a.action_id, safe=':')}/run", body, timeout=610)
+            if J:
+                out(r)
+                if not r.get("ok"):
+                    sys.exit(r.get("exit_code") or 1)
+                return
+            if r.get("stdout"):
+                print(r["stdout"], end="" if r["stdout"].endswith("\n") else "\n")
+            if r.get("stderr"):
+                print(r["stderr"], file=sys.stderr, end="" if r["stderr"].endswith("\n") else "\n")
+            if r.get("artifact"):
+                print(f"✓ artefacto → {r['artifact']}")
+            if not r.get("ok"):
+                sys.exit(r.get("exit_code") or 1)
+            return
 
 
 if __name__ == "__main__":

@@ -1,7 +1,45 @@
 # Changelog
 
-Todos los cambios relevantes de **Spec2Ship AI Orquestor** se documentan en este archivo.
+Todos los cambios relevantes de **Spec2Ship AI Assistant** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado usa [Semantic Versioning](https://semver.org/).
+
+## [Sin publicar]
+
+### Añadido
+- **Conector «Contrato OpenAPI → tareas»** (MCPs y conectores): compara el contrato de una API —por URL (p. ej. `/v3/api-docs` de springdoc), archivo JSON/YAML o WSO2 API Manager— con el código del proyecto y crea una tarea por etiqueta, con subtareas por capa configurables, para los endpoints que el código aún no usa. Autenticación ninguna, bearer, basic, client credentials o WSO2 (con registro DCR opcional); credenciales en el llavero. Distingue método HTTP, entiende `@RequestMapping` de Spring y plantillas de TS/Dart, reconoce endpoints ya planificados en tareas existentes y no planifica dos veces. Deja un informe en Artefactos.
+- **Plantillas de módulo** (MCPs y conectores › Plantillas de módulo): crean las carpetas y archivos de un módulo nuevo con vista previa y sin sobrescribir nunca. De serie: Flutter Clean Architecture (data/domain/presentation, barrels e inyección con GetIt) y Spring Boot por capas (api, aplicacion, dominio, infraestructura/persistencia y prueba del servicio). Detectan el paquete (pubspec, clase `@SpringBootApplication`) y el componente en monorepos (`backend/`). Las tuyas van en `~/.ai-orchestrator/templates/<id>/` (`template.json` + `files/` con marcadores `{{name}}`, `{{Name}}`, `{{name_snake}}`…).
+- **Marca (v2):** logotipo e isotipo de Spec2Ship AI Assistant —un agente: robot en el centro de una red neuronal— en la barra lateral, el asistente de primer uso, el favicon (versión simple) y los README; archivos y normas de uso en `docs/brand/`.
+- **Varias conexiones de GitLab y GitHub y una por proyecto:** proyectos en distintos servidores (`gitlab.com`, el GitLab de tu empresa…) o con distintas cuentas ya no chocan. Cada proyecto usa la conexión cuyo servidor coincide con su remoto, o la que elijas en Repositorio; cada clave solo va a su servidor. Ajustes › Integraciones muestra qué proyectos usa cada conexión.
+- **Analizadores en subcarpetas:** la detección recorre todo el proyecto (monorepos con `backend/` y `frontend/`, paquetes locales…), sin contar dependencias, pruebas, documentación ni las carpetas de plataforma de Flutter. Varios lenguajes se muestran como «multi».
+- **`orch map` para cualquier lenguaje:** el mapa usa las carpetas y extensiones del analizador detectado (Flutter, JS/TS, Python y los 17 declarativos) y añade la tabla de módulos y dependencias.
+- **Publicación en Basecamp integrada** (`services/basecamp_client.py`): ya no hace falta un script externo; funciona en macOS, Linux y Windows con las credenciales de Ajustes › Integraciones.
+
+### Cambiado
+- Retirados los conectores y acciones de script que dependían de un proyecto concreto (publicación en Basecamp, importador de `TEAM_WORKFLOW.md`, migración, sincronización Swagger y generador de módulos en PowerShell): los sustituyen el cliente de Basecamp integrado, el conector de contrato OpenAPI y las plantillas de módulo.
+- **Nuevo nombre: Spec2Ship AI Assistant** (antes «Spec2Ship AI Orquestor»). El repositorio y la carpeta de datos `~/.ai-orchestrator` no cambian. En Windows el lanzador de arranque automático pasa a llamarse «Spec2Ship AI Assistant.cmd»; el anterior se reconoce y se retira al activar o desactivar.
+- El mapa del proyecto indica `orch -p <id> map` para regenerarse (el `curl` anterior no llevaba token y era rechazado).
+
+### Seguridad
+- **Acciones propias y de repositorio** (revisión de la tarea #727):
+  - Las acciones de `.spec2ship/actions.json` ya no pueden leer secretos del llavero (`secret:`). Se ignoran con un aviso; si las necesitas, cópialas a tus acciones.
+  - Las acciones externas y las de repositorio solo se confirman desde un **navegador emparejado** (#728). La primera vez, el panel te muestra un código de 6 dígitos en una ventana del sistema, o en la terminal si no hay escritorio. Al escribirlo, el navegador recibe una cookie de sesión que el JavaScript no puede leer y que dura 30 días. Un agente tiene la clave Bearer, pero no ve el código ni la cookie, así que `orch action run --confirm` y las cabeceras falsificadas reciben 403. En Ajustes › Conexión puedes desemparejar el navegador o cerrar todas las sesiones.
+  - `GET /api/settings` ya no entrega la clave Bearer a cualquiera cuando hay navegadores emparejados. Los agentes la siguen leyendo de `config.json`.
+  - Lo que se ejecuta es lo que revisaste: si la acción del repositorio cambia entre revisarla y ejecutarla, se rechaza.
+  - Compartir en el repositorio o exportar nunca copia credenciales. Se omiten los valores de variables sensibles y las referencias `secret:`, y se te avisa de cuáles.
+  - Al importar, una acción que lee secretos queda como externa y exige confirmación.
+  - Los parámetros de texto no pueden empezar por «-», para que no se lean como opciones del comando. Para permitirlo, marca el parámetro con `allow_dash`.
+
+### Corregido
+- **Acciones en monorepos:**
+  - Los comandos relativos (`./mvnw`, `./gradlew`) se resuelven en la subcarpeta. Si el archivo no es ejecutable, como ocurre en un clon recién hecho, se lanza con su `#!` o con `sh`.
+  - Los presets y las sugerencias aparecen por componente, por ejemplo `npm-build (frontend)`.
+  - Las asignaciones del `Makefile` (`CC := gcc`) ya no se toman como objetivos.
+  - Se avisa de los ids repetidos.
+- **Scroll en MCPs y conectores, Acciones, Tareas, Ajustes y documentos:** la rueda no desplazaba la página con el cursor encima de una tabla o un bloque de código con scroll horizontal, por ejemplo con el resultado de «Analizar» abierto bajo la nota informativa.
+- **Chat de agentes:** se mantiene pegado al último mensaje aunque el panel cambie de tamaño, y muestra también los mensajes de sus tareas.
+- **Plugin de OpenCode 2.x:** OpenCode 2 rechazaba el plugin del buzón; ahora se genera según la versión instalada y los mensajes se ven en el chat.
+- **Buzón desde la carpeta padre:** una sesión abierta en la carpeta que contiene proyectos registrados recibe sus mensajes.
+- Ejemplos de demostración neutros (sin BLoC ni Flutter).
 
 ## [0.1.0] - 2026-12-01
 

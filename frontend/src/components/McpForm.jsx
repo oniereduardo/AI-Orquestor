@@ -8,7 +8,7 @@ const splitArgs = (text) => (text.trim() ? text.match(/(?:[^\s"]+|"[^"]*")+/g).m
 const joinArgs = (a) => (a ?? []).map((x) => (/\s/.test(x) ? `"${x}"` : x)).join(' ')
 
 /** Alta (server = null) o edición de un conector del registro mcps/mcps.json. */
-export default function McpForm({ server, onClose }) {
+export default function McpForm({ server, onClose, onOpenApi }) {
   const { L } = useT()
   const editing = !!server
   const toast = useToast()
@@ -45,7 +45,7 @@ export default function McpForm({ server, onClose }) {
         <Btn primary type="submit" form="mcp-form" disabled={busy}>{busy ? L('Guardando…', 'Saving…') : editing ? L('Guardar', 'Save') : L('Añadir', 'Add')}</Btn>
       </>}>
       <form id="mcp-form" onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {!editing && <Field group label={L('Tipo', 'Type')}><Seg label={L('Tipo', 'Type')} value={f.type} onChange={set('type')} options={[['stdio', L('Comando local (stdio)', 'Local command (stdio)')], ['http', L('Servidor HTTP', 'HTTP server')]]} /></Field>}
+        {!editing && <Field group label={L('Tipo', 'Type')}><Seg label={L('Tipo', 'Type')} value={f.type} onChange={(v) => (v === 'openapi' ? onOpenApi?.() : set('type')(v))} options={[['stdio', L('Comando local (stdio)', 'Local command (stdio)')], ['http', L('Servidor HTTP', 'HTTP server')], ...(onOpenApi ? [['openapi', L('Contrato OpenAPI → tareas', 'OpenAPI contract → tasks')]] : [])]} /></Field>}
         <Field label={L('Nombre', 'Name')}><input value={f.name} onChange={set('name')} style={inputStyle} /></Field>
         <Field label={L('Descripción', 'Description')}><textarea rows={2} value={f.description} onChange={set('description')} style={{ ...inputStyle, resize: 'vertical' }} /></Field>
         {script && <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>{L('En los scripts externos el comando no se edita desde el panel:', 'External script commands cannot be edited from the dashboard:')} <span className="mono">{server.command} adapters/{server.script}</span></p>}

@@ -35,8 +35,20 @@ export default function Repo({ project, projects, byId, go, setCrumb }) {
 
   const { data: r, error } = useData(sel ? `/api/repo/${sel}` : null, ['repo', 'task'])
   const { data: host, reload: reloadHost } = useData(sel ? `/api/repo/${sel}/hosting` : null, ['repo', 'settings', 'integration'])
+  const { data: ints, reload: reloadInts } = useData('/api/integrations', ['integration'])
   const toast = useToast()
   const [fetching, setFetching] = useState(false)
+  const gitConns = (ints?.integrations ?? []).filter((i) => i.provider)
+
+  // Conexión del proyecto: '' = automática (la que coincide con el servidor del remoto) o una concreta.
+  const chooseConnection = async (value) => {
+    try {
+      await api.patch(`/api/projects/${encodeURIComponent(sel)}`, { repo_connection: value })
+      const c = gitConns.find((x) => x.id === value)
+      toast(L('Conexión del proyecto guardada', 'Project connection saved'), c ? c.name : L('Automática según el remoto', 'Automatic from the remote'))
+      reloadHost(); reloadInts()
+    } catch (e) { toast(L('No se pudo cambiar la conexión', 'Could not change the connection'), e.message, true) }
+  }
 
   const fetchNow = async () => {
     setFetching(true)
@@ -108,6 +120,19 @@ export default function Repo({ project, projects, byId, go, setCrumb }) {
             {r ? `${r.remotes[0]?.url ?? L('sin remoto', 'no remote')} · ${L('última consulta al servidor', 'last fetched')} ${r.last_fetch ? ago(r.last_fetch, Date.now(), lang) : L('sin consultar', 'never')}` : L('cargando…', 'loading…')}
           </span>
         </span>
+        {host && gitConns.length > 0 && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--muted)' }}
+            title={L('Con qué cuenta y servidor se consultan las merge/pull requests y los pipelines de este proyecto', 'Which account and server are used for this project’s merge/pull requests and pipelines')}>
+            {L('Conexión', 'Connection')}
+            <select value={host.repo_connection ?? ''} onChange={(e) => chooseConnection(e.target.value)}
+              style={{ padding: '5px 8px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)', color: 'var(--fg)', fontSize: 12, maxWidth: 260 }}>
+              <option value="">{L('Automática', 'Automatic')}{!host.repo_connection ? ` · ${host.connection?.name ?? L('ninguna coincide', 'none matches')}` : ''}</option>
+              {gitConns.map((c) => (
+                <option key={c.id} value={c.id}>{c.name} · {c.host || c.url}{c.configured ? '' : L(' (sin clave)', ' (no token)')}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {pm && host?.web_url && (
           <a className="hv" href={host.web_url} target="_blank" rel="noreferrer" style={{ padding: '6px 12px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12.5, textDecoration: 'none', color: 'var(--fg)' }}>
             {en ? pm.openEn : pm.openEs}
@@ -197,7 +222,19 @@ function HostingPanel({ host, pm, isInvalidKey, card, H, empty, go, onRefresh })
     return (
       <div style={{ ...card, borderStyle: 'dashed' }}>
         <H>{pm.name}</H>
-        <span style={{ fontWeight: 600, fontSize: 13 }}>{L(`Para ver las ${prTitle.toLowerCase()} y los ${pipeTitle.toLowerCase()}, conecta ${pm.name}`, `Connect ${pm.name} to view ${prTitle.toLowerCase()} and ${pipeTitle.toLowerCase()}`)}</span>
+        <span style={{ fontWeight: 600, fontSize: 13 }}>
+          {host.missing_host
+            ? L(`No hay ninguna conexión de ${pm.name} para ${host.missing_host}`, `There is no ${pm.name} connection for ${host.missing_host}`)
+            : host.connection && !host.connection.primary
+              ? L(`La conexión «${host.connection.name}» no tiene clave`, `The “${host.connection.name}” connection has no token`)
+              : L(`Para ver las ${prTitle.toLowerCase()} y los ${pipeTitle.toLowerCase()}, conecta ${pm.name}`, `Connect ${pm.name} to view ${prTitle.toLowerCase()} and ${pipeTitle.toLowerCase()}`)}
+        </span>
+        {host.missing_host && (
+          <span style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
+            {L(`Añade en Integraciones «Otra conexión de ${pm.name}» con la dirección https://${host.missing_host} y su clave; este proyecto la usará automáticamente.`,
+              `In Integrations, add “Another ${pm.name} connection” with https://${host.missing_host} and its token; this project will use it automatically.`)}
+          </span>
+        )}
         <span style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>{L('Usamos una clave de solo lectura guardada únicamente en este equipo.', 'Uses a read-only token stored locally on this machine.')}</span>
         <button type="button" className="btnp" onClick={() => go('settings', 'integrations')} style={{ alignSelf: 'flex-start', padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12.5 }}>
           {L('Configurar', 'Configure')}

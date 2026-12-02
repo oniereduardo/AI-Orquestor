@@ -127,6 +127,13 @@ def _status(server: dict) -> tuple[str, str]:
         if not shutil.which(server["command"]):
             return "inactive", f"No se encuentra '{server['command']}' en PATH"
         return "active", "Script y runtime disponibles"
+    if t == "openapi":
+        src = server.get("source") or {}
+        if not server.get("project_id"):
+            return "inactive", "Sin proyecto"
+        if src.get("kind") == "file":
+            return "active", "Contrato desde archivo"
+        return "active", "Contrato desde WSO2" if src.get("kind") == "wso2" else "Contrato desde URL"
     return "inactive", "Tipo desconocido"
 
 
@@ -192,6 +199,8 @@ def _backup(reg: dict) -> None:
 
 def _check_fields(server: dict, changes: dict) -> None:
     """Desde el panel no se cambia lo que ejecutan los scripts externos ni la URL de servidores con credenciales."""
+    if server["type"] == "openapi" and {"command", "args", "url"} & changes.keys():
+        raise HTTPException(400, "Este conector se configura en su propio formulario (/api/openapi)")
     if server["type"] == "external-script" and {"command", "args", "url"} & changes.keys():
         raise HTTPException(403, "En los scripts externos solo se editan nombre, descripción y etiquetas")
     if server["type"] in ("http", "sse") and server.get("secret_source") and "url" in changes:
@@ -240,10 +249,13 @@ def create_mcp(body: McpNew):
 
 @router.delete("/{mcp_id}")
 def delete_mcp(mcp_id: str):
-    reg, _ = _find(mcp_id)
+    reg, server = _find(mcp_id)
     _backup(reg)
     reg["servers"] = [x for x in reg["servers"] if x["id"] != mcp_id]
     _save_registry(reg)
+    if server.get("type") == "openapi":
+        from ..services import openapi_sync
+        openapi_sync.forget(mcp_id)  # sus secretos salen del llavero
     publish("mcp.deleted", {"id": mcp_id})
     return {"deleted": mcp_id, "backup": str(MCPS_REGISTRY.with_suffix(".json.bak"))}
 
@@ -393,6 +405,16 @@ def run_mcp(mcp_id: str, body: McpRun):
         result = probe_stdio(server, min(body.timeout, 30))
     elif t in ("http", "sse"):
         result = probe_http(server, min(body.timeout, 30))
+    elif t == "openapi":  # «Probar» = analizar el contrato sin crear tareas
+        from .openapi import PreviewIn, preview
+        try:
+            out = preview(mcp_id, PreviewIn())
+            c = out["counts"]
+            result = {"ok": True, "api": out["api"], "counts": c, "stdout":
+                      f"{out['api']['title']}: {c['total']} endpoints · {c['implemented']} implementados · "
+                      f"{c['planned']} planificados · {c['missing']} pendientes"}
+        except HTTPException as e:
+            result = {"ok": False, "error": e.detail}
     else:
         raise HTTPException(400, f"Tipo no ejecutable: {t}")
     result.update(id=mcp_id, type=t, at=now())

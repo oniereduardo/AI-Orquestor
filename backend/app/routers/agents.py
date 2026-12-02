@@ -328,12 +328,15 @@ def inbox(agent: str = USER, unread: bool = True, project_id: Optional[str] = No
 
 
 @router.get("/messages")
-def conversation(agent: str, limit: int = 30):
-    """Conversación general (sin tarea) entre el usuario y un agente."""
+def conversation(agent: str, limit: int = 50, include_tasks: bool = True):
+    """Conversación entre el usuario y un agente: la general y, salvo include_tasks=false, también la de sus tareas
+    (cada mensaje lleva task_code/task_title para identificarla)."""
+    where = "(m.sender=? AND m.recipient=?) OR (m.sender=? AND m.recipient IN (?, '*'))"
     with get_conn() as conn:
         return list(reversed(rows(conn.execute(
-            "SELECT * FROM messages WHERE task_id IS NULL AND ((sender=? AND recipient=?) OR (sender=? AND recipient IN (?, '*'))) "
-            "ORDER BY created_at DESC, id DESC LIMIT ?", (agent, USER, USER, agent, limit)))))
+            "SELECT m.*, t.code task_code, t.title task_title FROM messages m LEFT JOIN tasks t ON t.id=m.task_id "
+            f"WHERE ({where})" + ("" if include_tasks else " AND m.task_id IS NULL") +
+            " ORDER BY m.created_at DESC, m.id DESC LIMIT ?", (agent, USER, USER, agent, limit)))))
 
 
 class ReadIn(BaseModel):

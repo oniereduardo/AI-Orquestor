@@ -6,6 +6,7 @@ import { ago, home } from '../lib/util'
 import { useT } from '../lib/i18n'
 import AnalyzersSection from '../components/AnalyzersSection'
 import { useConfirm } from '../components/Confirm'
+import { PairBrowser, usePanelSession } from '../components/PairBrowser'
 import Icon from '../components/Icons'
 import InfoNote from '../components/InfoNote'
 import ConnectorModal from '../components/ConnectorModal'
@@ -120,7 +121,8 @@ export default function Settings({ allProjects, setCrumb, openOnboarding, theme,
 
 function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
   const { L } = useT()
-  const { settings: s, update, regenToken } = useSettings()
+  const { settings: s, update, regenToken, reload } = useSettings()
+  const session = usePanelSession()
   const live = useLive()
   const toast = useToast()
   const confirm = useConfirm()
@@ -159,7 +161,20 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
   }
 
   const token = s.token ?? ''
-  const tokenShown = showToken ? token : token ? `${token.slice(0, 9)}••••••••••••${token.slice(-4)}` : '—'
+  const tokenShown = showToken ? token : token ? `${token.slice(0, 9)}••••••••••••${token.slice(-4)}` : session.sessions ? L('oculta · empareja este navegador o léela en config.json', 'hidden · pair this browser or read it in config.json') : '—'
+  const unpair = async () => {
+    try { await api.del('/api/panel/session'); session.reload(); reload?.(); toast(L('Navegador desemparejado', 'Browser unpaired'), L('ya no puede confirmar acciones', 'it can no longer confirm actions')) } catch (e) { toast(L('No se pudo desemparejar', 'Could not unpair'), e.message, true) }
+  }
+  const revokeAll = async () => {
+    const ok = await confirm({
+      always: true, danger: true, ok: L('Cerrar sesiones', 'Revoke sessions'),
+      title: L('¿Cerrar todas las sesiones del panel?', 'Revoke all panel sessions?'),
+      detail: L('Todos los navegadores, también este, tendrán que emparejarse otra vez para confirmar acciones.', 'Every browser, this one included, will have to pair again to confirm actions.'),
+      prefix: 'POST', command: '/api/panel/sessions/revoke',
+    })
+    if (!ok) return
+    try { const r = await api.post('/api/panel/sessions/revoke'); session.reload(); reload?.(); toast(L('Sesiones cerradas', 'Sessions revoked'), String(r.revoked)) } catch (e) { toast(L('No se pudieron cerrar', 'Could not revoke'), e.message, true) }
+  }
   const hidden = new Set(s.hidden_projects ?? [])
   const offline = !!live.offline
   const transportLabel = live.transport === 'sse' ? 'SSE' : `polling ${live.pollS} s`
@@ -188,6 +203,19 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
             <button type="button" className="hv" onClick={() => setShowToken((v) => !v)} style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{showToken ? L('Ocultar', 'Hide') : L('Mostrar', 'Show')}</button>
             <button type="button" className="hv" onClick={() => { try { navigator.clipboard.writeText(token) } catch { /* */ } toast(L('Clave copiada', 'Key copied'), L('portapapeles', 'clipboard')) }} style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{L('Copiar', 'Copy')}</button>
             <button type="button" className="hv" onClick={onRegen} style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>{L('Regenerar', 'Regenerate')}</button>
+          </div>
+        </CardRow>
+        <CardRow title={L('Este navegador', 'This browser')} sub={session.paired
+          ? L(`Emparejado: puede confirmar acciones externas y del repositorio. La sesión dura ${session.days} días.`, `Paired: it can confirm external and repository actions. The session lasts ${session.days} days.`)
+          : L('Sin emparejar: no puede confirmar acciones externas ni del repositorio. Los agentes nunca pueden.', 'Not paired: it cannot confirm external or repository actions. Agents never can.')}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {session.paired ? (
+              <>
+                <span className="mono" style={{ fontSize: 11, padding: '4px 9px', borderRadius: 999, border: '1px solid rgba(47,182,124,.4)', color: '#2FB67C' }}>✓ {L('Emparejado', 'Paired')}</span>
+                <button type="button" className="hv" onClick={unpair} style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{L('Desemparejar', 'Unpair')}</button>
+              </>
+            ) : <PairBrowser intro={false} onPaired={session.reload} />}
+            {session.sessions > 0 && <button type="button" className="hv" onClick={revokeAll} style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>{L(`Cerrar todas (${session.sessions})`, `Revoke all (${session.sessions})`)}</button>}
           </div>
         </CardRow>
         <CardRow title={L('Actualización en vivo', 'Live updates')} sub={L('Al instante (SSE) recibe los cambios sin esperar; periódico es el respaldo.', 'Instant (SSE) receives changes immediately; periodic polling is the fallback.')}>
@@ -444,6 +472,21 @@ function IntegrationsSection() {
             onRemove={removeOne}
           />
         ))}
+        {data && (
+          <div style={{ padding: '12px 18px', borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, color: 'var(--muted)', flex: 1, minWidth: 240, lineHeight: 1.5 }}>
+              {L('¿Proyectos en otro servidor o con otra cuenta? Añade otra conexión. Cada proyecto usa la que coincide con su remoto, o la que elijas en Repositorio.',
+                'Projects on another server or account? Add another connection. Each project uses the one matching its remote, or the one you pick in Repository.')}
+            </span>
+            {[['gitlab', 'GitLab', 'https://gitlab.ejemplo.com'], ['github', 'GitHub', 'https://api.github.com']].map(([provider, label, example]) => (
+              <button key={provider} type="button" className="hv"
+                onClick={() => setModal({ id: '', provider, primary: false, name: '', url: '', url_example: example, configured: false, store: data.store, keys: [], fields: ['name', 'url', 'token'] })}
+                style={{ padding: '6px 11px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+                + {L(`Otra conexión de ${label}`, `Another ${label} connection`)}
+              </button>
+            ))}
+          </div>
+        )}
       </Card>
 
       {modal && <ConnectorModal item={modal} onClose={() => setModal(null)} onSaved={reload} />}
@@ -745,7 +788,7 @@ function SystemSection() {
 
       <Card>
         <CardHead title={L('Arranque y versión', 'Startup and version')}
-          right={data && <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>Spec2Ship AI Orquestor {data.version}</span>} />
+          right={data && <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>Spec2Ship AI Assistant {data.version}</span>} />
         <CardRow title={L('Arrancar al iniciar sesión', 'Start when I log in')}
           sub={auto && !auto.supported
             ? L(`No disponible en ${auto.os}.`, `Not available on ${auto.os}.`)
@@ -763,7 +806,7 @@ function SystemSection() {
 
       <Card>
         <CardHead title={L('Entrega automática por agente', 'Automatic delivery per agent')} sub={L('Antes de tocar un archivo se guarda una copia .orch-bak.', 'A .orch-bak backup is saved before modifying any file.')} />
-        <div style={{ overflowX: 'auto' }}>
+        <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto' }}>
           <div style={{ minWidth: 680 }}>
             <div className="mono" style={{ display: 'grid', gridTemplateColumns: '140px 100px minmax(170px, 1fr) 105px 210px', gap: 12, padding: '9px 18px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
               <span>{L('Agente', 'Agent')}</span><span>{L('Entrega', 'Delivery')}</span><span>{L('Archivo', 'File')}</span><span>{L('Estado', 'Status')}</span><span />
@@ -803,7 +846,7 @@ function SystemSection() {
         <CardHead title={L('Indicaciones del orquestador por agente', 'Orchestrator instructions per agent')}
           sub={L('Un bloque en el archivo global de instrucciones de cada agente que le dice dónde están las reglas y cómo informar. El resto del archivo no se toca y antes se guarda una copia .orch-bak.',
             'A block in each agent\'s global instructions file telling it where the rules are and how to report. The rest of the file is not touched and a .orch-bak backup is saved first.')} />
-        <div style={{ overflowX: 'auto' }}>
+        <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto' }}>
           <div style={{ minWidth: 620 }}>
             {(data?.agents ?? []).map((a, i, arr) => {
               const st = a.instructions

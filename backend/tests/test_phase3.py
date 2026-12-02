@@ -21,9 +21,6 @@ def test_integrations_lifecycle(client):
 
 
 def test_basecamp_credentials_and_test(client, tmp_path, monkeypatch):
-    fake_script = tmp_path / "basecamp_tareas.py"
-    fake_script.write_text("# dummy\n", encoding="utf-8")
-    monkeypatch.setattr(bc_router, "_script", lambda: fake_script)
     client.put("/api/integrations/basecamp", json={"account_id": 123, "client_id": "cid", "client_secret": "csec", "refresh_token": "rt"})
     try:
         item = next(i for i in client.get("/api/integrations").json()["integrations"] if i["id"] == "basecamp")
@@ -37,15 +34,16 @@ def test_basecamp_credentials_and_test(client, tmp_path, monkeypatch):
         t = client.post("/api/integrations/basecamp/test").json()
         assert t["status"] == "ok" and t["last_test"]["detail"] == "Conectado como Persona de prueba"
         assert calls[1] == "https://3.basecampapi.com/123/my/profile.json"
-        # el script recibe las credenciales por entorno (no por argumentos)
-        seen = {}
-
-        class P:
-            returncode, stdout, stderr = 0, "VISTA PREVIA", ""
-        monkeypatch.setattr(bc_router.subprocess, "run", lambda cmd, **kw: (seen.update(cmd=cmd, env=kw.get("env")), P())[1])
+        # la publicación la hace el backend con las credenciales guardadas (sin script ni argumentos con secretos)
+        from app.services import basecamp_client
+        from test_basecamp_client import FakeBasecamp
+        fake = FakeBasecamp()
+        monkeypatch.setattr(basecamp_client.urllib.request, "urlopen", fake)
         body = {"project_id": 1, "todoset_id": 2, "listas": [{"nombre": "G", "tareas": [{"titulo": "t", "dias": 1}]}]}
-        assert client.post("/api/basecamp/run", json=body).json()["ok"]
-        assert seen["env"]["BC_CLIENT_SECRET"] == "csec" and "csec" not in " ".join(seen["cmd"])
+        r = client.post("/api/basecamp/run", json=body)
+        assert r.json()["ok"] and "csec" not in r.text
+        token_req = fake.calls[0]
+        assert "launchpad" in token_req[1] and "https://3.basecampapi.com/123/my/profile.json" == fake.calls[1][1]
     finally:
         client.delete("/api/integrations/basecamp")
 
@@ -125,9 +123,6 @@ def test_integration_keys_status_never_expose_values(client):
 
 
 def test_removing_basecamp_also_drops_legacy_credentials(client, tmp_path, monkeypatch):
-    fake_script = tmp_path / "basecamp_tareas.py"
-    fake_script.write_text("# dummy\n", encoding="utf-8")
-    monkeypatch.setattr(bc_router, "_script", lambda: fake_script)
     legacy = {"client_id": "old-id", "client_secret": "old-secret", "refresh_token": "old-rt"}
     deleted = []
     monkeypatch.setattr(integrations, "_legacy_keychain", lambda k: "" if deleted else legacy[k])

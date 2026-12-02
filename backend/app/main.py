@@ -1,4 +1,4 @@
-"""Spec2Ship AI Orquestor — API local (solo 127.0.0.1; escrituras con token Bearer y X-Orchestrator-Client)."""
+"""Spec2Ship AI Assistant — API local (solo 127.0.0.1; escrituras con token Bearer y X-Orchestrator-Client)."""
 import asyncio
 from contextlib import asynccontextmanager
 
@@ -12,7 +12,7 @@ from . import events, settings
 from .config import APP_ROOT, CORS_ORIGINS, DB_PATH, ORCH_ROOT, app_version
 from .db import init_db, now
 from .errors_i18n import localize
-from .routers import actions, agents, artifacts, backup, dashboard, docs, graph, mcps, onboarding, projects, repo, skills, tasks, basecamp, search, trash, system, custom_actions, integrations, analyzers
+from .routers import actions, agents, artifacts, backup, dashboard, docs, graph, mcps, onboarding, projects, repo, skills, tasks, basecamp, search, trash, system, custom_actions, integrations, analyzers, openapi, templates, panel
 from .routers import settings as settings_router
 from .security import LocalOnlyMiddleware
 
@@ -33,7 +33,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Spec2Ship AI Orquestor", version=app_version(), lifespan=lifespan,
+app = FastAPI(title="Spec2Ship AI Assistant", version=app_version(), lifespan=lifespan,
               description="Estado, reglas, skills, MCPs y grafo de conocimiento del orquestador multi-agente.")
 
 
@@ -48,10 +48,10 @@ async def localized_http_error(request: Request, exc: StarletteHTTPException):
 app.add_middleware(LocalOnlyMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
                    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
-                   allow_methods=["*"],
+                   allow_methods=["*"], allow_credentials=True,
                    allow_headers=["Content-Type", "Authorization", "X-Orchestrator-Client", "X-Orchestrator-Agent", "X-Orchestrator-Lang"])
 
-for r in (projects, tasks, docs, skills, mcps, actions, graph, settings_router, onboarding, artifacts, dashboard, agents, repo, basecamp, search, trash, backup, system, custom_actions, integrations, analyzers):
+for r in (projects, tasks, docs, skills, mcps, actions, graph, settings_router, onboarding, artifacts, dashboard, agents, repo, basecamp, search, trash, backup, system, custom_actions, integrations, analyzers, openapi, templates, panel):
     app.include_router(r.router)
 
 

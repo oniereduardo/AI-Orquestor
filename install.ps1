@@ -1,4 +1,4 @@
-﻿# Instalador de Spec2Ship AI Orquestor para Windows (PowerShell 5.1 o superior).
+﻿# Instalador de Spec2Ship AI Assistant para Windows (PowerShell 5.1 o superior).
 #
 #   irm https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.ps1 | iex
 #
@@ -15,7 +15,7 @@ $App    = Join-Path $Root 'app'
 function Fail($msg) { Write-Host "✗ $msg" -ForegroundColor Red; exit 1 }
 function Need($cmd, $hint) { if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { Fail "Falta $cmd. $hint" } }
 
-Write-Host "🛰  Instalando Spec2Ship AI Orquestor en $Root"
+Write-Host "🛰  Instalando Spec2Ship AI Assistant en $Root"
 
 # --- Requisitos -------------------------------------------------------------
 Need git 'Instálalo desde https://git-scm.com'
@@ -87,7 +87,7 @@ if (-not ($UserPath -split ';' | Where-Object { $_ -eq $Bin })) {
   Write-Host "→ Añadido $Bin al PATH del usuario (abre una terminal nueva para usar «orch»)."
 }
 
-Write-Host "✓ Spec2Ship AI Orquestor $(Get-Content (Join-Path $App 'VERSION')) instalado"
+Write-Host "✓ Spec2Ship AI Assistant $(Get-Content (Join-Path $App 'VERSION')) instalado"
 Write-Host "  Código: $App"
 Write-Host "  Datos:  $Root"
 

@@ -292,7 +292,7 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
   useEffect(() => { setChangedAnalyzer(null) }, [sel])
 
   const { list: analyzerList, labels: apiLabels } = useAnalyzers()
-  const analyzerLabels = { ...apiLabels, manual: L('sin analizador', 'no analyzer') }
+  const analyzerLabels = { ...apiLabels, manual: L('sin analizador', 'no analyzer'), multi: L('varias tecnologías en subcarpetas', 'several technologies in subfolders') }
 
   let insp
   let projMeta = null
@@ -396,7 +396,7 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
           const noAn = curAn === 'manual' || (curAn === 'auto' && det === 'manual')
           const opts = [
             ['auto', det === 'manual' ? L('Automático (sin analizador)', 'Automatic (no analyzer)') : L(`Automático (detectado: ${analyzerLabels[det] ?? det})`, `Automatic (detected: ${analyzerLabels[det] ?? det})`)],
-            ...[...new Set([det, curAn])].filter((x) => x && x !== 'auto' && x !== 'manual').map((x) => [x, analyzerLabels[x] ?? x]),
+            ...[...new Set([det, curAn])].filter((x) => x && x !== 'auto' && x !== 'manual' && x !== 'multi').map((x) => [x, analyzerLabels[x] ?? x]),
             ['manual', 'Manual'],
           ]
           return (

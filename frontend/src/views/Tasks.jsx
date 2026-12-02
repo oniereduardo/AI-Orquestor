@@ -213,7 +213,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
           <button className="hv" onClick={clearFilters} style={{ padding: '6px 12px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12.5 }}>{L('Limpiar filtros', 'Clear filters')}</button>
         </div>
       ) : mode === 'kanban' ? (
-        <div style={{ overflowX: 'auto', paddingBottom: 4 }}>
+        <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto', paddingBottom: 4 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(250px, 1fr))', gap: 12, minWidth: 1040, alignItems: 'start' }}>
             {columns.map((col) => (
               <div key={col.id} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(e, col)} style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, display: 'flex', flexDirection: 'column', minHeight: 420 }}>
@@ -257,7 +257,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
           </div>
         </div>
       ) : (
-        <div style={{ overflowX: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
+        <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
           <div style={{ minWidth: 900 }}>
             <div className="mono" style={{ display: 'grid', gridTemplateColumns: listCols, gap: 12, padding: '9px 14px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)', alignItems: 'center' }}>
               {selecting && <input type="checkbox" aria-label={L('Seleccionar todas', 'Select all')} checked={tasks.length > 0 && visibleSelectedIds.length === tasks.length} onChange={(e) => (e.target.checked ? selectAllVisible() : clearSelection())} style={{ accentColor: 'var(--acc)' }} />}

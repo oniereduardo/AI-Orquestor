@@ -1,6 +1,7 @@
 import { getCurrentLang } from './i18n'
 
-// Cliente del backend local. Las escrituras llevan X-Orchestrator-Client y el token Bearer de config.json.
+// Cliente del backend local. Las escrituras llevan X-Orchestrator-Client y el token Bearer de config.json, o la cookie
+// HttpOnly de un navegador emparejado (components/PairBrowser.jsx), que también se envía si el backend está en otro puerto.
 let token = ''
 export function setToken(t) { token = t || '' }
 
@@ -23,7 +24,7 @@ async function request(method, path, body) {
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   let res
   try {
-    res = await fetch(`${baseUrl()}${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined })
+    res = await fetch(`${baseUrl()}${path}`, { method, headers, credentials: 'include', body: body !== undefined ? JSON.stringify(body) : undefined })
   } catch {
     throw new OfflineError(getCurrentLang() === 'en' ? 'No connection to the orchestrator' : 'Sin conexión con el orquestador')
   }

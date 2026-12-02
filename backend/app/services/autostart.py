@@ -2,7 +2,7 @@
 
 - macOS:   ~/Library/LaunchAgents/com.ai-orchestrator.backend.plist (launchd, RunAtLoad).
 - Linux:   ~/.config/systemd/user/ai-orchestrator.service (systemctl --user enable).
-- Windows: «AI Orchestrator.cmd» en la carpeta Inicio del usuario (ejecuta start.ps1 oculto).
+- Windows: «Spec2Ship AI Assistant.cmd» en la carpeta Inicio del usuario (ejecuta start.ps1 oculto).
 
 Activarlo no arranca un segundo backend ahora: surte efecto en el próximo inicio de sesión.
 """
@@ -32,9 +32,18 @@ def target() -> Path | None:
     if s == "Linux":
         return _home() / ".config" / "systemd" / "user" / "ai-orchestrator.service"
     if s == "Windows":
-        appdata = os.environ.get("APPDATA") or str(_home() / "AppData" / "Roaming")
-        return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "AI Orchestrator.cmd"
+        return _startup() / "Spec2Ship AI Assistant.cmd"
     return None
+
+
+def _startup() -> Path:
+    appdata = os.environ.get("APPDATA") or str(_home() / "AppData" / "Roaming")
+    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+
+
+def _legacy() -> list[Path]:
+    """Lanzadores con el nombre anterior del producto (se reconocen y se retiran al activar/desactivar)."""
+    return [_startup() / "AI Orchestrator.cmd"] if system() == "Windows" else []
 
 
 def _uvicorn() -> Path:
@@ -53,7 +62,7 @@ def render() -> str:
         args = "".join(f"\n    <string>{escape(a)}</string>" for a in _args())
         return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Creado por Spec2Ship AI Orquestor: arranca el backend al iniciar sesión. Se quita desde Ajustes › Sistema. -->
+<!-- Creado por Spec2Ship AI Assistant: arranca el backend al iniciar sesión. Se quita desde Ajustes › Sistema. -->
 <plist version="1.0">
 <dict>
   <key>Label</key>
@@ -81,9 +90,9 @@ def render() -> str:
 """
     if s == "Linux":
         cmd = " ".join(f'"{a}"' if " " in a else a for a in _args())
-        return f"""# Creado por Spec2Ship AI Orquestor: arranca el backend al iniciar sesión. Se quita desde Ajustes › Sistema.
+        return f"""# Creado por Spec2Ship AI Assistant: arranca el backend al iniciar sesión. Se quita desde Ajustes › Sistema.
 [Unit]
-Description=Spec2Ship AI Orquestor (backend local)
+Description=Spec2Ship AI Assistant (backend local)
 
 [Service]
 WorkingDirectory={APP_ROOT / "backend"}
@@ -97,7 +106,7 @@ StandardError=append:{logs / "backend.log"}
 WantedBy=default.target
 """
     if s == "Windows":
-        return ("@echo off\r\nrem Creado por Spec2Ship AI Orquestor: arranca el backend al iniciar sesión.\r\n"
+        return ("@echo off\r\nrem Creado por Spec2Ship AI Assistant: arranca el backend al iniciar sesión.\r\n"
                 f'set "ORCH_ROOT={ORCH_ROOT}"\r\n'
                 f'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{APP_ROOT / "start.ps1"}"\r\n')
     raise ValueError(f"El arranque automático no está disponible en {s}")
@@ -113,7 +122,7 @@ def _run(cmd: list[str]) -> None:
 
 def status() -> dict:
     p = target()
-    return {"supported": p is not None, "enabled": bool(p and p.exists()), "file": str(p) if p else None,
+    return {"supported": p is not None, "enabled": bool(p and (p.exists() or any(x.exists() for x in _legacy()))), "file": str(p) if p else None,
             "os": {"Darwin": "macOS", "Linux": "Linux", "Windows": "Windows"}.get(system(), system())}
 
 
@@ -124,6 +133,8 @@ def enable() -> dict:
     (ORCH_ROOT / "logs").mkdir(parents=True, exist_ok=True)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(render(), encoding="utf-8")
+    for old in _legacy():
+        old.unlink(missing_ok=True)
     if system() == "Linux":
         _run(["systemctl", "--user", "daemon-reload"])
         _run(["systemctl", "--user", "enable", p.name])
@@ -136,8 +147,8 @@ def disable() -> dict:
         raise ValueError(f"El arranque automático no está disponible en {system()}")
     if system() == "Linux":
         _run(["systemctl", "--user", "disable", p.name])
-    if p.exists():
-        p.unlink()
+    for f in (p, *_legacy()):
+        f.unlink(missing_ok=True)
     if system() == "Linux":
         _run(["systemctl", "--user", "daemon-reload"])
     return status()

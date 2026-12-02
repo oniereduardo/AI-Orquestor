@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Logo } from './Brand'
 import { useAnalyzers } from '../lib/analyzers'
 import { api } from '../lib/api'
 import { useToast } from '../lib/live'
@@ -72,7 +73,7 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
     } catch (e) { toast(L('No se pudo cambiar', 'Could not update'), e.message, true) } finally { setAutoBusy(false) }
   }
   const { list: analyzerList, labels: apiLabels } = useAnalyzers()
-  const analyzerLabels = { ...apiLabels, manual: L('ninguno', 'none') }
+  const analyzerLabels = { ...apiLabels, manual: L('ninguno', 'none'), multi: L('varios (subcarpetas)', 'several (subfolders)') }
 
   const refreshAgents = () => api.get('/api/agents/config').then((r) => setAgentsCfg(r.agents ?? [])).catch(() => {})
   const refreshIntegrations = () => api.get('/api/integrations').then((r) => setIntegrations(r.integrations ?? [])).catch(() => {})
@@ -193,12 +194,7 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
       <div role="dialog" aria-modal="true" aria-label={L('Asistente de configuración inicial', 'Setup wizard')} style={{ flex: 1, display: 'flex', flexDirection: 'column', maxWidth: 1040, width: '100%', margin: '0 auto', padding: '18px 24px 28px', gap: 18 }}>
         {/* Barra superior */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', paddingBottom: 14, borderBottom: '1px solid var(--line)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ width: 30, height: 30, borderRadius: 8, display: 'grid', placeItems: 'center', background: 'rgba(124,124,240,.16)', color: 'var(--acc)' }}>
-              <Icon name="hex" size={16} stroke={2} />
-            </span>
-            <span style={{ fontWeight: 600, fontSize: 14.5 }}>Mission Control</span>
-          </div>
+          <span title="Spec2Ship AI Assistant"><Logo size={28} /></span>
 
           <div style={{ flex: 1, minWidth: 260, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5 }}>

@@ -1,6 +1,6 @@
 # Avisos de terceros
 
-Spec2Ship AI Orquestor (licencia GNU GPLv3, ver `LICENSE`) incluye, en `defaults/skills/`, habilidades de terceros distribuidas con licencia MIT (compatible con GPLv3).
+Spec2Ship AI Assistant (licencia GNU GPLv3, ver `LICENSE`) incluye, en `defaults/skills/`, habilidades de terceros distribuidas con licencia MIT (compatible con GPLv3).
 Se conservan sin cambios salvo donde se indica.
 
 | Habilidades | Origen | Licencia |

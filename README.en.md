@@ -1,4 +1,4 @@
-# Spec2Ship AI Orquestor
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/spec2ship-logo-dark.svg"><img alt="Spec2Ship AI Assistant" src="docs/brand/spec2ship-logo-light.svg" width="295"></picture></h1>
 
 > [Leer en español](README.md) · [Getting Started Guide (EN)](docs/getting-started.en.md) · [Guía de inicio (ES)](docs/getting-started.es.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [License (GPLv3)](LICENSE)
 
@@ -52,7 +52,19 @@ Optional and disabled by default (**Settings › System** or last onboarding ste
 
 ## Starter content
 
-On first start, the backend seeds missing files in your data folder from `defaults/`: protocol and role notes (`core-rules/`), 11 generic skills (`skills/`), `ORCHESTRATOR.md`, and an empty MCP registry. Existing files are never overwritten. Third-party skills are distributed under the MIT license — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+On first start, the backend seeds missing files in your data folder from `defaults/`: protocol and role notes (`core-rules/`), 11 generic skills (`skills/`), 2 module templates (`templates/`: Flutter Clean Architecture and layered Spring Boot), `ORCHESTRATOR.md`, and an empty MCP registry. Existing files are never overwritten. Third-party skills are distributed under the MIT license — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Module templates
+
+From **MCPs & connectors › Module templates**, you can scaffold folders and files for a new module with a live preview and without ever overwriting existing files. Built-in templates cover **Flutter Clean Architecture** (`data`/`domain`/`presentation`, barrel `index.dart` files, and GetIt DI) and **layered Spring Boot** (`api`, `aplicacion`, `dominio`, `infraestructura/persistencia`, and service test), auto-detecting package names and monorepo targets. Add your own templates in `~/.ai-orchestrator/templates/<id>/` (`template.json` + `files/`). API: `GET /api/templates` · `GET /api/templates/{id}/targets?project_id=` · `POST /api/templates/{id}/preview` · `POST /api/templates/{id}/generate`.
+
+## Custom & repository actions
+
+From **Actions**, teams can create reusable shell-free commands (`~/.ai-orchestrator/actions/actions.json`) or version them inside any repository in `<repo>/.spec2ship/actions.json`:
+
+- Supports typed runtime parameters (`{param:<name>}` — text, select, boolean flag), project-relative `subdir` (monorepos), optional `env` variables with keychain references (`secret:<key>`), stack presets + automatic `package.json` / `Makefile` script suggestions, and JSON import/export.
+- Repository actions and external actions always require explicit confirmation showing the resolved command before execution.
+- Available from the CLI and agents via `orch action list` and `orch action run <id> [--param k=v ...] [--confirm]`.
 
 ## Secrets
 

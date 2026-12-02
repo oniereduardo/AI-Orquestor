@@ -78,7 +78,7 @@ def migrate() -> list[str]:
     if not _keyring():
         return moved
     cfg = settings.load()
-    for key in settings.SECRET_KEYS:
+    for key in [k for k in cfg if settings.is_secret(k)]:
         if cfg.get(key) and put(key, cfg[key]) == "keyring":
             moved.append(key)
     return moved

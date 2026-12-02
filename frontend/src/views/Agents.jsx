@@ -216,12 +216,13 @@ function AgentChatPane({ agent: a, onClose, onInstallHook }) {
       )}
       <Chat
         fill
+        showTask
         messages={conv}
         onSend={send}
         defaultRecipient={a.name}
         submitLabel={isNoInbox ? L('Guardar nota', 'Save note') : L('Enviar', 'Send')}
         placeholder={isNoInbox ? L(`Escribe una nota sobre ${a.name}…`, `Write a note about ${a.name}…`) : L(`Escribe a ${a.name}…`, `Message ${a.name}…`)}
-        emptyText={isNoInbox ? L(`${a.name} no tiene buzón configurado. Puedes guardar notas locales aquí.`, `${a.name} has no inbox configured. You can save local notes here.`) : L(`Instrucciones generales para ${a.name}, sin tarea concreta.`, `General instructions for ${a.name}, outside a specific task.`)}
+        emptyText={isNoInbox ? L(`${a.name} no tiene buzón configurado. Puedes guardar notas locales aquí.`, `${a.name} has no inbox configured. You can save local notes here.`) : L(`Aquí verás tu conversación con ${a.name}: tus instrucciones generales y los mensajes de sus tareas.`, `Your conversation with ${a.name}: general instructions and messages about its tasks.`)}
       />
     </>
   )

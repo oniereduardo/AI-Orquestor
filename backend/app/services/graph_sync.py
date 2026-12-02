@@ -228,9 +228,62 @@ def detect_all(root: Path) -> list[str]:
     return hits
 
 
+# ---------------------------------------------------------------- componentes en subcarpetas
+# Carpetas que no se recorren al buscar componentes (además de las ocultas y DEFAULT_EXCLUDE de los declarativos):
+# pruebas, documentación y ejemplos suelen traer manifiestos que no son el código del proyecto.
+SCAN_SKIP = {"test", "tests", "__tests__", "spec", "fixtures", "testdata", "example", "examples", "samples", "sample",
+             "docs", "doc", "third_party", "external", "Carthage"}
+# Dentro de un proyecto Flutter/Dart, las carpetas de plataforma son el «embedding», no componentes propios.
+PLATFORM_DIRS = {"android", "ios", "macos", "linux", "windows", "web"}
+BUNDLE_SUFFIXES = {".xcodeproj", ".xcworkspace", ".xcassets", ".framework", ".xcframework", ".app", ".bundle", ".lproj"}
+MAX_SCAN_DIRS = 20000
+
+
+def _marker_names() -> set[str]:
+    """Nombres (o globs) del último tramo de los archivos que delatan una tecnología."""
+    names = {"pubspec.yaml", "package.json", "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt"}
+    for a in registry().values():
+        for pat in (a.get("spec") or {}).get("detect", []):
+            names.add(str(pat).split("/")[-1])
+    return names
+
+
+def find_components(root: Path) -> list[dict]:
+    """Cada carpeta del proyecto (la raíz incluida) donde encaja algún analizador, en orden de recorrido.
+    [{"path": "." | "backend", "dir": Path, "analyzer": id, "matches": [ids]}]"""
+    from .analyzers import DEFAULT_EXCLUDE
+    import fnmatch
+    import os
+    if not root.is_dir():
+        return []
+    markers = _marker_names()
+    first_segments = {str(p).split("/")[0] for a in registry().values() for p in (a.get("spec") or {}).get("detect", [])
+                      if "/" in str(p) and "*" not in str(p).split("/")[0]}
+    out, seen = [], 0
+    for cur, dirs, files in os.walk(root):
+        seen += 1
+        if seen > MAX_SCAN_DIRS:
+            break
+        here = Path(cur)
+        has_marker = any(fnmatch.fnmatch(f, m) for f in files for m in markers) or \
+            any(d in first_segments for d in dirs) or any(fnmatch.fnmatch(d, m) for d in dirs for m in markers if "*" in m)
+        hits = detect_all(here) if has_marker else []
+        dart = "dart" in hits or "flutter" in hits
+        # Paquetes de Xcode (.xcodeproj, .xcworkspace…) son archivos para el sistema, no carpetas de código.
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in DEFAULT_EXCLUDE and d not in SCAN_SKIP
+                         and Path(d).suffix not in BUNDLE_SUFFIXES and not (dart and d in PLATFORM_DIRS))
+        if hits:
+            out.append({"path": here.relative_to(root).as_posix(), "dir": here, "analyzer": hits[0], "matches": hits})
+    return out
+
+
 def detect(root: Path) -> str:
+    """Analizador del proyecto: el de la raíz si encaja; si no, el de sus subcarpetas («multi» si hay varios)."""
     hits = detect_all(root) if root.is_dir() else []
-    return hits[0] if hits else "manual"
+    if hits:
+        return hits[0]
+    kinds = list(dict.fromkeys(c["analyzer"] for c in find_components(root)))
+    return kinds[0] if len(kinds) == 1 else "multi" if kinds else "manual"
 
 
 def run_analyzer(kind: str, root: Path) -> dict:
@@ -243,10 +296,72 @@ def run_analyzer(kind: str, root: Path) -> dict:
     return {"features": {}, "deps": set()}
 
 
+def source_roots(kind: str, root: Path) -> tuple[list[Path], set[str]]:
+    """Carpetas con el código de un componente y extensiones de su lenguaje (para el mapa del proyecto)."""
+    from . import analyzers
+    if kind == "flutter":
+        return [root / "lib"], {".dart"}
+    if kind == "js":
+        return [root / "src" if (root / "src").is_dir() else root], JS_EXT
+    if kind == "python":
+        pkg = _py_package(root)
+        return [pkg if pkg else root], {".py"}
+    spec = (registry().get(kind) or {}).get("spec")
+    if not spec:
+        return [root], all_code_extensions()
+    _, dirs = analyzers.modules(root, spec)
+    dirs = sorted({d for d in dirs if d.is_dir()}, key=lambda d: len(d.parts))
+    tops = [d for i, d in enumerate(dirs) if not any(x in d.parents for x in dirs[:i])]
+    return tops or [root], set(spec["extensions"])
+
+
+def all_code_extensions() -> set[str]:
+    exts = {".dart", ".py"} | JS_EXT
+    for a in registry().values():
+        exts |= set((a.get("spec") or {}).get("extensions", []))
+    return exts
+
+
+def _prefixed(out: dict, prefix: str) -> dict:
+    """Módulos de un componente en subcarpeta: nombre y ruta llevan la carpeta delante (backend/routers)."""
+    if prefix in ("", "."):
+        return out
+    feats = {f"{prefix}/{n}": {**f, "path": f"{prefix}/{f['path']}"} for n, f in out["features"].items()}
+    deps = {(f"{prefix}/{a}", f"{prefix}/{b}") for a, b in out["deps"]}
+    return {"features": feats, "deps": deps}
+
+
+def components_for(root: Path, analyzer: str = "auto") -> list[dict]:
+    """Componentes que se analizan: los de la raíz y todas sus subcarpetas («auto»). Con un analizador elegido:
+    la raíz si encaja con él (comportamiento de siempre) o, si no, las subcarpetas donde encaja."""
+    if analyzer == "manual" or not root.is_dir():
+        return []
+    comps = find_components(root)
+    if analyzer not in ("auto", "", None, "multi"):
+        own = [{**c, "analyzer": analyzer} for c in comps if analyzer in c["matches"]]
+        return own if own and own[0]["path"] != "." else [{"path": ".", "dir": root, "analyzer": analyzer, "matches": []}]
+    return comps
+
+
 def analyze_project(root: Path, analyzer: str = "auto") -> dict:
-    kind = detect(root) if analyzer in ("auto", "", None) else analyzer
-    out = run_analyzer(kind, root) if root.exists() and kind != "manual" else {"features": {}, "deps": set()}
-    return {**out, "analyzer": kind}
+    comps = components_for(root, analyzer or "auto")
+    features, deps, used, covered = {}, set(), [], []
+    for c in comps:  # padres antes que hijos (orden de recorrido)
+        d = c["dir"].resolve()
+        if any(d == x or x in d.parents or d in x.parents for x in covered):
+            continue  # se solapa con módulos de otro componente (android/ y android/app): no se cuenta dos veces
+        raw = run_analyzer(c["analyzer"], c["dir"])
+        covered += [(c["dir"] / f["path"]).resolve() for f in raw["features"].values() if f.get("path")]
+        out = _prefixed(raw, c["path"])
+        for n, f in out["features"].items():
+            features.setdefault(n, f)
+        deps |= out["deps"]
+        used.append(c)
+    comps = used
+    kinds = list(dict.fromkeys(c["analyzer"] for c in comps))
+    kind = kinds[0] if len(kinds) == 1 else "multi" if kinds else "manual"
+    return {"features": features, "deps": deps, "analyzer": kind,
+            "components": [{"path": c["path"], "analyzer": c["analyzer"]} for c in comps]}
 
 
 def sync(conn, projects: list[dict]) -> dict:

@@ -172,7 +172,7 @@ export default function Markdown({ source, onCopy }) {
             </div>
           )
           case 'table': return (
-            <div key={i} style={{ margin: '6px 0 18px', overflowX: 'auto', border: '1px solid var(--line)', borderRadius: 9 }}>
+            <div key={i} style={{ margin: '6px 0 18px', overflowX: 'auto', overscrollBehaviorY: 'auto', border: '1px solid var(--line)', borderRadius: 9 }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead><tr>{b.head.map((c, j) => <th key={j} style={{ textAlign: 'left', padding: '8px 12px', fontWeight: 500, fontSize: 12, color: 'var(--muted)', background: 'var(--elev)', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap', overflowWrap: 'normal' }}>{c}</th>)}</tr></thead>
                 <tbody>{b.rows.map((r, ri) => <tr key={ri}>{r.map((c, ci) => <td key={ci} style={{ padding: '8px 12px', borderTop: ri ? '1px solid var(--line)' : 0, verticalAlign: 'top', overflowWrap: 'normal', wordBreak: 'normal', minWidth: 56 }}><Segs segs={c} /></td>)}</tr>)}</tbody>
@@ -187,7 +187,7 @@ export default function Markdown({ source, onCopy }) {
                   <Icon name="copy" size={12} stroke={2} />{copied === i ? (en ? 'Copied' : 'Copiado') : (en ? 'Copy' : 'Copiar')}
                 </button>
               </div>
-              <pre className="mono" style={{ margin: 0, padding: '12px 14px', overflowX: 'auto', fontSize: 12.5, lineHeight: 1.65 }}>
+              <pre className="mono" style={{ margin: 0, padding: '12px 14px', overflowX: 'auto', overscrollBehaviorY: 'auto', fontSize: 12.5, lineHeight: 1.65 }}>
                 {b.lines.map((ln, li) => <div key={li} style={{ minHeight: '1.65em' }}>{ln.map((tk, ti) => <span key={ti} style={{ color: tk.c }}>{tk.t}</span>)}</div>)}
               </pre>
             </div>

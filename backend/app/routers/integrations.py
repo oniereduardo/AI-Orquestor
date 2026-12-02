@@ -17,6 +17,8 @@ from pydantic import BaseModel, Field
 
 from .. import settings
 from ..events import publish
+from ..db import get_conn
+from ..services import git_connections as gc
 from ..services import secrets
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
@@ -33,7 +35,7 @@ CATALOG = {
 }
 LEGACY_BC = {"client_id": "BC_CLIENT_ID", "client_secret": "BC_CLIENT_SECRET", "refresh_token": "BC_REFRESH_TOKEN"}
 _last_test: dict[str, dict] = {}
-UA = "Spec2Ship AI Orquestor (local)"
+UA = "Spec2Ship AI Assistant (local)"
 
 
 def _legacy_keychain(key: str) -> str:
@@ -59,7 +61,13 @@ def basecamp_credentials() -> dict[str, str]:
     return {**out, "source": "store"}
 
 
+def _is_git(iid: str) -> bool:
+    return gc.get(iid) is not None
+
+
 def _configured(iid: str) -> bool:
+    if _is_git(iid):
+        return gc.configured(gc.get(iid))
     c = CATALOG[iid]
     if c.get("soon"):
         return False
@@ -69,7 +77,38 @@ def _configured(iid: str) -> bool:
     return all(secrets.get(v) for v in c["secrets"].values()) and bool(settings.load().get(c["url_key"]))
 
 
-def _public(iid: str) -> dict:
+def _projects_by_connection() -> dict[str, list[dict]]:
+    """Qué proyectos usa cada conexión git (elegida a mano o automática por el remoto)."""
+    from .repo import _remotes  # import tardío: repo importa este módulo
+    from pathlib import Path
+    out: dict[str, list[dict]] = {}
+    with get_conn() as conn:
+        projects = [dict(r) for r in conn.execute("SELECT id, name, path, repo_connection FROM projects ORDER BY name")]
+    for p in projects:
+        if not (Path(p["path"]) / ".git").exists():
+            continue
+        c, _ = gc.resolve(p["repo_connection"], _remotes(p["path"]))
+        if c:
+            out.setdefault(c["id"], []).append({"id": p["id"], "name": p["name"], "auto": not p["repo_connection"]})
+    return out
+
+
+def _public_git(conn: dict, used: dict | None = None) -> dict:
+    meta, cat = gc.PROVIDERS[conn["provider"]], CATALOG[conn["provider"]]
+    configured, last = gc.configured(conn), _last_test.get(conn["id"])
+    where = secrets.where(conn["token_key"])
+    return {"id": conn["id"], "provider": conn["provider"], "name": conn["name"], "desc": cat["desc"],
+            "primary": conn["primary"], "url": conn["url"], "host": conn["host"], "url_example": meta["url_example"],
+            "status": "off" if not configured else ("error" if last and not last["ok"] else "ok"),
+            "configured": configured, "fields": ["name", "url", "token"], "store": secrets.store(), "last_test": last,
+            "keys": [{"field": "token", "key": conn["token_key"], "where": where,
+                      "entry": f"{secrets.SERVICE} › {conn['token_key']}" if where == "keyring" else None}],
+            "projects": (used or {}).get(conn["id"], [])}
+
+
+def _public(iid: str, used: dict | None = None) -> dict:
+    if _is_git(iid):
+        return _public_git(gc.get(iid), used)
     c, cfg = CATALOG[iid], settings.load()
     configured = _configured(iid)
     last = _last_test.get(iid)
@@ -95,10 +134,19 @@ def _public(iid: str) -> dict:
 
 @router.get("")
 def list_integrations():
-    return {"integrations": [_public(i) for i in CATALOG], "store": secrets.store()}
+    """Integraciones del catálogo; tras GitLab y GitHub, sus conexiones adicionales."""
+    used = _projects_by_connection()
+    items = []
+    for iid in CATALOG:
+        if iid in gc.PROVIDERS:
+            items += [_public_git(c, used) for c in gc.all_connections() if c["provider"] == iid]
+        else:
+            items.append(_public(iid))
+    return {"integrations": items, "store": secrets.store()}
 
 
 class IntegrationIn(BaseModel):
+    name: Optional[str] = Field(None, max_length=80)
     url: Optional[str] = Field(None, max_length=300)
     token: Optional[str] = Field(None, max_length=500)
     account_id: Optional[int] = None
@@ -108,6 +156,8 @@ class IntegrationIn(BaseModel):
 
 
 def _get(iid: str) -> dict:
+    if _is_git(iid):
+        return CATALOG[gc.get(iid)["provider"]]
     if iid not in CATALOG:
         raise HTTPException(404, f"Integración '{iid}' no existe")
     if CATALOG[iid].get("soon"):
@@ -119,6 +169,15 @@ def _get(iid: str) -> dict:
 def save_integration(iid: str, body: IntegrationIn):
     c = _get(iid)
     data = body.model_dump(exclude_none=True)
+    if _is_git(iid):
+        if "url" in data and not data["url"].startswith("https://"):
+            raise HTTPException(400, "La dirección debe empezar por https://")
+        conn = gc.update(iid, url=data.get("url"), name=data.get("name"))
+        if "token" in data:
+            secrets.put(conn["token_key"], data["token"])
+        _last_test.pop(iid, None)
+        publish("integration.updated", {"id": iid})
+        return _public(iid)
     if "url" in data:
         if not data["url"].startswith("https://"):
             raise HTTPException(400, "La dirección debe empezar por https://")
@@ -148,9 +207,40 @@ def _delete_legacy_basecamp() -> list[str]:
     return removed
 
 
+class ConnectionIn(BaseModel):
+    provider: str = Field(..., pattern="^(gitlab|github)$")
+    name: str = Field(..., min_length=1, max_length=80)
+    url: str = Field(..., max_length=300)
+    token: str = Field("", max_length=500)
+
+
+@router.post("", status_code=201)
+def add_connection(body: ConnectionIn):
+    """Otra conexión de GitLab o GitHub (otro servidor u otra cuenta en el mismo servidor)."""
+    if not body.url.startswith("https://"):
+        raise HTTPException(400, "La dirección debe empezar por https://")
+    conn = gc.create(body.provider, body.name, body.url)
+    if body.token:
+        secrets.put(conn["token_key"], body.token)
+    publish("integration.updated", {"id": conn["id"], "created": True})
+    return _public(conn["id"])
+
+
 @router.delete("/{iid}")
 def remove_integration(iid: str):
     c = _get(iid)
+    if _is_git(iid):
+        extra = gc.is_extra(iid)
+        gc.remove(iid)
+        released = []
+        if extra:  # los proyectos que la tenían elegida vuelven a la conexión automática
+            with get_conn() as conn:
+                released = [r["id"] for r in conn.execute("SELECT id FROM projects WHERE repo_connection=?", (iid,))]
+                conn.execute("UPDATE projects SET repo_connection='' WHERE repo_connection=?", (iid,))
+        _last_test.pop(iid, None)
+        publish("integration.updated", {"id": iid, "removed": True})
+        return {**({} if extra else _public(iid)), "id": iid, "removed": True, "deleted": extra,
+                "projects_released": released, "note": "Las claves se borraron de este equipo.", "legacy_removed": []}
     for key in c.get("secrets", {}).values():
         secrets.put(key, "")
     legacy_removed = []
@@ -172,13 +262,14 @@ def _http(url: str, headers: dict, data: bytes | None = None):
 
 def _test(iid: str) -> tuple[bool, str]:
     cfg = settings.load()
+    conn = gc.get(iid)
     try:
-        if iid == "gitlab":
-            me = _http(f"{cfg['gitlab_url'].rstrip('/')}/api/v4/user", {"PRIVATE-TOKEN": secrets.get("gitlab_token")})
+        if conn and conn["provider"] == "gitlab":
+            me = _http(f"{conn['url']}/api/v4/user", {"PRIVATE-TOKEN": gc.token(conn)})
             return True, f"Conectado como {me.get('username')}"
-        if iid == "github":
-            me = _http(f"{cfg['github_url'].rstrip('/')}/user", {"Authorization": f"Bearer {secrets.get('github_token')}",
-                                                                "Accept": "application/vnd.github+json"})
+        if conn and conn["provider"] == "github":
+            me = _http(f"{conn['url']}/user", {"Authorization": f"Bearer {gc.token(conn)}",
+                                               "Accept": "application/vnd.github+json"})
             return True, f"Conectado como {me.get('login')}"
         if iid == "basecamp":
             creds = basecamp_credentials()
@@ -193,7 +284,7 @@ def _test(iid: str) -> tuple[bool, str]:
         return False, {401: "La clave no es válida o caducó", 403: "La clave no tiene permiso suficiente",
                        404: "No se encontró la cuenta o la dirección"}.get(e.code, f"El servicio respondió {e.code}")
     except (urllib.error.URLError, TimeoutError, OSError, KeyError, ValueError):
-        return False, f"No se pudo conectar con {CATALOG[iid]['name']}. Revisa la dirección o tu conexión."
+        return False, f"No se pudo conectar con {conn['name'] if conn else CATALOG[iid]['name']}. Revisa la dirección o tu conexión."
     return False, "Integración desconocida"
 
 

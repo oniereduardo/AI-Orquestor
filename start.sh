@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Arranca el backend de Spec2Ship AI Orquestor en segundo plano (sirve también el panel compilado).
+# Arranca el backend de Spec2Ship AI Assistant en segundo plano (sirve también el panel compilado).
 #   ./start.sh          solo backend → http://127.0.0.1:$ORCH_PORT (por defecto 8000)
 #   ./start.sh --dev    además el servidor de desarrollo del panel (Vite, :5173)
 # --api se acepta por compatibilidad (equivale a la opción por defecto).

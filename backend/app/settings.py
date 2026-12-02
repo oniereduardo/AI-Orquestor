@@ -27,8 +27,10 @@ DEFAULTS: dict[str, Any] = {
     "gitlab_url": "",
     "github_url": "https://api.github.com",
     "gitlab_token": "",             # secreto: nunca sale por la API ni por los eventos
+    # Conexiones git adicionales [{"id", "provider": gitlab|github, "name", "url"}] (services/git_connections.py)
+    "git_connections": [],
     "notifications": {"enabled": False, "questions": True, "reviews": True, "tests": True, "done": False},
-    "basecamp": {"script": "~/.ai-orchestrator/mcps/adapters/basecamp_tareas.py", "project_id": None,
+    "basecamp": {"project_id": None,
                  "todoset_id": None, "lista_id": None, "sprint_todosets": {},
                  # rules: [{"match": ["palabra", …], "group": "Grupo en Basecamp"}]; exclude: secciones que no se publican
                  "rules": [], "exclude": [], "account_id": None, "user_agent": ""},
@@ -49,6 +51,9 @@ def _migrate(cfg: dict, existed: bool) -> bool:
         bc["rules"] = [{"match": [pid], "group": g} for pid, g in groups.items() if g]
         bc.setdefault("exclude", [])
         changed = True
+    if isinstance(bc, dict) and "script" in bc:
+        bc.pop("script")  # la publicación ya no usa un script externo (services/basecamp_client.py)
+        changed = True
     if isinstance(bc, dict):
         for k, v in DEFAULTS["basecamp"].items():
             if k not in bc:
@@ -59,6 +64,12 @@ def _migrate(cfg: dict, existed: bool) -> bool:
 
 # Secretos: nunca salen por la API ni por los eventos; se guardan en el llavero del sistema (services/secrets.py).
 SECRET_KEYS = {"gitlab_token", "github_token", "basecamp_client_id", "basecamp_client_secret", "basecamp_refresh_token"}
+
+
+def is_secret(key: str) -> bool:
+    """Claves secretas: las fijas, los tokens de las conexiones git adicionales (`conn_<id>_token`) y las
+    credenciales de los conectores de contrato OpenAPI (`openapi_<id>_<campo>`)."""
+    return key in SECRET_KEYS or (key.startswith("conn_") and key.endswith("_token")) or key.startswith("openapi_")
 
 # Agentes vistos (cabecera X-Orchestrator-Agent): {nombre: epoch}. Solo en memoria.
 agents_seen: dict[str, float] = {}

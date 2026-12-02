@@ -1,4 +1,4 @@
-# Spec2Ship AI Orquestor
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/spec2ship-logo-dark.svg"><img alt="Spec2Ship AI Assistant" src="docs/brand/spec2ship-logo-light.svg" width="295"></picture></h1>
 
 > [Read in English](README.en.md) · [Guía de inicio (ES)](docs/getting-started.es.md) · [Getting Started (EN)](docs/getting-started.en.md) · [Changelog](CHANGELOG.md) · [Contribuir](CONTRIBUTING.md) · [Licencia (GPLv3)](LICENSE)
 
@@ -64,8 +64,11 @@ carpeta Inicio en Windows. Surte efecto en el siguiente inicio de sesión.
 | Ajustes | `GET/PATCH /api/settings` · `POST /api/settings/token` |
 | Onboarding | `POST /api/onboarding/scan` · `POST /api/onboarding/register` · `GET /api/onboarding/rule-packs` · `POST /api/onboarding/rule-packs/apply` (paquetes neutro, Flutter, web y Python; nunca sobrescribe) |
 | Agentes | `GET/POST /api/agents/config` · `PUT/DELETE /api/agents/config/{nombre}` · `GET/POST /api/agents/config/{nombre}/hook` (vista previa · instalar o retirar la entrega automática, con copia `.orch-bak`) · `GET/POST /api/agents/config/{nombre}/instructions` (indicaciones del orquestador en el archivo global del agente) |
-| Acciones propias | `GET/POST /api/custom-actions` · `PUT/DELETE /api/custom-actions/{id}` · `POST /api/custom-actions/{id}/run` (un ejecutable sin shell; `external` exige confirmación) |
-| Integraciones | `GET /api/integrations` · `PUT/DELETE /api/integrations/{gitlab,github,basecamp}` · `POST /api/integrations/{id}/test` (Jira: próximamente; claves en el llavero) |
+| Contrato OpenAPI | `POST /api/openapi` · `GET/PUT /api/openapi/{id}` · `POST /api/openapi/{id}/preview` · `POST /api/openapi/{id}/apply` (crea tareas; credenciales en el llavero) |
+| Plantillas de módulo | `GET /api/templates` · `GET /api/templates/{id}/targets?project_id=` · `POST /api/templates/{id}/preview` · `POST /api/templates/{id}/generate` (nunca sobrescribe; plantillas en `~/.ai-orchestrator/templates`) |
+| Acciones propias y de repo | `GET/POST /api/custom-actions` (`?project_id=&source=all\|local\|repo`) · `GET /api/custom-actions/presets?project_id=` · `POST /api/custom-actions/import` · `PUT/DELETE /api/custom-actions/{id}` · `POST /api/custom-actions/{id}/export-to-repo` · `POST /api/custom-actions/{id}/run` (ejecutable sin shell, parámetros `{param:nombre}`, `subdir`, `env`/`secret:`, acciones versionadas en `.spec2ship/actions.json` sin acceso a `secret:` y con huella de lo revisado; las externas y las de repositorio solo se confirman desde un navegador emparejado —`orch action run` no puede—; CLI `orch action list\|run`) |
+| Emparejar el panel | `GET /api/panel/session` · `POST /api/panel/pair/start` (código de 6 dígitos en un diálogo del sistema o en la terminal) · `POST /api/panel/pair/complete` (cookie HttpOnly de 30 días) · `DELETE /api/panel/session` · `POST /api/panel/sessions/revoke` |
+| Integraciones | `GET /api/integrations` · `POST /api/integrations` (otra conexión de GitLab/GitHub) · `PUT/DELETE /api/integrations/{id}` · `POST /api/integrations/{id}/test` (Jira: próximamente; claves en el llavero). Conexión de cada proyecto: `PATCH /api/projects/{id}` con `repo_connection` (`''` = automática) |
 | Sistema | `GET /api/system` (versión, avisos, credenciales, PDF, git, Node, entrega automática e indicaciones de cada agente) · `GET/POST /api/system/autostart` (arranque al iniciar sesión; exige `confirm: true`) |
 | Ejemplos | `POST/DELETE /api/actions/seed-examples` |
 | Artefactos | `GET/POST /api/artifacts` · `GET/PUT/DELETE /api/artifacts/{proyecto}/{nombre}` · `POST …/export` (pdf · docx · md → ~/Downloads) |

@@ -1,4 +1,4 @@
-# Contribuir a Spec2Ship AI Orquestor / Contributing to Spec2Ship AI Orquestor
+# Contribuir a Spec2Ship AI Assistant / Contributing to Spec2Ship AI Assistant
 
 ¡Gracias por tu interés en contribuir! Este proyecto se distribuye bajo licencia **GNU GPLv3** ([LICENSE](LICENSE)). / Thanks for your interest in contributing! This project is licensed under **GNU GPLv3** ([LICENSE](LICENSE)).
 

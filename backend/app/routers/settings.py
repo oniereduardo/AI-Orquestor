@@ -2,7 +2,7 @@ import time
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from .. import settings
@@ -57,7 +57,7 @@ class SettingsPatch(BaseModel):
 def _public(cfg: dict) -> dict:
     now = time.time()
     return {
-        **{k: v for k, v in cfg.items() if k not in settings.SECRET_KEYS},
+        **{k: v for k, v in cfg.items() if not settings.is_secret(k)},
         "report": {**settings.DEFAULTS["report"], **(cfg.get("report") or {})},
         "gitlab_configured": bool(secrets.get("gitlab_token")),
         "github_configured": bool(secrets.get("github_token")),
@@ -68,13 +68,23 @@ def _public(cfg: dict) -> dict:
     }
 
 
+def _for(request: Request, cfg: dict) -> dict:
+    """La clave Bearer solo se entrega mientras no haya navegadores emparejados, o a uno emparejado: así un proceso
+    cualquiera no la obtiene con un GET abierto (los agentes la leen de config.json, como siempre)."""
+    from ..services import panel_session
+    out = _public(cfg)
+    if panel_session.active_count() and not panel_session.valid(request.cookies.get(panel_session.COOKIE)):
+        out.pop("token", None)
+    return out
+
+
 @router.get("")
-def get_settings():
-    return _public(settings.load())
+def get_settings(request: Request):
+    return _for(request, settings.load())
 
 
 @router.patch("")
-def patch_settings(body: SettingsPatch):
+def patch_settings(body: SettingsPatch, request: Request):
     patch = body.model_dump(exclude_none=True)
     for key in settings.SECRET_KEYS & patch.keys():  # los secretos van al almacén del sistema
         secrets.put(key, patch.pop(key))
@@ -85,8 +95,8 @@ def patch_settings(body: SettingsPatch):
     if "workspace" in patch and not Path(patch["workspace"]).expanduser().is_dir():
         raise HTTPException(400, f"No existe la carpeta {patch['workspace']}")
     cfg = settings.update(patch)
-    publish("settings.updated", {k: ("***" if k in settings.SECRET_KEYS else v) for k, v in patch.items()})
-    return _public(cfg)
+    publish("settings.updated", {k: ("***" if settings.is_secret(k) else v) for k, v in patch.items()})
+    return _for(request, cfg)
 
 
 @router.post("/token")

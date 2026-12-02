@@ -1,175 +1,214 @@
-"""Acciones propias del usuario: un ejecutable con argumentos (sin intérprete de shell) que se lanza desde el panel.
+"""API de acciones propias del usuario y acciones versionadas en repositorios (.spec2ship/actions.json)."""
+from pathlib import Path
+from typing import Any, Optional
 
-Registro en ~/.ai-orchestrator/actions/actions.json. Marcadores en los argumentos: {PROJECT_ROOT}, {PROJECT_ID}, {ORCH_ROOT}.
-"""
-import json
-import re
-import shutil
-import subprocess
-import time
-from datetime import datetime, timezone
-from typing import Optional
-
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ..config import ORCH_ROOT
-from ..db import get_conn
+from ..db import get_conn, rows
 from ..events import publish
-from .projects import get_project_or_404
+from ..services import custom_actions as svc
+from ..services.custom_actions import ActionIn, ActionPatch, REGISTRY
+from .projects import _detect, get_project_or_404
 
 router = APIRouter(prefix="/api/custom-actions", tags=["custom-actions"])
-REGISTRY = ORCH_ROOT / "actions" / "actions.json"
-BAD_CMD = re.compile(r"[\s;|&$`<>(){}]")
 
 
-def _load() -> list[dict]:
-    if not REGISTRY.exists():
-        return []
-    try:
-        return json.loads(REGISTRY.read_text(encoding="utf-8")).get("actions", [])
-    except (json.JSONDecodeError, AttributeError):
-        return []
-
-
-def _save(actions: list[dict]) -> None:
-    REGISTRY.parent.mkdir(parents=True, exist_ok=True)
-    if REGISTRY.exists():
-        shutil.copy2(REGISTRY, REGISTRY.with_suffix(".json.bak"))
-    REGISTRY.write_text(json.dumps({"actions": actions}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-
-class ActionIn(BaseModel):
-    name: str = Field(..., min_length=1, max_length=80)
-    description: str = Field("", max_length=400)
-    command: str = Field(..., min_length=1, max_length=200)
-    args: list[str] = []
-    needs_project: bool = Field(False, description="preguntar el proyecto al ejecutar")
-    project_id: Optional[str] = Field(None, description="proyecto fijo por defecto")
-    cwd: str = Field("project", pattern="^(project|orch)$")
-    external: bool = Field(False, description="toca servicios externos: exige confirmación al ejecutar")
-    save_artifact: bool = False
-    timeout: int = Field(120, ge=5, le=600)
-
-
-class ActionPatch(BaseModel):
-    name: Optional[str] = Field(None, min_length=1, max_length=80)
-    description: Optional[str] = Field(None, max_length=400)
-    command: Optional[str] = Field(None, min_length=1, max_length=200)
-    args: Optional[list[str]] = None
-    needs_project: Optional[bool] = None
+class RunIn(BaseModel):
     project_id: Optional[str] = None
-    cwd: Optional[str] = Field(None, pattern="^(project|orch)$")
-    external: Optional[bool] = None
-    save_artifact: Optional[bool] = None
-    timeout: Optional[int] = Field(None, ge=5, le=600)
+    confirm: bool = False
+    params: dict[str, Any] = Field(default_factory=dict)
+    fingerprint: Optional[str] = None  # acciones del repo: huella de lo que se revisó en el panel
 
 
-def _check_command(cmd: str) -> None:
-    if BAD_CMD.search(cmd):
-        raise HTTPException(400, "El comando debe ser un único ejecutable (los argumentos van aparte, sin ; | & $ …)")
+class ExportToRepoIn(BaseModel):
+    project_id: str
+    confirm: bool = False
+    overwrite: bool = False
 
 
-def _public(a: dict) -> dict:
-    mode = "ask" if a.get("needs_project") else ("fixed" if a.get("project_id") else "none")
-    return {**a, "available": bool(shutil.which(a["command"])), "project_mode": mode,
-            "requires_project": mode == "ask" or (mode == "none" and any("{PROJECT_" in x for x in a.get("args", [])))}
+class ImportActionsIn(BaseModel):
+    actions: list[ActionIn]
+    overwrite: bool = False
 
 
-def _find(actions: list[dict], aid: str) -> dict:
+def _find_local(actions: list[dict[str, Any]], aid: str) -> dict[str, Any]:
     a = next((x for x in actions if x["id"] == aid), None)
     if not a:
         raise HTTPException(404, f"Acción '{aid}' no existe")
     return a
 
 
+def _all_projects() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        return rows(conn.execute("SELECT * FROM projects ORDER BY name"))
+
+
 @router.get("")
-def list_actions():
-    return {"actions": [_public(a) for a in _load()], "registry": str(REGISTRY)}
+def list_actions(project_id: Optional[str] = None, source: str = "all"):
+    if source not in ("all", "local", "repo"):
+        raise HTTPException(400, f"Origen no válido: {source}")
+    projects = _all_projects()
+    by_id = {p["id"]: p for p in projects}
+    out: list[dict[str, Any]] = []
+    warnings: list[dict[str, str]] = []
+
+    if source in ("all", "local"):
+        for a in svc.load_local():
+            if project_id and a.get("project_id") and not a.get("needs_project") and a["project_id"] != project_id:
+                continue
+            ppath = Path(by_id[a["project_id"]]["path"]) if a.get("project_id") in by_id else (
+                Path(by_id[project_id]["path"]) if project_id in by_id else None
+            )
+            out.append(svc.public_action(a, source="local", project_path=ppath))
+
+    if source in ("all", "repo"):
+        target_projects = [by_id[project_id]] if (project_id and project_id in by_id) else ([] if project_id else projects)
+        repo_actions, warnings = svc.load_repo_actions(target_projects)
+        out.extend(repo_actions)
+
+    return {"actions": out, "registry": str(REGISTRY), "warnings": warnings}
+
+
+@router.get("/presets")
+def get_presets(project_id: Optional[str] = None):
+    project = None
+    if project_id:
+        with get_conn() as conn:
+            project = get_project_or_404(conn, project_id)
+        project["detected_analyzer"] = _detect(project["path"])
+    return svc.load_presets(project)
+
+
+@router.post("/import", status_code=201)
+def import_actions(body: ImportActionsIn):
+    actions = svc.load_local()
+    imported: list[dict[str, Any]] = []
+    skipped: list[str] = []
+    needs_review: list[str] = []
+    for item in body.actions:
+        d = item.model_dump()
+        svc.validate_action_dict(d)
+        if svc.uses_secrets(d.get("env")) and not d.get("external"):
+            # Viene de otra persona o de un repo: si lee secretos, cada ejecución se confirma en el panel viendo su env.
+            d["external"] = True
+            needs_review.append(svc.slug_id(d["name"]))
+        aid = svc.slug_id(d["name"])
+        idx = next((i for i, x in enumerate(actions) if x["id"] == aid), None)
+        entry = {"id": aid, **d}
+        if idx is not None:
+            if not body.overwrite:
+                skipped.append(aid)
+                continue
+            actions[idx] = entry
+        else:
+            actions.append(entry)
+        imported.append(svc.public_action(entry, source="local"))
+    if imported:
+        svc.save_local(actions)
+        publish("action.created", {"imported": len(imported)})
+    return {"imported": imported, "skipped": skipped, "marked_external": needs_review}
 
 
 @router.post("", status_code=201)
 def create_action(body: ActionIn):
-    _check_command(body.command)
-    actions = _load()
-    aid = re.sub(r"[^a-z0-9]+", "-", body.name.lower()).strip("-") or "accion"
+    d = body.model_dump()
+    svc.validate_action_dict(d)
+    actions = svc.load_local()
+    aid = svc.slug_id(d["name"])
     if any(a["id"] == aid for a in actions):
         raise HTTPException(409, f"Ya existe una acción con id '{aid}'")
-    a = {"id": aid, **body.model_dump()}
+    a = {"id": aid, **d}
     actions.append(a)
-    _save(actions)
+    svc.save_local(actions)
     publish("action.created", {"id": aid})
-    return _public(a)
+    ppath = None
+    if a.get("project_id"):
+        with get_conn() as conn:
+            row_p = conn.execute("SELECT path FROM projects WHERE id=?", (a["project_id"],)).fetchone()
+            if row_p:
+                ppath = Path(row_p[0])
+    return svc.public_action(a, source="local", project_path=ppath)
 
 
 @router.put("/{aid}")
 def edit_action(aid: str, body: ActionPatch):
+    if aid.startswith("repo:"):
+        raise HTTPException(400, "Las acciones del repositorio se editan en .spec2ship/actions.json o copiándolas a tus acciones")
     changes = body.model_dump(exclude_none=True)
-    if "command" in changes:
-        _check_command(changes["command"])
-    actions = _load()
-    a = _find(actions, aid)
-    a.update(changes)
-    _save(actions)
+    actions = svc.load_local()
+    a = _find_local(actions, aid)
+    merged = {**a, **changes}
+    svc.validate_action_dict(merged)
+    a.update(merged)
+    svc.save_local(actions)
     publish("action.updated", {"id": aid})
-    return _public(a)
+    return svc.public_action(a, source="local")
 
 
 @router.delete("/{aid}")
 def delete_action(aid: str):
-    actions = _load()
-    _find(actions, aid)
-    _save([x for x in actions if x["id"] != aid])
+    if aid.startswith("repo:"):
+        raise HTTPException(400, "Las acciones del repositorio se editan en .spec2ship/actions.json o copiándolas a tus acciones")
+    actions = svc.load_local()
+    _find_local(actions, aid)
+    svc.save_local([x for x in actions if x["id"] != aid])
     publish("action.deleted", {"id": aid})
     return {"deleted": aid, "backup": str(REGISTRY.with_suffix(".json.bak"))}
 
 
-class RunIn(BaseModel):
-    project_id: Optional[str] = None
-    confirm: bool = False
+@router.post("/{aid}/export-to-repo")
+def export_to_repo(aid: str, body: ExportToRepoIn):
+    if not body.confirm:
+        raise HTTPException(409, "Escribir en .spec2ship/actions.json exige confirmación explícita")
+    a = _find_local(svc.load_local(), aid)
+    with get_conn() as conn:
+        project = get_project_or_404(conn, body.project_id)
+    res = svc.export_action_to_repo(a, project, overwrite=body.overwrite)
+    publish("action.updated", {"id": res["action_id"], "exported_to": res["relative"]})
+    return res
+
+
+def _only_panel_confirms(request: Request, what: str) -> None:
+    """Las acciones que exigen confirmación humana solo se confirman desde un navegador emparejado con el panel
+    (cookie HttpOnly de services/panel_session.py): un agente tiene el token Bearer, pero no esa cookie."""
+    from ..services import panel_session
+    if not panel_session.valid(request.cookies.get(panel_session.COOKIE)):
+        raise HTTPException(403, f"{what} solo se confirma desde un navegador emparejado con el panel (Acciones › Ejecutar); un agente no puede autoconfirmarla")
 
 
 @router.post("/{aid}/run")
-def run_action(aid: str, body: RunIn):
-    a = _find(_load(), aid)
-    if a.get("external") and not body.confirm:
-        raise HTTPException(409, "Esta acción toca servicios externos; reenvía con confirm=true")
-    if not shutil.which(a["command"]):
-        raise HTTPException(400, f"No se encuentra '{a['command']}' en este equipo")
-    variables = {"ORCH_ROOT": str(ORCH_ROOT)}
-    project = None
-    pid = body.project_id or a.get("project_id")
+def run_action(aid: str, body: RunIn, request: Request):
+    if aid.startswith("repo:"):
+        parts = aid.split(":", 2)
+        if len(parts) != 3:
+            raise HTTPException(404, f"Acción '{aid}' no existe")
+        repo_pid = parts[1]
+        if body.project_id and body.project_id != repo_pid:
+            raise HTTPException(400, f"Esta acción pertenece al proyecto '{repo_pid}'")
+        with get_conn() as conn:
+            project = get_project_or_404(conn, repo_pid)
+        repo_actions, _ = svc.load_repo_actions([project])
+        a = next((x for x in repo_actions if x["id"] == aid), None)
+        if not a:
+            raise HTTPException(404, f"Acción '{aid}' no existe")
+        _only_panel_confirms(request, "Una acción del repositorio")
+        if body.fingerprint != a["fingerprint"]:
+            raise HTTPException(409, "La acción cambió en el repositorio desde que la revisaste; vuelve a abrirla y revísala")
+        result = svc.execute_action(a, source="repo", project=project, confirm=body.confirm, supplied_params=body.params)
+        publish("action.finished", {"id": aid, "ok": result["ok"]})
+        return result
+
+    a = _find_local(svc.load_local(), aid)
+    if a.get("external"):
+        _only_panel_confirms(request, "Una acción externa")
     if a.get("needs_project") and not body.project_id:
         raise HTTPException(400, "Elige el proyecto en el que ejecutar la acción")
+    pid = body.project_id or a.get("project_id")
+    project = None
     if pid:
         with get_conn() as conn:
             project = get_project_or_404(conn, pid)
-        variables |= {"PROJECT_ROOT": project["path"], "PROJECT_ID": project["id"]}
-    elif any("{PROJECT_" in x for x in a.get("args", [])):
-        raise HTTPException(400, "Esta acción necesita un proyecto")
-    args = []
-    for x in a.get("args", []):
-        for k, v in variables.items():
-            x = x.replace("{" + k + "}", v)
-        if re.search(r"\{(PROJECT_ROOT|PROJECT_ID|ORCH_ROOT)\}", x):
-            raise HTTPException(400, "Esta acción necesita un proyecto")
-        args.append(x)
-    cwd = project["path"] if project and a.get("cwd", "project") == "project" else str(ORCH_ROOT)
-    t0 = time.monotonic()
-    try:
-        p = subprocess.run([a["command"], *args], cwd=cwd, capture_output=True, text=True, timeout=a.get("timeout", 120))
-        code, out, err = p.returncode, p.stdout, p.stderr
-    except subprocess.TimeoutExpired as e:
-        code, out, err = None, (e.stdout or b"").decode(errors="ignore") if isinstance(e.stdout, bytes) else (e.stdout or ""), \
-            f"Se superó el tiempo límite de {a.get('timeout', 120)} s"
-    result = {"id": aid, "ok": code == 0, "exit_code": code, "duration_ms": round((time.monotonic() - t0) * 1000),
-              "command": [a["command"], *args], "stdout": out[-20000:], "stderr": err[-5000:]}
-    if a.get("save_artifact") and code == 0:
-        from .artifacts import upsert
-        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
-        body_md = f"# {a['name']}\n\n> Generado por una acción propia el {stamp} UTC.\n\n```text\n{out[-20000:]}\n```\n"
-        art = upsert(project["id"] if project else "general", f"accion-{aid}.md", a["name"], "documento", body_md,
-                     author="acción propia", tags=["accion"])
-        result["artifact"] = art["path"]
+    result = svc.execute_action(a, source="local", project=project, confirm=body.confirm, supplied_params=body.params)
     publish("action.finished", {"id": aid, "ok": result["ok"]})
     return result

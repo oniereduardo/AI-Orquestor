@@ -168,6 +168,8 @@ MIGRATIONS = [
       CHECK (task_id != depends_on_id)
     )""",
     "CREATE INDEX IF NOT EXISTS ix_task_deps_target ON task_deps(depends_on_id)",
+    # Conexión git del proyecto: '' = automática (por el servidor del remoto) o el id de una conexión (git_connections.py)
+    "ALTER TABLE projects ADD COLUMN repo_connection TEXT NOT NULL DEFAULT ''",
 ]
 
 

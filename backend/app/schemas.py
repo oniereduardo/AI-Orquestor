@@ -15,6 +15,8 @@ class ProjectIn(BaseModel):
     stack: str = ""
     color: str = ""
     analyzer: str = Field("auto", pattern=r"^[a-z0-9][a-z0-9-]{0,39}$", description="auto, manual o el id de un analizador")
+    repo_connection: str = Field("", pattern=r"^([a-z0-9][a-z0-9-]{0,59})?$",
+                                 description="'' = automática; o el id de una conexión de GitLab/GitHub")
 
 
 class ProjectPatch(BaseModel):
@@ -24,6 +26,7 @@ class ProjectPatch(BaseModel):
     stack: Optional[str] = None
     color: Optional[str] = None
     analyzer: Optional[str] = Field(None, pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
+    repo_connection: Optional[str] = Field(None, pattern=r"^([a-z0-9][a-z0-9-]{0,59})?$")
 
 
 class TaskIn(BaseModel):

@@ -1,6 +1,8 @@
-"""Repositorio de cada proyecto: estado de git local y, si hay token, merge requests y pipelines de GitLab.
+"""Repositorio de cada proyecto: estado de git local y, con una conexión de GitLab o GitHub, merge/pull requests y
+pipelines.
 
-El token de GitLab vive en config.json (600) y solo se envía al host configurado en `gitlab_url`.
+Cada proyecto usa su propia conexión (services/git_connections.py): la elegida en el proyecto o, si no, la que
+coincide con el servidor de su remoto. Un token solo se envía al servidor de su conexión.
 """
 import json
 import re
@@ -14,8 +16,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 
-from .. import settings
-from ..services import secrets
+from ..services import git_connections as gc
 from ..db import get_conn
 from ..events import publish
 from .projects import get_project_or_404
@@ -143,7 +144,7 @@ def repo_fetch(project_id: str):
         p = subprocess.run(["git", "-C", path, "fetch", "--all", "--prune"], capture_output=True, text=True, timeout=45,
                            env={**__import__("os").environ, "GIT_TERMINAL_PROMPT": "0"})
     except subprocess.TimeoutExpired:
-        raise HTTPException(504, "GitLab no respondió en 45 s (¿estás conectado a la VPN?)")
+        raise HTTPException(504, "El servidor git no respondió en 45 s (revisa tu red: VPN, proxy o cortafuegos)")
     if p.returncode != 0:
         raise HTTPException(502, (p.stderr or p.stdout).strip()[-600:] or "git fetch falló")
     _cache.pop(project_id, None)
@@ -157,18 +158,32 @@ def _gl(base: str, token: str, path: str):
         return json.loads(r.read().decode() or "null")
 
 
-@router.get("/{project_id}/gitlab")
-def repo_gitlab(project_id: str, refresh: bool = False):
-    cfg = settings.load()
-    base, token = cfg.get("gitlab_url", "").rstrip("/"), secrets.get("gitlab_token")
-    if not token:
-        return {"configured": False, "gitlab_url": base}
+def _conn_info(conn: dict | None) -> dict | None:
+    return {k: conn[k] for k in ("id", "name", "provider", "url", "host", "primary")} if conn else None
+
+
+def _resolve(project_id: str, provider: str | None = None):
+    """(proyecto, conexión, remoto, remotos). Con `provider`, si la conexión del proyecto es de otro proveedor (o no
+    hay ninguna), se usa la principal de ese proveedor: así responden /gitlab y /github como antes."""
     path = _project_path(project_id)
-    host = urllib.parse.urlparse(base).hostname
-    remote = next((r for r in _remotes(path) if r["host"] == host), None)
+    with get_conn() as c:
+        proj = get_project_or_404(c, project_id)
+    remotes = _remotes(path)
+    conn, remote = gc.resolve(proj.get("repo_connection") or "", remotes)
+    if provider and (conn is None or conn["provider"] != provider):
+        conn = gc.get(provider)
+        remote = next((r for r in remotes if r["host"] and r["host"].lower() == conn["host"]), None)
+    return proj, conn, remote, remotes
+
+
+def _gitlab_data(project_id: str, conn: dict, remote: dict | None, refresh: bool) -> dict:
+    base, token, info = conn["url"], gc.token(conn), _conn_info(conn)
+    if not token:
+        return {"configured": False, "gitlab_url": base, "connection": info}
     if not remote:
-        return {"configured": True, "error": f"Ningún remoto del repositorio apunta a {host}"}
-    hit = _cache.get(project_id)
+        return {"configured": True, "connection": info, "error": f"Ningún remoto del repositorio apunta a {conn['host']}"}
+    key = f"gl:{conn['id']}:{project_id}"
+    hit = _cache.get(key)
     if hit and not refresh and time.time() - hit[0] < 30:
         return hit[1]
     pid = urllib.parse.quote(remote["path"], safe="")
@@ -177,13 +192,16 @@ def repo_gitlab(project_id: str, refresh: bool = False):
         mrs = _gl(base, token, f"/projects/{pid}/merge_requests?state=opened&per_page=20&order_by=updated_at")
         pipes = _gl(base, token, f"/projects/{pid}/pipelines?per_page=12")
     except urllib.error.HTTPError as e:
-        msg = {401: "El token de GitLab no es válido o caducó", 403: "El token no tiene permiso de lectura (read_api)",
-               404: f"GitLab no encuentra el proyecto {remote['path']}"}.get(e.code, f"GitLab respondió {e.code}")
-        return {"configured": True, "error": msg}
+        msg = {401: f"El token de «{conn['name']}» no es válido o caducó",
+               403: f"El token de «{conn['name']}» no tiene permiso de lectura (read_api)",
+               404: f"{conn['host']} no encuentra el proyecto {remote['path']} (¿es la conexión correcta?)"}.get(
+                   e.code, f"GitLab respondió {e.code}")
+        return {"configured": True, "connection": info, "error": msg}
     except (urllib.error.URLError, TimeoutError, OSError):
-        return {"configured": True, "error": "No se pudo conectar con GitLab. ¿Estás conectado a la VPN?"}
+        return {"configured": True, "connection": info,
+                "error": f"No se pudo conectar con {conn['host']}. Revisa tu red: algunos servidores solo responden con la VPN y otros sin ella."}
     out = {
-        "configured": True, "remote": remote["path"], "web_url": proj.get("web_url"),
+        "configured": True, "connection": info, "remote": remote["path"], "web_url": proj.get("web_url"),
         "default_branch": proj.get("default_branch"),
         "merge_requests": [{"iid": m["iid"], "title": m["title"], "author": (m.get("author") or {}).get("name"),
                             "source": m["source_branch"], "target": m["target_branch"], "draft": m.get("draft", False),
@@ -193,8 +211,14 @@ def repo_gitlab(project_id: str, refresh: bool = False):
                        "updated_at": p.get("updated_at") or p.get("created_at"), "web_url": p["web_url"]} for p in pipes],
         "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
-    _cache[project_id] = (time.time(), out)
+    _cache[key] = (time.time(), out)
     return out
+
+
+@router.get("/{project_id}/gitlab")
+def repo_gitlab(project_id: str, refresh: bool = False):
+    _, conn, remote, _ = _resolve(project_id, "gitlab")
+    return _gitlab_data(project_id, conn, remote, refresh)
 
 
 # ---------------------------------------------------------------- GitHub
@@ -205,8 +229,7 @@ PR_STATUS = {"success": "success", "failure": "failed", "cancelled": "canceled",
 
 def _github_host(api: str) -> str:
     """api.github.com → github.com; GitHub Enterprise https://ghe.empresa/api/v3 → ghe.empresa."""
-    host = urllib.parse.urlparse(api).hostname or ""
-    return "github.com" if host == "api.github.com" else host
+    return gc.host_of("github", api)
 
 
 def _gh(api: str, token: str, path: str):
@@ -216,18 +239,14 @@ def _gh(api: str, token: str, path: str):
         return json.loads(r.read().decode() or "null")
 
 
-@router.get("/{project_id}/github")
-def repo_github(project_id: str, refresh: bool = False):
-    cfg = settings.load()
-    api, token = (cfg.get("github_url") or "https://api.github.com").rstrip("/"), secrets.get("github_token")
+def _github_data(project_id: str, conn: dict, remote: dict | None, refresh: bool) -> dict:
+    api, token, info = conn["url"] or "https://api.github.com", gc.token(conn), _conn_info(conn)
     if not token:
-        return {"configured": False, "provider": "github", "github_url": api}
-    path = _project_path(project_id)
-    host = _github_host(api)
-    remote = next((r for r in _remotes(path) if r["host"] == host), None)
+        return {"configured": False, "provider": "github", "github_url": api, "connection": info}
     if not remote:
-        return {"configured": True, "provider": "github", "error": f"Ningún remoto del repositorio apunta a {host}"}
-    key = f"gh:{project_id}"
+        return {"configured": True, "provider": "github", "connection": info,
+                "error": f"Ningún remoto del repositorio apunta a {conn['host']}"}
+    key = f"gh:{conn['id']}:{project_id}"
     hit = _cache.get(key)
     if hit and not refresh and time.time() - hit[0] < 30:
         return hit[1]
@@ -237,13 +256,16 @@ def repo_github(project_id: str, refresh: bool = False):
         pulls = _gh(api, token, f"/repos/{slug}/pulls?state=open&per_page=20&sort=updated&direction=desc")
         runs = (_gh(api, token, f"/repos/{slug}/actions/runs?per_page=12") or {}).get("workflow_runs", [])
     except urllib.error.HTTPError as e:
-        msg = {401: "El token de GitHub no es válido o caducó", 403: "El token no tiene permiso de lectura del repositorio",
-               404: f"GitHub no encuentra el repositorio {slug}"}.get(e.code, f"GitHub respondió {e.code}")
-        return {"configured": True, "provider": "github", "error": msg}
+        msg = {401: f"El token de «{conn['name']}» no es válido o caducó",
+               403: f"El token de «{conn['name']}» no tiene permiso de lectura del repositorio",
+               404: f"{conn['host']} no encuentra el repositorio {slug} (¿es la conexión o la cuenta correcta?)"}.get(
+                   e.code, f"GitHub respondió {e.code}")
+        return {"configured": True, "provider": "github", "connection": info, "error": msg}
     except (urllib.error.URLError, TimeoutError, OSError):
-        return {"configured": True, "provider": "github", "error": "No se pudo conectar con GitHub. Revisa tu conexión."}
+        return {"configured": True, "provider": "github", "connection": info,
+                "error": f"No se pudo conectar con {conn['host']}. Revisa tu conexión."}
     out = {
-        "configured": True, "provider": "github", "remote": slug, "web_url": repo.get("html_url"),
+        "configured": True, "provider": "github", "connection": info, "remote": slug, "web_url": repo.get("html_url"),
         "default_branch": repo.get("default_branch"),
         "merge_requests": [{"iid": p["number"], "title": p["title"], "author": (p.get("user") or {}).get("login"),
                             "source": p["head"]["ref"], "target": p["base"]["ref"], "draft": p.get("draft", False),
@@ -257,26 +279,31 @@ def repo_github(project_id: str, refresh: bool = False):
     return out
 
 
+@router.get("/{project_id}/github")
+def repo_github(project_id: str, refresh: bool = False):
+    _, conn, remote, _ = _resolve(project_id, "github")
+    return _github_data(project_id, conn, remote, refresh)
+
+
 def provider_of(project_id: str) -> str | None:
-    """'gitlab', 'github' o None según los remotos del repositorio y las direcciones configuradas."""
-    cfg = settings.load()
-    hosts = {r["host"] for r in _remotes(_project_path(project_id))}
-    gl = urllib.parse.urlparse(cfg.get("gitlab_url") or "").hostname
-    if gl and gl in hosts:
-        return "gitlab"
-    if _github_host(cfg.get("github_url") or "https://api.github.com") in hosts:
-        return "github"
-    if any(h and "gitlab" in h for h in hosts):
-        return "gitlab"
-    return None
+    """'gitlab', 'github' o None: el de la conexión del proyecto o, si no hay ninguna, el que sugiere el remoto."""
+    _, conn, _, remotes = _resolve(project_id)
+    return conn["provider"] if conn else gc.guess_provider(remotes)
 
 
 @router.get("/{project_id}/hosting")
 def repo_hosting(project_id: str, refresh: bool = False):
-    """Merge/pull requests y pipelines del proveedor que corresponda al repositorio (GitLab o GitHub)."""
-    provider = provider_of(project_id)
-    if provider == "github":
-        return repo_github(project_id, refresh)
-    if provider == "gitlab":
-        return {**repo_gitlab(project_id, refresh), "provider": "gitlab"}
-    return {"configured": False, "provider": None, "error": "El repositorio no tiene un remoto de GitLab ni de GitHub"}
+    """Merge/pull requests y pipelines con la conexión del proyecto (elegida o automática por el remoto)."""
+    proj, conn, remote, remotes = _resolve(project_id)
+    common = {"repo_connection": proj.get("repo_connection") or "",
+              "remote_host": next((r["host"] for r in remotes if r.get("host")), None)}
+    if conn:
+        data = _github_data(project_id, conn, remote, refresh) if conn["provider"] == "github" \
+            else {**_gitlab_data(project_id, conn, remote, refresh), "provider": "gitlab"}
+        return {**data, **common}
+    provider = gc.guess_provider(remotes)
+    if not provider:
+        return {"configured": False, "provider": None, "connection": None, **common,
+                "error": "El repositorio no tiene un remoto de GitLab ni de GitHub"}
+    # Remoto de GitLab/GitHub sin ninguna conexión configurada para su servidor.
+    return {"configured": False, "provider": provider, "connection": None, "missing_host": common["remote_host"], **common}

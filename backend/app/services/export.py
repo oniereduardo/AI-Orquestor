@@ -103,7 +103,7 @@ h1, h2, h3 { page-break-after: avoid; }
 
 
 def to_html_document(md: str, title: str, meta_line: str = "") -> str:
-    head = f'<header class="meta"><span>{htmlmod.escape(meta_line)}</span><span>Spec2Ship AI Orquestor</span></header>' if meta_line else ""
+    head = f'<header class="meta"><span>{htmlmod.escape(meta_line)}</span><span>Spec2Ship AI Assistant</span></header>' if meta_line else ""
     return (f'<!doctype html><html lang="es"><head><meta charset="utf-8"><title>{htmlmod.escape(title)}</title>'
             f"<style>{PRINT_CSS}</style></head><body>{head}{to_html_body(md)}</body></html>")
 
@@ -392,7 +392,7 @@ def to_docx(md: str, title: str, dest: Path, meta_line: str = "") -> Path:
         s.font.size = Pt(size)
         s.font.color.rgb = RGBColor(0x14, 0x17, 0x1C)
     doc.core_properties.title = title
-    doc.core_properties.author = "Spec2Ship AI Orquestor"
+    doc.core_properties.author = "Spec2Ship AI Assistant"
     if meta_line:
         p = doc.add_paragraph()
         r = p.add_run(meta_line)

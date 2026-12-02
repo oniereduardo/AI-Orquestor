@@ -3,7 +3,9 @@
 - Host y Origin deben ser locales (evita DNS rebinding y peticiones desde otras webs).
 - Las peticiones que modifican o ejecutan (POST/PUT/PATCH/DELETE) exigen la cabecera
   X-Orchestrator-Client (fuerza un preflight CORS que otras webs no superan) y el token
-  Bearer de config.json. Las lecturas GET siguen abiertas para curl.
+  Bearer de config.json, o la cookie de un navegador emparejado (services/panel_session.py). Las lecturas GET
+  siguen abiertas para curl. Pedir y canjear el código de emparejamiento no exige token: un navegador nuevo no lo
+  tiene una vez que hay sesiones (GET /api/settings deja de darlo).
 """
 import re
 import secrets
@@ -18,6 +20,7 @@ LOCAL = re.compile(r"^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$")
 LOCAL_ORIGIN = re.compile(r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$")
 SAFE = {"GET", "HEAD", "OPTIONS"}
 OPEN_PATHS = {"/api/health"}
+PAIRING_PATHS = {"/api/panel/pair/start", "/api/panel/pair/complete"}
 
 
 def _deny(status: int, detail: str, request=None) -> JSONResponse:
@@ -36,9 +39,11 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
         if request.method not in SAFE and request.url.path.startswith("/api/") and request.url.path not in OPEN_PATHS:
             if not request.headers.get("x-orchestrator-client"):
                 return _deny(403, "Falta la cabecera X-Orchestrator-Client", request)
+            from .services import panel_session  # import diferido: config antes que el servicio
             auth = request.headers.get("authorization", "")
             token = settings.load()["token"]
-            if not secrets.compare_digest(auth, f"Bearer {token}"):
+            if (request.url.path not in PAIRING_PATHS and not panel_session.valid(request.cookies.get(panel_session.COOKIE))
+                    and not secrets.compare_digest(auth, f"Bearer {token}")):
                 return _deny(401, "Token inválido o ausente (Authorization: Bearer …). Ver ~/.ai-orchestrator/config.json", request)
         agent = request.headers.get("x-orchestrator-agent")
         if agent:

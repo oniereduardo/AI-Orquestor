@@ -1,4 +1,4 @@
-/* Sistema de diseño «Mission Control» (lienzo de diseño · DesignSystem.dc.html). */
+/* Sistema de diseño de Spec2Ship AI Assistant (lienzo de diseño · DesignSystem.dc.html; marca en docs/brand/). */
 :root, .orch {
   --bg: #0B0D11; --card: #13161C; --elev: #181C23; --line: #1F242D; --fg: #E6E8EC; --muted: #8B93A1; --subtle: #7A8291;
   --acc: #7C7CF0; --accfg: #0B0D11; --hov: #1A1E26;
@@ -80,7 +80,9 @@ html, body { height: 100%; overflow: hidden; }
 .content-scroll { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .content-scroll.fill { overflow: hidden; }            /* vistas con lista + panel de detalle */
 .fill-view { flex: 1; min-height: 0; }
-/* El scroll de un panel no se encadena con lo que tiene detrás al llegar al final. */
+/* El scroll de un panel no se encadena con lo que tiene detrás al llegar al final. Ojo: un contenedor con
+   overflowX: auto también es contenedor vertical y, con «contain», se traga la rueda aunque no tenga nada que
+   desplazar; los que solo desplazan en horizontal llevan overscrollBehaviorY: 'auto'. */
 .orch, .orch * { overscroll-behavior: contain; }
 /* Con un panel o modal abierto, el contenido de fondo queda quieto. */
 html.scroll-lock .content-scroll { overflow: hidden !important; }

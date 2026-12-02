@@ -1,0 +1,25 @@
+{
+  "name": "Flutter · Clean Architecture",
+  "description": "Módulo en lib/features/<nombre> con capas data, domain y presentation, archivos index.dart (barrels) e inyección con GetIt.",
+  "analyzers": [
+    "flutter",
+    "dart"
+  ],
+  "variables": [
+    {
+      "name": "name",
+      "label": "Nombre del módulo",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "example": "wallet_history"
+    },
+    {
+      "name": "package",
+      "label": "Paquete Dart",
+      "detect": "dart_package",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    }
+  ],
+  "next_steps": [
+    "Registra `init{{Name}}Injection(sl)` en `lib/di/injection.dart`."
+  ]
+}

@@ -1,4 +1,4 @@
-# Getting Started · Spec2Ship AI Orquestor
+# Getting Started · Spec2Ship AI Assistant
 
 > [Leer esta guía en español](getting-started.es.md)
 
@@ -66,6 +66,8 @@ Configure or test integrations anytime from **Settings › Integrations**:
 - **GitLab:** your instance URL (e.g. `https://gitlab.com`) and a read-only Personal Access Token (`read_api`). Enables remote branches, open merge requests, and pipelines in **Repository**.
 - **GitHub:** API URL (`https://api.github.com`) and a read-only Personal Access Token (`repo` / `actions:read`). Shows open pull requests and GitHub Actions runs in **Repository**.
 - **Basecamp:** OAuth credentials (`client_id`, `client_secret`, `refresh_token`) and account ID. Lets you publish monthly reports as sprint to-dos from **Artifacts** (always with preview and explicit confirmation).
+
+**Projects on different servers or accounts.** Use “+ Another GitLab/GitHub connection” to add as many connections as you need, each with its own name, URL, and token (e.g. `gitlab.com` and your company's GitLab, or two GitHub accounts). Each project automatically uses the connection whose server matches its remote. If it needs another one (two accounts on the same server, an SSH alias…), pick it in **Repository › Connection**. Each token is only sent to its own connection's server.
 
 ---
 

@@ -23,6 +23,12 @@ def _write_meta(p: dict) -> None:
     (d / "project.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def _check_connection(conn_id: str | None) -> None:
+    from ..services import git_connections
+    if conn_id and git_connections.get(conn_id) is None:
+        raise HTTPException(400, f"No existe la conexión «{conn_id}»: créala en Ajustes › Integraciones")
+
+
 def get_project_or_404(conn, project_id: str) -> dict:
     p = row(conn.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone())
     if not p:
@@ -55,14 +61,16 @@ def list_projects():
 
 @router.post("", status_code=201)
 def create_project(body: ProjectIn):
+    _check_connection(body.repo_connection)
     pid = body.id or slugify(body.name)
     ts = now()
     with get_conn() as conn:
         if conn.execute("SELECT 1 FROM projects WHERE id=? OR path=?", (pid, body.path)).fetchone():
             raise HTTPException(409, "Ya existe un proyecto con ese id o ruta")
         conn.execute(
-            "INSERT INTO projects(id,name,path,description,stack,color,analyzer,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
-            (pid, body.name, body.path, body.description, body.stack, body.color, body.analyzer, ts, ts))
+            "INSERT INTO projects(id,name,path,description,stack,color,analyzer,repo_connection,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (pid, body.name, body.path, body.description, body.stack, body.color, body.analyzer, body.repo_connection, ts, ts))
         p = get_project_or_404(conn, pid)
     _write_meta(p)
     publish("project.created", p)
@@ -84,6 +92,7 @@ def get_project(project_id: str):
 @router.patch("/{project_id}")
 def update_project(project_id: str, body: ProjectPatch):
     changes = body.model_dump(exclude_none=True)
+    _check_connection(changes.get("repo_connection"))
     with get_conn() as conn:
         get_project_or_404(conn, project_id)
         if changes:

@@ -3,6 +3,7 @@
 Solo se copia lo que falta en la carpeta de datos: nunca se sobrescribe nada del usuario.
 - core-rules/ y skills/ se crean enteras si no existen (si existen, son del usuario y no se tocan).
 - ORCHESTRATOR.md y mcps/mcps.json, si faltan.
+- templates/<id>/: cada plantilla de módulo de serie que falte (las existentes son del usuario y no se tocan).
 """
 import shutil
 
@@ -26,4 +27,11 @@ def seed() -> list[str]:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             created.append(rel)
+    tpl = DEFAULTS_DIR / "templates"
+    if tpl.is_dir():
+        for src in sorted(d for d in tpl.iterdir() if d.is_dir()):
+            dst = ORCH_ROOT / "templates" / src.name
+            if not dst.exists():
+                shutil.copytree(src, dst)
+                created.append(f"templates/{src.name}/")
     return created

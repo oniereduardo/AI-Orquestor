@@ -118,14 +118,20 @@ def test_analyzer(body: TestIn):
         detected = engine.matches(root, spec)
         out, kind = engine.analyze(root, spec), spec["id"]
     else:
-        kind = body.analyzer or graph_sync.detect(root)
-        if kind != "manual" and kind not in graph_sync.registry():
-            raise HTTPException(404, f"Analizador '{kind}' no existe")
-        detected = kind in graph_sync.detect_all(root)
-        out = graph_sync.run_analyzer(kind, root) if kind != "manual" else {"features": {}, "deps": set()}
+        if body.analyzer and body.analyzer not in ("manual", "auto") and body.analyzer not in graph_sync.registry():
+            raise HTTPException(404, f"Analizador '{body.analyzer}' no existe")
+        # Raíz y subcarpetas: con el analizador elegido, donde encaje; sin él, cada componente con el suyo.
+        out = graph_sync.analyze_project(root, body.analyzer or "auto")
+        kind = body.analyzer if body.analyzer and body.analyzer != "auto" else out["analyzer"]
+        found = graph_sync.find_components(root)
+        detected = kind == "multi" or any(kind in c["matches"] for c in found)
     mods = [{"name": n, "path": f["path"], "files": f["files"], "status": f["status"], "tags": f["layers"],
              "meta": f.get("meta", {})} for n, f in sorted(out["features"].items())]
+    if body.spec:
+        found = [{"path": ".", "matches": [kind] if detected else []}]
     return {"project_id": body.project_id, "analyzer": kind, "detected": detected,
-            "matches": graph_sync.detect_all(root), "modules": mods,
+            "matches": list(dict.fromkeys(a for c in found for a in c["matches"])),
+            "components": [{"path": c["path"], "analyzer": c["matches"][0] if c["matches"] else "manual"} for c in found],
+            "modules": mods,
             "dependencies": [{"from": a, "to": b} for a, b in sorted(out["deps"])],
             "duration_ms": round((time.monotonic() - t0) * 1000)}

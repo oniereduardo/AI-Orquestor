@@ -1,0 +1,229 @@
+{
+  "presets": [
+    {
+      "id": "flutter-analyze",
+      "name": "flutter-analyze",
+      "name_en": "flutter-analyze",
+      "description": "Analiza el código Dart/Flutter en busca de errores y advertencias",
+      "description_en": "Analyze Dart/Flutter code for errors and warnings",
+      "analyzers": ["flutter", "dart"],
+      "command": "flutter",
+      "args": ["analyze"],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 180
+    },
+    {
+      "id": "flutter-test",
+      "name": "flutter-test",
+      "name_en": "flutter-test",
+      "description": "Ejecuta los tests de Flutter (opcionalmente filtrando por ruta)",
+      "description_en": "Run Flutter tests (optionally filtered by path)",
+      "analyzers": ["flutter", "dart"],
+      "command": "flutter",
+      "args": ["test", "{param:target}"],
+      "params": [
+        {
+          "name": "target",
+          "label": "Ruta o archivo (opcional)",
+          "type": "text",
+          "required": false,
+          "default": "",
+          "placeholder": "test/features/"
+        }
+      ],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 300
+    },
+    {
+      "id": "dart-format-check",
+      "name": "dart-format-check",
+      "name_en": "dart-format-check",
+      "description": "Comprueba el formato Dart sin modificar archivos",
+      "description_en": "Check Dart formatting without modifying files",
+      "analyzers": ["flutter", "dart"],
+      "command": "dart",
+      "args": ["format", "--output=none", "--set-exit-if-changed", "."],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 120
+    },
+    {
+      "id": "npm-test",
+      "name": "npm-test",
+      "name_en": "npm-test",
+      "description": "Ejecuta la suite de tests definida en package.json",
+      "description_en": "Run the test script defined in package.json",
+      "analyzers": ["js", "web", "nodejs-monorepo"],
+      "command": "npm",
+      "args": ["test"],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 240
+    },
+    {
+      "id": "npm-build",
+      "name": "npm-build",
+      "name_en": "npm-build",
+      "description": "Compila el proyecto web con npm run build",
+      "description_en": "Build the web project with npm run build",
+      "analyzers": ["js", "web", "nodejs-monorepo"],
+      "command": "npm",
+      "args": ["run", "build"],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 240
+    },
+    {
+      "id": "npm-lint",
+      "name": "npm-lint",
+      "name_en": "npm-lint",
+      "description": "Ejecuta el linter del proyecto Node/Web",
+      "description_en": "Run the Node/Web project linter",
+      "analyzers": ["js", "web", "nodejs-monorepo"],
+      "command": "npm",
+      "args": ["run", "lint"],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 180
+    },
+    {
+      "id": "pytest",
+      "name": "pytest",
+      "name_en": "pytest",
+      "description": "Ejecuta pytest sobre el proyecto Python",
+      "description_en": "Run pytest in the Python project",
+      "analyzers": ["python", "django"],
+      "command": "pytest",
+      "args": ["-q", "{param:filter}"],
+      "params": [
+        {
+          "name": "filter",
+          "label": "Archivo o ruta (opcional)",
+          "type": "text",
+          "required": false,
+          "default": "",
+          "placeholder": "tests/"
+        }
+      ],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 300
+    },
+    {
+      "id": "ruff-check",
+      "name": "ruff-check",
+      "name_en": "ruff-check",
+      "description": "Revisa estilo y errores de Python con ruff",
+      "description_en": "Check Python style and errors with ruff",
+      "analyzers": ["python", "django"],
+      "command": "ruff",
+      "args": ["check", "."],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 120
+    },
+    {
+      "id": "mvnw-test",
+      "name": "mvnw-test",
+      "name_en": "mvnw-test",
+      "description": "Ejecuta los tests de Maven con el wrapper ./mvnw",
+      "description_en": "Run Maven tests using the ./mvnw wrapper",
+      "analyzers": ["spring-boot", "java"],
+      "command": "./mvnw",
+      "args": ["test"],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 300
+    },
+    {
+      "id": "gradlew-test",
+      "name": "gradlew-test",
+      "name_en": "gradlew-test",
+      "description": "Ejecuta los tests de Gradle con el wrapper ./gradlew",
+      "description_en": "Run Gradle tests using the ./gradlew wrapper",
+      "analyzers": ["spring-boot", "java", "android"],
+      "command": "./gradlew",
+      "args": ["test"],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 300
+    },
+    {
+      "id": "go-test",
+      "name": "go-test",
+      "name_en": "go-test",
+      "description": "Ejecuta los tests de todos los paquetes Go",
+      "description_en": "Run tests across all Go packages",
+      "analyzers": ["go"],
+      "command": "go",
+      "args": ["test", "./..."],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 240
+    },
+    {
+      "id": "cargo-test",
+      "name": "cargo-test",
+      "name_en": "cargo-test",
+      "description": "Ejecuta los tests de Rust con cargo test",
+      "description_en": "Run Rust tests with cargo test",
+      "analyzers": ["rust"],
+      "command": "cargo",
+      "args": ["test"],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 300
+    },
+    {
+      "id": "dotnet-test",
+      "name": "dotnet-test",
+      "name_en": "dotnet-test",
+      "description": "Ejecuta los tests del proyecto .NET",
+      "description_en": "Run .NET project tests",
+      "analyzers": ["dotnet"],
+      "command": "dotnet",
+      "args": ["test"],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 240
+    },
+    {
+      "id": "git-status",
+      "name": "git-status",
+      "name_en": "git-status",
+      "description": "Muestra el estado corto y la rama actual del repositorio",
+      "description_en": "Show short repository status and current branch",
+      "analyzers": ["any"],
+      "command": "git",
+      "args": ["status", "-sb"],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 30
+    },
+    {
+      "id": "git-recent-log",
+      "name": "git-recent-log",
+      "name_en": "git-recent-log",
+      "description": "Lista los últimos commits del repositorio",
+      "description_en": "List recent commits in the repository",
+      "analyzers": ["any"],
+      "command": "git",
+      "args": ["log", "-n", "{param:count}", "--oneline"],
+      "params": [
+        {
+          "name": "count",
+          "label": "Cantidad de commits",
+          "type": "select",
+          "required": true,
+          "default": "15",
+          "options": ["10", "15", "30", "50"]
+        }
+      ],
+      "needs_project": true,
+      "cwd": "project",
+      "timeout": 30
+    }
+  ]
+}

@@ -10,6 +10,17 @@ import re
 from . import settings
 
 EXACT = {
+    "No se pudo conectar con Basecamp. Revisa tu conexión a internet.":
+        "Could not connect to Basecamp. Check your internet connection.",
+    "Falta el id de la cuenta de Basecamp: indícalo en Ajustes › Integraciones › Basecamp":
+        "The Basecamp account id is missing: set it in Settings › Integrations › Basecamp",
+    "Basecamp rechazó las credenciales (renueva el refresh token en Ajustes › Integraciones)":
+        "Basecamp rejected the credentials (renew the refresh token in Settings › Integrations)",
+    "Respuesta inesperada de Basecamp al pedir el token": "Unexpected Basecamp response when requesting the token",
+    "El token de Basecamp no es válido o caducó": "The Basecamp token is invalid or has expired",
+    "La cuenta de Basecamp no tiene permiso para esta acción": "The Basecamp account is not allowed to do this",
+    "No se encontró el proyecto, la lista o la cuenta de Basecamp (revisa los ids)":
+        "The Basecamp project, list or account was not found (check the ids)",
     "Archivo de papelera no reconocible": "Unrecognised trash file",
     "Arista no existe": "Edge does not exist",
     "Basecamp no está configurado: añade sus credenciales en Ajustes › Integraciones":
@@ -41,7 +52,7 @@ EXACT = {
     "Explica qué cambios pides": "Explain what changes you want",
     "Falta configurar la dirección o las claves": "The address or the keys are not configured",
     "Falta el id de la tarea": "The task id is missing",
-    "GitLab no respondió en 45 s (¿estás conectado a la VPN?)": "GitLab did not respond within 45 s (are you connected to the VPN?)",
+    "El servidor git no respondió en 45 s (revisa tu red: VPN, proxy o cortafuegos)": "The git server did not respond within 45 s (check your network: VPN, proxy or firewall)",
     "Indica qué cambio aplicar": "Say which change to apply",
     "La URL de este servidor viene de su configuración con credenciales; edítala allí":
         "This server's URL comes from its credentials configuration; edit it there",
@@ -85,9 +96,70 @@ EXACT = {
     "Falta la cabecera X-Orchestrator-Client": "The X-Orchestrator-Client header is missing",
     "Token inválido o ausente (Authorization: Bearer …). Ver ~/.ai-orchestrator/config.json":
         "Invalid or missing token (Authorization: Bearer …). See ~/.ai-orchestrator/config.json",
+    # Conector de contrato OpenAPI
+    "Este conector se configura en su propio formulario (/api/openapi)": "This connector is configured in its own form (/api/openapi)",
+    "El conector no tiene proyecto": "The connector has no project",
+    "Elige el proyecto del contrato": "Choose the project of the contract",
+    "Indica el archivo del contrato (ruta absoluta o relativa al proyecto)": "Enter the contract file (absolute or relative to the project)",
+    "Indica la dirección del API Manager de WSO2 (https://…)": "Enter the WSO2 API Manager address (https://…)",
+    "La URL del contrato debe empezar por http:// o https://": "The contract URL must start with http:// or https://",
+    "La respuesta no es un contrato OpenAPI/Swagger (faltan «openapi»/«swagger» o «paths»)":
+        "The response is not an OpenAPI/Swagger contract (missing “openapi”/“swagger” or “paths”)",
+    "El servidor de identidad rechazó el client_id/client_secret": "The identity server rejected the client_id/client_secret",
+    "Faltan el client_id o el client_secret (Conectores › configurar)": "The client_id or client_secret is missing (Connectors › configure)",
+    "Falta la dirección del token (token_url) para client credentials": "The token address (token_url) for client credentials is missing",
+    "Falta la dirección del API Manager de WSO2 (am_url)": "The WSO2 API Manager address (am_url) is missing",
+    "WSO2 responde 503 (Service Unavailable) a todas las peticiones: revisa la VPN —algunos servidores solo responden con ella y otros sin ella— o prueba más tarde":
+        "WSO2 answers 503 (Service Unavailable) to every request: check the VPN —some servers only answer with it and others without it— or try again later",
+    "WSO2 no devolvió el contrato con ninguna estrategia (revisa usuario, cliente y api_id, y si el servidor solo responde con o sin VPN)":
+        "WSO2 did not return the contract with any strategy (check user, client and api_id, and whether the server only answers with or without VPN)",
+    # Acciones propias y de repositorio
+    "La subcarpeta debe ser relativa al proyecto y sin «..»": "Subfolder must be relative to the project and without “..”",
+    "Esta acción viene del repositorio; reenvía con confirm=true": "This action comes from the repository; resend with confirm=true",
+    "Las acciones del repositorio se editan en .spec2ship/actions.json o copiándolas a tus acciones":
+        "Repository actions are edited in .spec2ship/actions.json or by copying them to your own actions",
+    "Escribir en .spec2ship/actions.json exige confirmación explícita": "Writing to .spec2ship/actions.json requires explicit confirmation",
+    "Las acciones del repositorio no pueden leer secretos del llavero; cópiala a tus acciones":
+        "Repository actions cannot read keychain secrets; copy it to your own actions",
+    # Emparejamiento del panel
+    "Espera unos segundos antes de pedir otro código": "Wait a few seconds before requesting another code",
+    "No hay forma de mostrarte el código: sin escritorio ni terminal interactiva. Arranca el orquestador desde una terminal (./start.sh) y vuelve a intentarlo":
+        "There is no way to show you the code: no desktop or interactive terminal. Start the orchestrator from a terminal (./start.sh) and try again",
+    "El código ha caducado o no se ha pedido; pide otro": "The code has expired or was not requested; request another one",
+    "Demasiados intentos; pide otro código": "Too many attempts; request another code",
+    "La acción cambió en el repositorio desde que la revisaste; vuelve a abrirla y revísala":
+        "The action changed in the repository since you reviewed it; open it and review it again",
 }
 
 TEMPLATES = [
+    ("{} solo se confirma desde un navegador emparejado con el panel (Acciones › Ejecutar); un agente no puede autoconfirmarla",
+     "{0} can only be confirmed from a browser paired with the panel (Actions › Run); an agent cannot confirm it by itself"),
+    ("Código incorrecto; quedan {} intentos", "Wrong code; {0} attempts left"),
+    ("«{}» no puede empezar por «-» (se interpretaría como una opción del comando)",
+     "“{0}” cannot start with “-” (it would be read as a command option)"),
+    ("No existe la conexión «{}»: créala en Ajustes › Integraciones",
+     "Connection “{0}” does not exist: create it in Settings › Integrations"),
+    ("Proveedor desconocido: {}", "Unknown provider: {0}"),
+    ("Plantilla '{}' no existe", "Template '{0}' does not exist"),
+    ("Marcador sin valor: {}", "Placeholder without value: {0}"),
+    ("Falta «{}»", "“{0}” is missing"),
+    ("«{}» no es válido: {}", "“{0}” is not valid: {1}"),
+    ("La plantilla «{}» no encaja con ningún componente del proyecto ({})", "Template “{0}” does not fit any component of the project ({1})"),
+    ("La carpeta «{}» no es un componente válido para esta plantilla", "Folder “{0}” is not a valid component for this template"),
+    ("Ruta fuera del componente: {}", "Path outside the component: {0}"),
+    ("La plantilla genera más de {} archivos", "The template generates more than {0} files"),
+    ("'{}' no es un conector de contrato OpenAPI", "'{0}' is not an OpenAPI contract connector"),
+    ("Las carpetas a revisar son relativas al proyecto: «{}»", "Folders to scan are relative to the project: “{0}”"),
+    ("Patrón de ignorar no válido «{}»: {}", "Invalid ignore pattern “{0}”: {1}"),
+    ("El servidor respondió {}: revisa la autenticación del conector", "The server answered {0}: check the connector authentication"),
+    ("El servidor respondió {} al pedir el contrato", "The server answered {0} when requesting the contract"),
+    ("No existe el archivo del contrato: {}", "The contract file does not exist: {0}"),
+    ("{} no es un contrato OpenAPI/Swagger", "{0} is not an OpenAPI/Swagger contract"),
+    ("WSO2 no devolvió el contrato en {} s (revisa la red: algunos servidores solo responden con o sin VPN)",
+     "WSO2 did not return the contract within {0} s (check the network: some servers only answer with or without VPN)"),
+    ("No se pudo conectar con {}: {}", "Could not connect to {0}: {1}"),
+    ("Basecamp respondió {} al pedir el token", "Basecamp answered {0} when requesting the token"),
+    ("Basecamp respondió {} en {}", "Basecamp answered {0} on {1}"),
     ("Acción '{}' no existe", "Action '{0}' does not exist"),
     ("Analizador '{}' no existe", "Analyzer '{0}' does not exist"),
     ("Campo no válido para un servidor {}", "Invalid field for a {0} server"),
@@ -128,6 +200,17 @@ TEMPLATES = [
     # Middleware de seguridad
     ("Host no local rechazado: {}", "Non-local host rejected: {0}"),
     ("Origen no permitido: {}", "Origin not allowed: {0}"),
+    # Acciones propias y de repositorio
+    ("Parámetro duplicado: {}", "Duplicate parameter: {0}"),
+    ("El parámetro «{}» de tipo lista necesita al menos una opción", "Select parameter “{0}” needs at least one option"),
+    ("Variable de entorno no válida: {}", "Invalid environment variable: {0}"),
+    ("Falta el parámetro obligatorio «{}»", "Missing required parameter “{0}”"),
+    ("Valor no permitido para «{}»: {}", "Value not allowed for “{0}”: {1}"),
+    ("Parámetro desconocido en los argumentos: {}", "Unknown parameter in arguments: {0}"),
+    ("No se encontró el secreto «{}» en el llavero", "Secret “{0}” was not found in the keychain"),
+    ("No se pudo ejecutar '{}': {}", "Could not run '{0}': {1}"),
+    ("Origen no válido: {}", "Invalid source: {0}"),
+    ("Esta acción pertenece al proyecto '{}'", "This action belongs to project '{0}'"),
 ]
 
 _COMPILED = [(re.compile("^" + "(.+?)".join(re.escape(p) for p in es.split("{}")) + "$", re.S), en) for es, en in TEMPLATES]

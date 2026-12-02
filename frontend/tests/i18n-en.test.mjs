@@ -492,6 +492,7 @@ before(async () => {
     settings: await load('/src/lib/settings.jsx'),
     live: await load('/src/lib/live.jsx'),
     confirm: await load('/src/components/Confirm.jsx'),
+    pair: await load('/src/components/PairBrowser.jsx'),
     app: await load('/src/App.jsx'),
     dashboard: await load('/src/views/Dashboard.jsx'),
     tasks: await load('/src/views/Tasks.jsx'),
@@ -512,6 +513,7 @@ before(async () => {
     artifactEditor: await load('/src/components/ArtifactEditor.jsx'),
     basecampModal: await load('/src/components/BasecampModal.jsx'),
     mcpForm: await load('/src/components/McpForm.jsx'),
+    moduleTemplates: await load('/src/components/ModuleTemplates.jsx'),
     graphForms: await load('/src/components/GraphForms.jsx'),
     chat: await load('/src/components/Chat.jsx'),
     markdown: await load('/src/components/Markdown.jsx'),
@@ -539,6 +541,7 @@ describe('English UI coverage across all views and components', () => {
     ['Artifacts', () => React.createElement(mods.artifacts.default, { project: 'all', projects: PROJECTS, byId: BY_ID, arg: 'demo/report.md', go: noop, setCrumb: noop })],
     ['Skills', () => React.createElement(mods.skills.default, { arg: 'code-review', go: noop, setCrumb: noop })],
     ['Mcps', () => React.createElement(mods.mcps.default, { projects: PROJECTS, arg: '', setCrumb: noop })],
+    ['Mcps (empty)', () => React.createElement(mods.mcps.default, { projects: PROJECTS, arg: '', setCrumb: noop }), buildMockData({ '/api/mcps': { servers: [] } })],
     ['Network (graph + inspector)', () => React.createElement(mods.network.default, { project: 'all', projects: PROJECTS, byId: BY_ID, arg: 'uc:demo:login', go: noop, setCrumb: noop })],
     ['Actions', () => React.createElement(mods.actions.default, { projects: PROJECTS, project: 'demo', go: noop, setCrumb: noop })],
     ...['general', 'agents', 'integrations', 'report', 'system', 'trash', 'backup'].map((tab) => [
@@ -571,9 +574,30 @@ describe('English UI coverage across all views and components', () => {
     ['ArtifactEditor (edit)', () => React.createElement(mods.artifactEditor.default, { artifact: SAMPLE_ARTIFACT, projects: PROJECTS, defaultProject: 'demo', onClose: noop, onSaved: noop })],
     ['BasecampModal', () => React.createElement(mods.basecampModal.default, { artifact: SAMPLE_ARTIFACT, onClose: noop })],
     ['McpForm (edit)', () => React.createElement(mods.mcpForm.default, { server: { id: 'github', name: 'github', command: 'npx', args: ['-y', 'server'], enabled: true, scope: 'global', agents: ['Claude Code'], env: {} }, onClose: noop })],
+    ['ModuleTemplates', () => React.createElement(mods.moduleTemplates.default, {
+      templates: [{ id: 'flutter-clean', name: 'Flutter Clean Architecture', description: 'Scaffold a Clean Architecture feature', files: 15, analyzers: ['flutter'], variables: [{ name: 'name', label: 'Module name', example: 'wallet_history' }] }],
+      projects: PROJECTS,
+      dir: '/Users/dev/.ai-orchestrator/templates',
+    })],
     ['NodeForm', () => React.createElement(mods.graphForms.NodeForm, { node: SAMPLE_NODES[1], projects: PROJECTS, defaultProject: 'demo', onClose: noop, onSaved: noop })],
     ['EdgeForm', () => React.createElement(mods.graphForms.EdgeForm, { source: SAMPLE_NODES[0], edge: SAMPLE_EDGES[0], nodes: SAMPLE_NODES, pOf: (n) => BY_ID[n?.project_id] ?? { short: n?.project_id ?? '' }, onClose: noop, onSaved: noop })],
+    ['PairBrowser', () => React.createElement(mods.pair.PairBrowser, { onPaired: noop })],
     ['CustomActionModal', () => React.createElement(mods.actions.CustomActionModal, { action: null, projects: PROJECTS, onClose: noop, onSaved: noop })],
+    ['RunActionModal (repo + params)', () => React.createElement(mods.actions.RunActionModal, {
+      action: {
+        id: 'repo:demo:deploy', name: 'deploy', source: 'repo', repo_project_id: 'demo', command: 'npm',
+        args: ['run', 'deploy', '--', '--env', '{param:env}', '{param:dry}'],
+        params: [
+          { name: 'env', label: 'Environment', type: 'select', required: true, default: 'staging', options: ['staging', 'prod'] },
+          { name: 'dry', label: 'Dry run', type: 'bool', default: false, flag: '--dry-run' },
+        ],
+        subdir: 'frontend', external: true,
+      },
+      projects: PROJECTS, defaultProject: 'demo', onClose: noop, onRun: noop,
+    })],
+    ['PresetsModal', () => React.createElement(mods.actions.PresetsModal, { projects: PROJECTS, defaultProject: 'demo', existingIds: new Set(), onClose: noop, onAdded: noop, onCustomize: noop })],
+    ['ShareToRepoModal', () => React.createElement(mods.actions.ShareToRepoModal, { action: { id: 'build', name: 'build', project_id: 'demo' }, projects: PROJECTS, defaultProject: 'demo', onClose: noop, onShared: noop })],
+    ['ImportExportModal', () => React.createElement(mods.actions.ImportExportModal, { actions: [], onClose: noop, onImported: noop })],
     ['Chat', () => React.createElement(mods.chat.default, {
       messages: [
         { id: 1, sender: 'user', recipient: 'Claude Code', kind: 'order', body: 'Run integration suite', created_at: new Date().toISOString(), status: 'delivered' },

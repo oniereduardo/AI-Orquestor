@@ -135,7 +135,7 @@ def upsert(project_id: str, name: str, title: str, type: str, body: str, **extra
     if f.exists():
         created = _split(f.read_text(encoding="utf-8"))[0].get("created") or created
     meta = {"title": title, "project": project_id, "type": type, "tags": extra.pop("tags", []),
-            "author": extra.pop("author", "Spec2Ship AI Orquestor"), **extra, "created": created, "updated": _now()}
+            "author": extra.pop("author", "Spec2Ship AI Assistant"), **extra, "created": created, "updated": _now()}
     f.write_text(_compose(meta, body), encoding="utf-8")
     m = _meta(project_id, f)
     publish("artifact.updated" if created != meta["updated"] else "artifact.created", m)
@@ -147,10 +147,10 @@ def slug(text: str) -> str:
 
 
 EXAMPLES = [
-    ("plan", "Plan técnico · Ejemplo de caso de uso con BLoC",
-     "# Plan técnico · Ejemplo de caso de uso con BLoC\n\n## Objetivo\n\nMostrar cómo se ve un plan generado por el agente.\n\n## Plan\n\n1. Dominio: entidad y repositorio\n2. Datos: DTO y datasource\n3. BLoC con estados inmutables\n4. Tests con `bloc_test`\n\n## Subtareas\n\n- [x] Dominio — **Claude Code**\n- [ ] UI y QA — **Antigravity**\n"),
+    ("plan", "Plan técnico · Ejemplo de caso de uso",
+     "# Plan técnico · Ejemplo de caso de uso\n\n## Objetivo\n\nMostrar cómo se ve un plan generado por el agente.\n\n## Plan\n\n1. Modelo y reglas del caso de uso\n2. Acceso a datos\n3. Interfaz o endpoint\n4. Tests unitarios y de integración\n\n## Subtareas\n\n- [x] Lógica y datos — **Claude Code**\n- [ ] UI y QA — **Antigravity**\n"),
     ("qa", "Reporte QA · Ejemplo de ejecución",
-     "# Reporte QA · Ejemplo de ejecución\n\n## Resultado\n\n> [!TIP]\n> Pasó: 12 en verde, 0 fallidos, 0 omitidos\n\n## Ejecuciones\n\n| Suite | Comando | Resultado |\n| --- | --- | --- |\n| unit | `flutter test` | Pasó |\n"),
+     "# Reporte QA · Ejemplo de ejecución\n\n## Resultado\n\n> [!TIP]\n> Pasó: 12 en verde, 0 fallidos, 0 omitidos\n\n## Ejecuciones\n\n| Suite | Comando | Resultado |\n| --- | --- | --- |\n| unit | `make test` | Pasó |\n"),
     ("release", "Notas de versión · Ejemplo 1.0.0",
      "# Notas de versión · Ejemplo 1.0.0\n\n## Novedades\n\n- Primera versión de ejemplo\n\n## Correcciones\n\n- Ninguna\n"),
 ]

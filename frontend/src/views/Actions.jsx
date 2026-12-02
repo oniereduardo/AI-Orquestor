@@ -5,19 +5,21 @@ import { useConfirm } from '../components/Confirm'
 import { ago, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
 import Icon, { PlayIcon, Spinner } from '../components/Icons'
-import { Btn, Field, Modal, Seg, inputStyle } from '../components/Form'
-import { ResultConsole, Switch } from '../components/Shared'
+import { ResultConsole } from '../components/Shared'
+import InfoNote from '../components/InfoNote'
+import { CustomActionModal, ImportExportModal, PresetsModal, RunActionModal, ShareToRepoModal, joinArgs } from '../components/ActionModals'
 
-const GRID = '72px minmax(220px, 1.2fr) minmax(200px, 1.1fr) minmax(140px, .8fr) 132px 112px'
-const BAD_CMD = /[\s;|&$`<>(){}]/
+export { CustomActionModal, ImportExportModal, PresetsModal, RunActionModal, ShareToRepoModal }
 
-// [id, método, descEs, descEn, replEs, replEn, params, external, endpoint, bodyFn]
+const GRID = '72px minmax(260px, 1.8fr) minmax(150px, .9fr) 132px 112px'
+
+// [id, método, descEs, descEn, params, external, endpoint, bodyFn]
 const BUILTIN_ACTIONS = [
-  ['workflow-status', 'GET', 'Tareas activas por proyecto y agente, y último relevo', 'Active tasks by project and agent, plus latest handoff', 'sync_agents.sh status', 'sync_agents.sh status', [], false, '/api/actions/workflow-status'],
-  ['project-map', 'POST', 'Regenera PROJECT_MAP.md del proyecto en el orquestador', 'Regenerates the project PROJECT_MAP.md inside the orchestrator', 'update_project_map.py', 'update_project_map.py', ['PROJECT'], false, '/api/actions/project-map', (c) => ({ project_id: c.project })],
-  ['monthly-report', 'POST', 'Reúne tareas cerradas y commits del mes para el reporte', 'Collects closed tasks and commits for the monthly report', 'reporte manual', 'manual report', ['MONTH'], false, '/api/actions/monthly-report', (c) => ({ month: c.month })],
-  ['graph-sync', 'POST', 'Regenera los módulos y dependencias de la red desde el código', 'Rebuilds use-case network modules and dependencies from code', 'manual', 'manual', ['PROJECT'], false, '/api/graph/sync', (c) => ({ project_id: c.project })],
-  ['selftest', 'POST', 'Ejecuta las pruebas automáticas del orquestador sobre una copia temporal (no toca tus datos)', 'Runs automated orchestrator tests on a temporary copy (untouched real data)', 'bin/orch-test', 'bin/orch-test', [], false, '/api/actions/selftest'],
+  ['workflow-status', 'GET', 'Tareas activas por proyecto y agente, y último relevo', 'Active tasks by project and agent, plus latest handoff', [], false, '/api/actions/workflow-status'],
+  ['project-map', 'POST', 'Regenera PROJECT_MAP.md del proyecto en el orquestador', 'Regenerates the project PROJECT_MAP.md inside the orchestrator', ['PROJECT'], false, '/api/actions/project-map', (c) => ({ project_id: c.project })],
+  ['monthly-report', 'POST', 'Reúne tareas cerradas y commits del mes para el reporte', 'Collects closed tasks and commits for the monthly report', ['MONTH'], false, '/api/actions/monthly-report', (c) => ({ month: c.month })],
+  ['graph-sync', 'POST', 'Regenera los módulos y dependencias de la red desde el código', 'Rebuilds use-case network modules and dependencies from code', ['PROJECT'], false, '/api/graph/sync', (c) => ({ project_id: c.project })],
+  ['selftest', 'POST', 'Ejecuta las pruebas automáticas del orquestador sobre una copia temporal (no toca tus datos)', 'Runs automated orchestrator tests on a temporary copy (untouched real data)', [], false, '/api/actions/selftest'],
 ]
 
 function parseArtifactArg(pathStr) {
@@ -40,9 +42,13 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
   const [results, setResults] = useState({})
   const [confirmExt, setConfirmExt] = useState(false)
 
-  const { data: customData, reload: reloadCustom } = useData('/api/custom-actions', ['action'])
+  const { data: customData, reload: reloadCustom } = useData('/api/custom-actions', ['action', 'project'])
+  const [sourceTab, setSourceTab] = useState('all')
   const [customModal, setCustomModal] = useState(null)
-  const [pickProjModal, setPickProjModal] = useState(null)
+  const [presetsOpen, setPresetsOpen] = useState(false)
+  const [ioOpen, setIoOpen] = useState(false)
+  const [shareModal, setShareModal] = useState(null)
+  const [runModal, setRunModal] = useState(null)
   const [customOpen, setCustomOpen] = useState(null)
   const [customRunning, setCustomRunning] = useState(null)
   const [customResults, setCustomResults] = useState({})
@@ -57,7 +63,7 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
 
   const runBuiltin = async (a) => {
     if (running || customRunning) return
-    const [id, method, descEs, descEn, , , params, isExt, endpoint, bodyFn] = a
+    const [id, method, descEs, descEn, params, isExt, endpoint, bodyFn] = a
     const desc = en ? descEn : descEs
     setOpen(id)
     if (isExt && !confirmExt) { toast(L('Confirma la llamada a la red externa', 'Confirm external network call'), id, true); return }
@@ -83,22 +89,15 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
     } finally { setRunning(null); setConfirmExt(false) }
   }
 
-  const executeCustom = async (action, chosenProjectId) => {
-    if (action.external) {
-      const ok = await confirm({
-        always: true, danger: true, ok: L('Ejecutar acción externa', 'Run external action'),
-        title: L(`¿Ejecutar «${action.name}»?`, `Run “${action.name}”?`),
-        detail: L('Esta acción está marcada como servicio externo y puede producir cambios fuera de tu equipo.', 'This action touches external services and may make changes outside your machine.'),
-        prefix: '$', command: `${action.command} ${(action.args ?? []).join(' ')}`.trim(),
-      })
-      if (!ok) return
-    }
+  const executeCustom = async (action, { project_id, params = {}, confirm: confirmed = false, fingerprint } = {}) => {
     setCustomOpen(action.id)
     setCustomRunning(action.id)
     try {
       const r = await api.post(`/api/custom-actions/${encodeURIComponent(action.id)}/run`, {
-        project_id: chosenProjectId || action.project_id || undefined,
-        confirm: !!action.external,
+        project_id: project_id || action.project_id || undefined,
+        confirm: confirmed,
+        params,
+        fingerprint: fingerprint ?? action.fingerprint,
       })
       setCustomResults((prev) => ({ ...prev, [action.id]: { ...r, at: new Date().toISOString() } }))
       toast(r.ok ? L(`${action.name} completada`, `${action.name} completed`) : L(`${action.name} falló`, `${action.name} failed`), r.ok ? `${L('código', 'exit')} 0 · ${r.duration_ms} ms` : `${L('código', 'exit')} ${r.exit_code ?? 'timeout'}`, !r.ok)
@@ -110,11 +109,46 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
 
   const triggerCustom = (action) => {
     if (running || customRunning) return
-    if (action.needs_project || (action.requires_project && !action.project_id)) {
-      setPickProjModal({ action })
+    const needsModal =
+      action.source === 'repo' ||
+      action.external ||
+      action.needs_project ||
+      (action.requires_project && !action.project_id) ||
+      (action.params?.length ?? 0) > 0
+    if (needsModal) {
+      setRunModal(action)
       return
     }
-    executeCustom(action, action.project_id || null)
+    executeCustom(action, { project_id: action.project_id || null, params: {}, confirm: false })
+  }
+
+  const cloneRepoAction = async (act) => {
+    try {
+      const payload = {
+        name: act.name,
+        description: act.description ?? '',
+        command: act.command,
+        args: act.args ?? [],
+        needs_project: false,
+        project_id: act.repo_project_id ?? null,
+        cwd: act.cwd ?? 'project',
+        subdir: act.subdir ?? '',
+        params: act.params ?? [],
+        env: act.env ?? {},
+        external: !!act.external,
+        save_artifact: !!act.save_artifact,
+        timeout: act.timeout ?? 120,
+      }
+      const r = await api.post('/api/custom-actions/import', { actions: [payload], overwrite: false })
+      if (r.skipped?.length) {
+        toast(L('Ya existe en tus acciones propias', 'Already exists in your local actions'), act.name, true)
+      } else {
+        toast(L('Copiada a tus acciones propias', 'Copied to your local actions'), act.name)
+        reloadCustom()
+      }
+    } catch (e) {
+      toast(L('No se pudo copiar', 'Could not copy'), e.message, true)
+    }
   }
 
   const deleteCustom = async (action) => {
@@ -132,7 +166,13 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
     } catch (e) { toast(L('No se pudo eliminar', 'Could not delete'), e.message, true) }
   }
 
-  const customActions = customData?.actions ?? []
+  const allCustom = customData?.actions ?? []
+  const warnings = customData?.warnings ?? []
+  const localActions = allCustom.filter((a) => a.source !== 'repo')
+  const repoActions = allCustom.filter((a) => a.source === 'repo')
+  const visibleActions = sourceTab === 'local' ? localActions : sourceTab === 'repo' ? repoActions : allCustom
+  const existingLocalIds = new Set(localActions.map((a) => a.id))
+
   const byId = Object.fromEntries(projects.map((p) => [p.id, p]))
   const proj = byId[project]
   const totalExecuted = Object.keys(results).length + Object.keys(customResults).length
@@ -153,17 +193,18 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
           <input type="month" className="mono" value={month} onChange={(e) => setMonth(e.target.value)} style={{ border: 0, outline: 'none', background: 'transparent', padding: '5px 8px', fontSize: 11.5 }} />
         </label>
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)' }}>
-          {L(`${BUILTIN_ACTIONS.length + customActions.length} acciones · ${totalExecuted} ejecutadas en esta sesión`, `${BUILTIN_ACTIONS.length + customActions.length} actions · ${totalExecuted} run this session`)}
+          {L(`${BUILTIN_ACTIONS.length + allCustom.length} acciones · ${totalExecuted} ejecutadas en esta sesión`, `${BUILTIN_ACTIONS.length + allCustom.length} actions · ${totalExecuted} run this session`)}
         </span>
       </div>
 
-      <div style={{ overflowX: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
-        <div style={{ minWidth: 980 }}>
+      {/* Acciones integradas */}
+      <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
+        <div style={{ minWidth: 860 }}>
           <div className="mono" style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '9px 16px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
-            <span>{L('Método', 'Method')}</span><span>{L('Acción', 'Action')}</span><span>{L('Sustituye a', 'Replaces')}</span><span>{L('Parámetros', 'Parameters')}</span><span>{L('Último resultado', 'Last result')}</span><span />
+            <span>{L('Método', 'Method')}</span><span>{L('Acción integrada', 'Built-in action')}</span><span>{L('Parámetros', 'Parameters')}</span><span>{L('Último resultado', 'Last result')}</span><span />
           </div>
           {BUILTIN_ACTIONS.map((a, idx) => {
-            const [id, method, descEs, descEn, replEs, replEn, paramsDef, isExt, endpoint] = a
+            const [id, method, descEs, descEn, paramsDef, isExt, endpoint] = a
             const isGet = method === 'GET'
             const r = results[id]
             const isRunning = running === id
@@ -179,7 +220,6 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
                     </span>
                     <span className="trunc" style={{ fontSize: 12, color: 'var(--muted)', maxWidth: '100%' }}>{en ? descEn : descEs}</span>
                   </button>
-                  <span className="mono trunc" style={{ fontSize: 11.5, padding: '4px 8px', borderRadius: 5, background: 'var(--bg)', border: '1px solid var(--line)', color: 'var(--muted)', textDecoration: 'line-through', textDecorationColor: 'var(--subtle)' }}>{en ? replEn : replEs}</span>
                   <span style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                     {params.map((p) => <span key={p} className="mono" style={{ fontSize: 10.5, padding: '2px 6px', borderRadius: 4, background: 'var(--elev)' }}>{p}</span>)}
                     {!params.length && <span style={{ fontSize: 12, color: 'var(--muted)' }}>—</span>}
@@ -217,41 +257,95 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
         </div>
       </div>
 
-      {/* Acciones propias */}
+      {/* Acciones configurables (propias + .spec2ship/actions.json) */}
       <div style={{ border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)', overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: 220 }}>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>{L('Acciones propias', 'Custom actions')} <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{customActions.length}</span></div>
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{L('Comandos tuyos que puedes lanzar desde aquí o pedir al agente. Sin intérprete de shell.', 'Your own commands to run from here or via agents. Executed without a shell.')}</div>
+          <div style={{ flex: '1 1 260px', minWidth: 220 }}>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>{L('Acciones propias y del repositorio', 'Custom & repository actions')} <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{allCustom.length}</span></div>
+            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{L('Comandos reutilizables sin shell, lanzables desde aquí o con orch action run <id>.', 'Reusable shell-free commands, runnable from here or via orch action run <id>.')}</div>
           </div>
-          <button type="button" className="btnp" onClick={() => setCustomModal({})} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
-            <Icon name="plus" size={12} stroke={2.2} />{L('Nueva acción', 'New action')}
-          </button>
+          <div style={{ display: 'flex', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }} role="tablist">
+            {[['all', L('Todas', 'All'), allCustom.length], ['local', L('Propias', 'Local'), localActions.length], ['repo', L('Del repo', 'From repo'), repoActions.length]].map(([k, l, n]) => (
+              <button key={k} type="button" role="tab" aria-selected={sourceTab === k} className={`seg ${sourceTab === k ? 'on' : ''}`} onClick={() => setSourceTab(k)} style={{ padding: '4px 9px', borderRadius: 6, color: 'var(--muted)', fontSize: 12 }}>
+                {l} <span className="mono" style={{ fontSize: 10.5, opacity: 0.7 }}>{n}</span>
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <button type="button" className="hv" onClick={() => setPresetsOpen(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+              <Icon name="spark" size={12} stroke={2} />{L('Añadir desde plantilla', 'Add from template')}
+            </button>
+            <button type="button" className="hv" onClick={() => setIoOpen(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+              {L('Importar / Exportar', 'Import / Export')}
+            </button>
+            <button type="button" className="btnp" onClick={() => setCustomModal({})} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
+              <Icon name="plus" size={12} stroke={2.2} />{L('Nueva acción', 'New action')}
+            </button>
+          </div>
         </div>
 
-        {!customData && <div className="skel" style={{ height: 52, margin: 14 }} />}
-        {customData && !customActions.length && (
-          <div style={{ padding: '24px 18px', textAlign: 'center', color: 'var(--muted)', fontSize: 12.5 }}>
-            {L('Aún no tienes acciones propias. Crea una para lanzar deploys, changelogs, linters o scripts repetitivos con un clic.', 'No custom actions yet. Create one to trigger deploys, changelogs, linters, or recurring scripts in one click.')}
+        {warnings.length > 0 && (
+          <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--line)' }}>
+            <InfoNote compact tone="warn" title={L('Avisos al leer .spec2ship/actions.json', 'Warnings reading .spec2ship/actions.json')}
+              items={warnings.map((w) => ({ label: `${w.project_id} · ${w.file}`, text: w.message }))} />
           </div>
         )}
 
-        {customActions.map((act, idx) => {
+        {!customData && <div className="skel" style={{ height: 52, margin: 14 }} />}
+        {customData && !visibleActions.length && (
+          <div style={{ padding: '32px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+            <span style={{ width: 38, height: 38, borderRadius: 10, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--muted)' }}>
+              <Icon name={sourceTab === 'repo' ? 'git' : 'bolt'} size={17} stroke={1.9} />
+            </span>
+            <span style={{ fontWeight: 600, fontSize: 13.5 }}>
+              {sourceTab === 'repo'
+                ? L('Ningún repositorio declara .spec2ship/actions.json', 'No repository declares .spec2ship/actions.json')
+                : L('Aún no tienes acciones configuradas', 'No custom actions configured yet')}
+            </span>
+            <span style={{ color: 'var(--muted)', fontSize: 12.5, maxWidth: 460, lineHeight: 1.5 }}>
+              {sourceTab === 'repo'
+                ? L('Puedes crear una acción propia y pulsar «Compartir» para guardarla en .spec2ship/actions.json y versionarla con tu equipo.', 'Create a local action and click “Share” to write it to .spec2ship/actions.json for your team.')
+                : L('Añade plantillas listas para tu stack (tests, linters, builds) o crea comandos reutilizables con parámetros.', 'Add ready-made presets for your stack (tests, linters, builds) or create parameterized commands.')}
+            </span>
+            <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button type="button" className="btnp" onClick={() => setPresetsOpen(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
+                <Icon name="spark" size={12} stroke={2} />{L('Añadir desde plantilla', 'Add from template')}
+              </button>
+              <button type="button" className="hv" onClick={() => setCustomModal({})} style={{ padding: '6px 12px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+                {L('Crear desde cero', 'Create from scratch')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {visibleActions.map((act, idx) => {
+          const isRepo = act.source === 'repo'
           const isRunning = customRunning === act.id
           const r = customResults[act.id]
-          const cmdStr = `${act.command} ${(act.args ?? []).join(' ')}`.trim()
-          const scopeLabel = act.project_mode === 'ask'
-            ? L('Pregunta el proyecto', 'Ask project on run')
-            : act.project_mode === 'fixed'
-              ? L(`Siempre ${byId[act.project_id]?.short ?? act.project_id}`, `Always ${byId[act.project_id]?.short ?? act.project_id}`)
-              : L('Sin proyecto', 'No project')
-          const scopeColor = act.project_mode === 'fixed' ? (byId[act.project_id]?.color ?? 'var(--acc)') : act.project_mode === 'ask' ? '#4C8DFF' : '#8B93A1'
+          const cmdStr = `${act.command} ${joinArgs(act.args)}`.trim()
+          const scopeLabel = isRepo
+            ? (byId[act.repo_project_id]?.short ?? act.repo_project_id)
+            : act.project_mode === 'ask'
+              ? L('Pregunta el proyecto', 'Ask project on run')
+              : act.project_mode === 'fixed'
+                ? L(`Siempre ${byId[act.project_id]?.short ?? act.project_id}`, `Always ${byId[act.project_id]?.short ?? act.project_id}`)
+                : L('Sin proyecto', 'No project')
+          const scopeColor = isRepo
+            ? (byId[act.repo_project_id]?.color ?? '#2FB67C')
+            : act.project_mode === 'fixed' ? (byId[act.project_id]?.color ?? 'var(--acc)') : act.project_mode === 'ask' ? '#4C8DFF' : '#8B93A1'
+          const paramCount = act.params?.length ?? 0
+          const envCount = Object.keys(act.env ?? {}).length
 
           return (
-            <div key={act.id} style={{ borderBottom: idx === customActions.length - 1 ? 0 : '1px solid var(--line)' }}>
+            <div key={act.id} style={{ borderBottom: idx === visibleActions.length - 1 ? 0 : '1px solid var(--line)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', flexWrap: 'wrap' }}>
                 <button type="button" onClick={() => setCustomOpen(customOpen === act.id ? null : act.id)} style={{ flex: '1 1 200px', minWidth: 180, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span className="mono" style={{ fontWeight: 600, fontSize: 12.5 }}>{act.name}</span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="mono" style={{ fontWeight: 600, fontSize: 12.5 }}>{act.name}</span>
+                    <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: isRepo ? 'rgba(47,182,124,.14)' : 'var(--elev)', color: isRepo ? '#2FB67C' : 'var(--muted)' }}>
+                      {isRepo ? 'repo' : L('propia', 'local')}
+                    </span>
+                  </span>
                   {act.description && <span className="trunc" style={{ fontSize: 12, color: 'var(--muted)' }}>{act.description}</span>}
                 </button>
                 <span className="mono trunc" style={{ flex: '1.2 1 220px', maxWidth: 380, fontSize: 11.5, padding: '4px 8px', borderRadius: 5, background: 'var(--bg)', border: '1px solid var(--line)', color: 'var(--muted)' }} title={cmdStr}>
@@ -261,6 +355,9 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
                   <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, padding: '2px 8px', borderRadius: 999, background: tint(scopeColor, 0.14), color: 'var(--fg)' }}>
                     <span style={{ width: 6, height: 6, borderRadius: '50%', background: scopeColor }} />{scopeLabel}
                   </span>
+                  {act.subdir && <span className="mono" style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)' }}>/{act.subdir}</span>}
+                  {paramCount > 0 && <span className="mono" style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'rgba(76,141,255,.14)', color: '#4C8DFF' }}>{paramCount} {paramCount === 1 ? 'param' : 'params'}</span>}
+                  {envCount > 0 && <span className="mono" style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)' }}>{envCount} env</span>}
                   {act.external && <span className="mono" style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'rgba(210,153,34,.14)', color: '#D29922' }}>{L('externo', 'external')}</span>}
                   {act.save_artifact && <span className="mono" style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'rgba(124,124,240,.14)', color: 'var(--acc)' }}>{L('artefacto', 'artifact')}</span>}
                 </div>
@@ -273,12 +370,28 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
                   ) : (
                     <span className="mono" style={{ fontSize: 11, padding: '5px 9px', borderRadius: 6, background: 'var(--elev)', color: 'var(--muted)' }}>{L('No disponible en este equipo', 'Not available on this machine')}</span>
                   )}
-                  <button type="button" className="hv" onClick={() => setCustomModal({ action: act })} style={{ padding: '6px 9px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{L('Editar', 'Edit')}</button>
-                  <button type="button" className="hv" onClick={() => deleteCustom(act)} style={{ padding: '6px 9px', borderRadius: 7, border: '1px solid rgba(240,82,82,.35)', color: '#F05252', fontSize: 12 }}>{L('Eliminar', 'Delete')}</button>
+                  {isRepo ? (
+                    <button type="button" className="hv" onClick={() => cloneRepoAction(act)} style={{ padding: '6px 9px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+                      {L('Copiar a propias', 'Copy locally')}
+                    </button>
+                  ) : (
+                    <>
+                      {projects.length > 0 && (
+                        <button type="button" className="hv" onClick={() => setShareModal(act)} style={{ padding: '6px 9px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }} title={L('Guardar en .spec2ship/actions.json del proyecto', 'Save to project .spec2ship/actions.json')}>
+                          {L('Compartir', 'Share')}
+                        </button>
+                      )}
+                      <button type="button" className="hv" onClick={() => setCustomModal({ action: act })} style={{ padding: '6px 9px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{L('Editar', 'Edit')}</button>
+                      <button type="button" className="hv" onClick={() => deleteCustom(act)} style={{ padding: '6px 9px', borderRadius: 7, border: '1px solid rgba(240,82,82,.35)', color: '#F05252', fontSize: 12 }}>{L('Eliminar', 'Delete')}</button>
+                    </>
+                  )}
                 </div>
               </div>
               {customOpen === act.id && (
-                <div className="fade" style={{ padding: '0 16px 14px' }}>
+                <div className="fade" style={{ padding: '0 16px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+                    CLI: orch action run {act.id}{act.requires_confirm ? ' --confirm' : ''}
+                  </div>
                   <ResultConsole
                     cmd={cmdStr}
                     running={isRunning}
@@ -302,167 +415,41 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
           onSaved={reloadCustom}
         />
       )}
-      {pickProjModal && (
-        <RunProjectModal
-          action={pickProjModal.action}
+      {presetsOpen && (
+        <PresetsModal
           projects={projects}
           defaultProject={project}
-          onClose={() => setPickProjModal(null)}
-          onRun={(pid) => { const a = pickProjModal.action; setPickProjModal(null); executeCustom(a, pid) }}
+          existingIds={existingLocalIds}
+          onClose={() => setPresetsOpen(false)}
+          onAdded={reloadCustom}
+          onCustomize={(preset) => { setPresetsOpen(false); setCustomModal({ action: preset }) }}
+        />
+      )}
+      {ioOpen && (
+        <ImportExportModal
+          actions={allCustom}
+          onClose={() => setIoOpen(false)}
+          onImported={reloadCustom}
+        />
+      )}
+      {shareModal && (
+        <ShareToRepoModal
+          action={shareModal}
+          projects={projects}
+          defaultProject={project}
+          onClose={() => setShareModal(null)}
+          onShared={reloadCustom}
+        />
+      )}
+      {runModal && (
+        <RunActionModal
+          action={runModal}
+          projects={projects}
+          defaultProject={project}
+          onClose={() => setRunModal(null)}
+          onRun={(opts) => { const a = runModal; setRunModal(null); executeCustom(a, opts) }}
         />
       )}
     </section>
-  )
-}
-
-export function CustomActionModal({ action, projects, onClose, onSaved }) {
-  const { L } = useT()
-  const editing = !!action
-  const toast = useToast()
-  const [name, setName] = useState(action?.name ?? '')
-  const [description, setDescription] = useState(action?.description ?? '')
-  const [command, setCommand] = useState(action?.command ?? '')
-  const [argsText, setArgsText] = useState((action?.args ?? []).join(' '))
-  const [projMode, setProjMode] = useState(() => (action?.needs_project ? 'ask' : action?.project_id ? 'fixed' : 'none'))
-  const [projectId, setProjectId] = useState(action?.project_id ?? projects[0]?.id ?? '')
-  const [cwd, setCwd] = useState(action?.cwd ?? 'project')
-  const [timeout, setTimeoutVal] = useState(String(action?.timeout ?? 120))
-  const [external, setExternal] = useState(!!action?.external)
-  const [saveArtifact, setSaveArtifact] = useState(!!action?.save_artifact)
-  const [err, setErr] = useState({})
-  const [busy, setBusy] = useState(false)
-
-  const insertVar = (token) => setArgsText((t) => (t ? `${t.trim()} ${token}` : token))
-
-  const save = async (e) => {
-    e?.preventDefault()
-    const er = {}
-    if (!name.trim()) er.name = L('Escribe un nombre', 'Enter a name')
-    if (!command.trim()) er.command = L('Indica el programa ejecutable', 'Enter an executable program')
-    else if (BAD_CMD.test(command.trim())) er.command = L('Debe ser un único ejecutable (los argumentos van en el campo siguiente, sin ; | & $ …)', 'Must be a single executable (put arguments in the next field, no ; | & $ …)')
-    const tNum = Number(timeout)
-    if (Number.isNaN(tNum) || tNum < 5 || tNum > 600) er.timeout = L('Entre 5 y 600 segundos', 'Between 5 and 600 seconds')
-    if (projMode === 'fixed' && !projectId) er.project = L('Elige un proyecto', 'Select a project')
-    setErr(er)
-    if (Object.keys(er).length) return
-
-    const args = argsText.trim() ? argsText.trim().split(/\s+/) : []
-    const payload = {
-      name: name.trim(),
-      description: description.trim(),
-      command: command.trim(),
-      args,
-      needs_project: projMode === 'ask',
-      project_id: projMode === 'fixed' ? projectId : null,
-      cwd,
-      external,
-      save_artifact: saveArtifact,
-      timeout: Math.round(tNum),
-    }
-
-    setBusy(true)
-    try {
-      if (editing) await api.put(`/api/custom-actions/${encodeURIComponent(action.id)}`, payload)
-      else await api.post('/api/custom-actions', payload)
-      toast(editing ? L('Acción actualizada', 'Action updated') : L('Acción creada', 'Action created'), payload.name)
-      onSaved?.()
-      onClose()
-    } catch (e2) {
-      setErr({ form: e2.message })
-    } finally { setBusy(false) }
-  }
-
-  return (
-    <Modal title={editing ? L(`Editar ${action.name}`, `Edit ${action.name}`) : L('Nueva acción', 'New action')} kicker={L('Acciones propias', 'Custom actions')} onClose={onClose} width={640}
-      footer={<>
-        <span style={{ marginLeft: 'auto' }} />
-        <Btn type="button" onClick={onClose}>{L('Cancelar', 'Cancel')}</Btn>
-        <Btn primary type="submit" form="custom-action-form" disabled={busy}>{busy ? L('Guardando…', 'Saving…') : editing ? L('Guardar cambios', 'Save changes') : L('Crear acción', 'Create action')}</Btn>
-      </>}>
-      <form id="custom-action-form" onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-          <Field label={L('Nombre', 'Name')} error={err.name}>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L('publicar-pruebas', 'deploy-staging')} style={inputStyle} />
-          </Field>
-          <Field label={L('Descripción', 'Description')}>
-            <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={L('Qué hace, en una frase', 'What it does, in one line')} style={inputStyle} />
-          </Field>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(150px, .7fr) minmax(220px, 1.3fr)', gap: 12 }}>
-          <Field label={L('Programa', 'Program')} error={err.command}>
-            <input className="mono" value={command} onChange={(e) => setCommand(e.target.value)} placeholder="python3" style={inputStyle} />
-          </Field>
-          <Field label={L('Argumentos', 'Arguments')}>
-            <input className="mono" value={argsText} onChange={(e) => setArgsText(e.target.value)} placeholder="scripts/deploy.py --env staging" style={inputStyle} />
-          </Field>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 11.5 }}>
-          <span style={{ color: 'var(--muted)' }}>{L('Insertar:', 'Insert:')}</span>
-          {['{PROJECT_ROOT}', '{PROJECT_ID}', '{ORCH_ROOT}'].map((tok) => (
-            <button key={tok} type="button" className="hv mono" onClick={() => insertVar(tok)} style={{ padding: '2px 7px', borderRadius: 5, border: '1px solid rgba(124,124,240,.4)', color: 'var(--acc)', fontSize: 11 }}>
-              {tok}
-            </button>
-          ))}
-        </div>
-
-        <div className="mono" style={{ padding: '8px 11px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--bg)', fontSize: 11.5, color: 'var(--muted)' }}>
-          $ {command.trim() || L('programa', 'program')} {argsText.trim()}
-        </div>
-
-        <Field group label={L('Proyecto', 'Project')} error={err.project}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <Seg label={L('Proyecto', 'Project')} value={projMode} onChange={setProjMode} options={[['none', L('Ninguno', 'None')], ['ask', L('Preguntar al ejecutar', 'Ask on run')], ['fixed', L('Siempre este', 'Always this')]]} />
-            {projMode === 'fixed' && (
-              <select aria-label={L('Proyecto fijo', 'Fixed project')} value={projectId} onChange={(e) => setProjectId(e.target.value)} style={{ ...inputStyle, width: 'auto', minWidth: 180 }}>
-                {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            )}
-          </div>
-        </Field>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 160px', gap: 12, alignItems: 'start' }}>
-          <Field group label={L('Carpeta de trabajo', 'Working directory')}>
-            <Seg label={L('Carpeta de trabajo', 'Working directory')} value={cwd} onChange={setCwd} options={[['project', L('Carpeta del proyecto', 'Project folder')], ['orch', L('Carpeta del orquestador', 'Orchestrator folder')]]} />
-          </Field>
-          <Field label={L('Tiempo límite (s)', 'Timeout (s)')} error={err.timeout}>
-            <input type="number" min={5} max={600} value={timeout} onChange={(e) => setTimeoutVal(e.target.value)} style={inputStyle} />
-          </Field>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 4 }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-            <Switch on={external} label={L('Usa servicios externos', 'Uses external services')} onToggle={() => setExternal((v) => !v)} />
-            <span style={{ fontSize: 12.5 }}>{L('Usa servicios externos (pide confirmación al ejecutar)', 'Uses external services (asks confirmation before running)')}</span>
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-            <Switch on={saveArtifact} label={L('Guardar salida como artefacto', 'Save output as artifact')} onToggle={() => setSaveArtifact((v) => !v)} />
-            <span style={{ fontSize: 12.5 }}>{L('Guardar la salida como artefacto', 'Save output as artifact')}</span>
-          </label>
-        </div>
-
-        {err.form && <div role="alert" style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(240,82,82,.45)', background: 'rgba(240,82,82,.08)', color: '#F05252', fontSize: 12 }}>{err.form}</div>}
-      </form>
-    </Modal>
-  )
-}
-
-function RunProjectModal({ action, projects, defaultProject, onClose, onRun }) {
-  const { L } = useT()
-  const [pid, setPid] = useState(defaultProject || projects[0]?.id || '')
-  return (
-    <Modal title={L(`Ejecutar ${action.name}`, `Run ${action.name}`)} kicker={L('Elegir proyecto', 'Choose project')} onClose={onClose} width={440}
-      footer={<>
-        <span style={{ marginLeft: 'auto' }} />
-        <Btn type="button" onClick={onClose}>{L('Cancelar', 'Cancel')}</Btn>
-        <Btn primary type="button" disabled={!pid} onClick={() => onRun(pid)}><PlayIcon />{L('Ejecutar', 'Run')}</Btn>
-      </>}>
-      <Field label={L('¿En qué proyecto quieres lanzar esta acción?', 'Which project should this action run on?')}>
-        <select value={pid} onChange={(e) => setPid(e.target.value)} style={inputStyle}>
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </Field>
-    </Modal>
   )
 }

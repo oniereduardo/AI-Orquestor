@@ -1,0 +1,45 @@
+{
+  "name": "Spring Boot · módulo por capas",
+  "description": "Paquete <base>.<módulo> con api (controlador REST y DTO), aplicacion (servicio), dominio (reglas y errores) e infraestructura/persistencia (entidad JPA y repositorio), más una prueba del servicio.",
+  "analyzers": [
+    "spring-boot"
+  ],
+  "variables": [
+    {
+      "name": "name",
+      "label": "Módulo (paquete)",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "example": "deudas"
+    },
+    {
+      "name": "entity",
+      "label": "Entidad (clase)",
+      "default": "{{name_pascal}}",
+      "pattern": "^[A-Z][A-Za-z0-9]*$",
+      "example": "Deuda"
+    },
+    {
+      "name": "package",
+      "label": "Paquete base",
+      "detect": "java_base_package",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+      "example": "com.empresa.app"
+    },
+    {
+      "name": "route",
+      "label": "Ruta REST",
+      "default": "/api/v1/{{name_kebab}}",
+      "pattern": "^/[A-Za-z0-9_/{}.-]*$"
+    },
+    {
+      "name": "table",
+      "label": "Tabla",
+      "default": "{{name_snake}}",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    }
+  ],
+  "next_steps": [
+    "Crea la migración de la tabla `{{table}}` (Flyway/Liquibase) si el proyecto valida el esquema.",
+    "Traduce `{{Entity}}NoEncontrado` a 404 en el manejador global de errores."
+  ]
+}

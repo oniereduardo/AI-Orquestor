@@ -7,17 +7,23 @@ import Icon, { PlayIcon, Spinner } from '../components/Icons'
 import { ErrorLine, ResultConsole } from '../components/Shared'
 import McpForm from '../components/McpForm'
 import InfoNote from '../components/InfoNote'
+import { OpenApiForm, OpenApiPanel, sourceOf } from '../components/OpenApi'
+import ModuleTemplates from '../components/ModuleTemplates'
 
 const GRID = '140px minmax(200px, 1.1fr) minmax(240px, 1.5fr) minmax(180px, 1fr) 96px 112px'
 const isScript = (s) => s.type === 'external-script'
+const isContract = (s) => s.type === 'openapi'
+const kindOf = (s) => (isScript(s) ? 'script' : isContract(s) ? 'openapi' : 'mcp')
 
 function commandOf(s) {
   if (s.type === 'stdio') return `${s.command} ${(s.args ?? []).join(' ')}`
   if (isScript(s)) return `${s.command} adapters/${s.script} ${(s.default_args ?? []).join(' ')}`.trim()
+  if (isContract(s)) return sourceOf(s)
   return s.url ?? '—'
 }
 function paramsOf(s, projLabel) {
   const out = []
+  if (isContract(s)) return [{ name: s.project_id, req: false }, ...(s.planned_count ? [{ name: `${s.planned_count} plan.`, req: false }] : [])]
   if (s.requires?.includes('PROJECT_ROOT')) out.push({ name: projLabel, req: !s.project_id })
   ;(s.params ?? []).forEach((p) => out.push({ name: p.name, req: p.required }))
   ;(s.headers ?? []).forEach((h) => out.push({ name: h, req: true, secret: true }))
@@ -27,9 +33,10 @@ function splitArgs(text) {
   return text.trim() ? text.match(/(?:[^\s"]+|"[^"]*")+/g).map((a) => a.replace(/^"|"$/g, '')) : []
 }
 
-export default function Mcps({ projects, arg, setCrumb }) {
+export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, go }) {
   const { L } = useT()
   const { data, error } = useData('/api/mcps', ['mcp'])
+  const { data: tpl } = useData('/api/templates', ['template'])
   const [kind, setKind] = useState('all')
   const [open, setOpen] = useState(arg || null)
   const [running, setRunning] = useState(null)
@@ -52,14 +59,15 @@ export default function Mcps({ projects, arg, setCrumb }) {
   useEffect(() => { if (arg) setOpen(arg) }, [arg])
 
   const servers = data?.servers ?? []
-  const count = (k) => servers.filter((s) => k === 'all' || (k === 'script' ? isScript(s) : !isScript(s))).length
-  const rows = servers.filter((s) => kind === 'all' || (kind === 'script' ? isScript(s) : !isScript(s)))
+  const count = (k) => (k === 'templates' ? tpl?.templates?.length ?? 0 : servers.filter((s) => k === 'all' || kindOf(s) === k).length)
+  const rows = servers.filter((s) => kind === 'all' || kindOf(s) === kind)
   const activeN = servers.filter((s) => s.status === 'active').length
   const inp = (id) => inputs[id] ?? {}
   const setInp = (id, patch) => setInputs((x) => ({ ...x, [id]: { ...inp(id), ...patch } }))
 
   const run = async (s) => {
     if (running) return
+    if (isContract(s)) { setOpen(s.id); return }  // se analiza desde su panel
     const v = inp(s.id)
     const args = splitArgs(v.args ?? '')
     const needsConfirm = (s.confirm_flags ?? []).some((f) => args.includes(f))
@@ -88,19 +96,28 @@ export default function Mcps({ projects, arg, setCrumb }) {
   const projTag = L('PROYECTO', 'PROJECT')
 
   return (
-    <section style={{ padding: '16px 20px 32px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+    <section className="fill-view" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <div style={{ flex: 'none', padding: '16px 20px 12px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }} role="tablist">
-          {[['all', L('Todos', 'All')], ['mcp', L('MCP nativo', 'Native MCP')], ['script', L('Script externo', 'External script')]].map(([k, l]) => (
+          {[['all', L('Todos', 'All')], ['mcp', L('MCP nativo', 'Native MCP')], ['openapi', L('Contrato OpenAPI', 'OpenAPI contract')], ['script', L('Script externo', 'External script')], ['templates', L('Plantillas de módulo', 'Module templates')]].map(([k, l]) => (
             <button key={k} role="tab" aria-selected={kind === k} className={`seg ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)} style={{ padding: '5px 11px', borderRadius: 6, color: 'var(--muted)' }}>{l} <span className="mono" style={{ fontSize: 10.5, opacity: 0.7 }}>{count(k)}</span></button>
           ))}
         </div>
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)' }}>● {activeN} {L('activos', 'active')} · ○ {servers.length - activeN} {L('inactivos', 'inactive')}</span>
         <button className="btnp" onClick={() => setForm({})} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12.5 }}><Icon name="plus" size={13} stroke={2.2} />{L('Nuevo conector', 'New connector')}</button>
       </div>
-      {form && <McpForm server={form.server} onClose={() => setForm(null)} />}
-      {error && <ErrorLine text={error} />}
-      <div style={{ overflowX: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 20px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {form && (form.openapi || isContract(form.server ?? {}))
+          ? <OpenApiForm server={form.server} projects={projects} agents={configuredAgents.map((a) => a.name)} onClose={() => setForm(null)} />
+          : form && <McpForm server={form.server} onClose={() => setForm(null)} onOpenApi={() => setForm({ openapi: true })} />}
+        {error && <ErrorLine text={error} />}
+        {kind === 'templates' ? (
+          tpl && !(tpl.templates ?? []).length
+            ? <EmptyConnectors kind="templates" total={servers.length} onReset={() => setKind('all')} onNew={() => setForm({})} onNewOpenApi={() => setForm({ openapi: true })} />
+            : <ModuleTemplates templates={tpl?.templates ?? []} dir={tpl?.dir} projects={projects} />
+        ) : data && !rows.length ? (
+          <EmptyConnectors kind={kind} total={servers.length} onReset={() => setKind('all')} onNew={() => setForm({})} onNewOpenApi={() => setForm({ openapi: true })} />
+        ) : <div style={{ flex: 'none', overflowX: 'auto', overscrollBehaviorY: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
         <div style={{ minWidth: 1000 }}>
           <div className="mono" style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '9px 16px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
             <span>{L('Tipo', 'Type')}</span><span>{L('Nombre', 'Name')}</span><span>{L('Comando / endpoint', 'Command / endpoint')}</span><span>{L('Parámetros', 'Parameters')}</span><span>{L('Estado', 'Status')}</span><span />
@@ -119,7 +136,9 @@ export default function Mcps({ projects, arg, setCrumb }) {
             return (
               <div key={s.id} style={{ borderBottom: '1px solid var(--line)' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '12px 16px', alignItems: 'center' }}>
-                  <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '3px 8px', borderRadius: 5, width: 'fit-content', background: script ? 'rgba(229,160,75,.12)' : 'rgba(124,124,240,.12)', color: script ? '#E5A04B' : '#A5A5F5', border: `1px solid ${script ? 'rgba(229,160,75,.3)' : 'rgba(124,124,240,.3)'}` }}>{script ? '⌘ Script' : `◆ MCP ${s.type}`}</span>
+                  {isContract(s)
+                    ? <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '3px 8px', borderRadius: 5, width: 'fit-content', background: 'rgba(47,182,124,.12)', color: '#2FB67C', border: '1px solid rgba(47,182,124,.3)' }}>⇄ OpenAPI</span>
+                    : <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '3px 8px', borderRadius: 5, width: 'fit-content', background: script ? 'rgba(229,160,75,.12)' : 'rgba(124,124,240,.12)', color: script ? '#E5A04B' : '#A5A5F5', border: `1px solid ${script ? 'rgba(229,160,75,.3)' : 'rgba(124,124,240,.3)'}` }}>{script ? '⌘ Script' : `◆ MCP ${s.type}`}</span>}
                   <button onClick={() => setOpen(open === s.id ? null : s.id)} style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, textAlign: 'left' }} aria-expanded={open === s.id}>
                     <span style={{ fontWeight: 600 }}>{s.name}</span>
                     <span className="trunc" style={{ fontSize: 12, color: 'var(--muted)', maxWidth: '100%' }} title={s.description}>{s.description}</span>
@@ -133,7 +152,7 @@ export default function Mcps({ projects, arg, setCrumb }) {
                     <span className={ok ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: ok ? '#2FB67C' : '#8B93A1', boxShadow: `0 0 0 3px ${ok ? 'rgba(47,182,124,.18)' : 'transparent'}` }} />{ok ? L('Activo', 'Active') : L('Inactivo', 'Inactive')}
                   </span>
                   <button className="btnp" onClick={() => run(s)} disabled={!ok || !!running} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, background: isRunning || !ok ? 'var(--elev)' : 'var(--acc)', color: isRunning || !ok ? 'var(--muted)' : 'var(--accfg)', border: '1px solid var(--line)', fontWeight: 500, fontSize: 12 }}>
-                    {isRunning ? <Spinner /> : <PlayIcon />}{isRunning ? L('Ejecutando', 'Running') : L('Probar', 'Test')}
+                    {isRunning ? <Spinner /> : <PlayIcon />}{isRunning ? L('Ejecutando', 'Running') : isContract(s) ? L('Analizar', 'Analyze') : L('Probar', 'Test')}
                   </button>
                 </div>
                 {open === s.id && (
@@ -166,26 +185,91 @@ export default function Mcps({ projects, arg, setCrumb }) {
                         )}
                       </div>
                     )}
-                    <ResultConsole
+                    {isContract(s) ? <OpenApiPanel server={s} go={go} /> : <ResultConsole
                       cmd={cmdLine}
                       result={r}
                       running={isRunning}
                       idleHint={L('# pulsa “Probar” para ejecutar el conector', '# click “Test” to run the connector')}
                       onClose={() => setOpen(null)}
                       onCopy={(text) => { try { navigator.clipboard.writeText(text) } catch { /* */ } toast(L('Salida copiada', 'Output copied'), s.name) }}
-                    />
+                    />}
                   </div>
                 )}
               </div>
             )
           })}
         </div>
+        </div>}
       </div>
-      <InfoNote title={L('Sobre los conectores', 'About connectors')} items={[
-        { label: L('Para todos los proyectos', 'For every project'), text: L('los conectores no se filtran por proyecto.', 'connectors are not filtered by project.') },
-        { label: L('Probar', 'Test'), text: L('un MCP responde con la lista de sus herramientas; un script se ejecuta en tu equipo y muestra su salida.', 'an MCP replies with its list of tools; a script runs on your computer and shows its output.') },
-        { label: L('Registro', 'Registry'), text: <span className="mono">~/.ai-orchestrator/mcps/mcps.json</span>, color: 'var(--muted)' },
-      ]} />
+      <div style={{ flex: 'none', padding: '12px 20px 16px', borderTop: '1px solid var(--line)', background: 'var(--bg)' }}>
+        <InfoNote compact title={L('Sobre los conectores', 'About connectors')} items={[
+          { label: L('Para todos los proyectos', 'For every project'), text: L('los conectores no se filtran por proyecto.', 'connectors are not filtered by project.') },
+          { label: L('Probar', 'Test'), text: L('un MCP responde con la lista de sus herramientas; un script se ejecuta en tu equipo y muestra su salida.', 'an MCP replies with its list of tools; a script runs on your computer and shows its output.') },
+          { label: L('Contrato OpenAPI', 'OpenAPI contract'), text: L('compara el contrato de una API (URL, archivo o WSO2) con el código del proyecto y crea tareas con subtareas por capa para los endpoints que faltan; las credenciales van al llavero.', 'compares an API contract (URL, file or WSO2) with the project code and creates tasks with per-layer subtasks for the missing endpoints; credentials go to the keychain.') },
+          { label: L('Plantillas de módulo', 'Module templates'), text: L('crean las carpetas y archivos de un módulo nuevo (Flutter Clean Architecture, Spring Boot por capas o las tuyas en ~/.ai-orchestrator/templates); nunca sobrescriben.', 'create the folders and files of a new module (Flutter Clean Architecture, layered Spring Boot or your own in ~/.ai-orchestrator/templates); they never overwrite.') },
+          { label: L('Registro', 'Registry'), text: <span className="mono">~/.ai-orchestrator/mcps/mcps.json</span>, color: 'var(--muted)' },
+        ]} />
+      </div>
     </section>
+  )
+}
+
+function EmptyConnectors({ kind, total, onReset, onNew, onNewOpenApi }) {
+  const { L } = useT()
+  const meta = {
+    all: {
+      icon: 'plug',
+      title: L('No hay conectores registrados', 'No connectors registered'),
+      detail: L('Añade un servidor MCP, un contrato OpenAPI o un script externo para empezar.', 'Add an MCP server, an OpenAPI contract, or an external script to get started.'),
+      cta: L('Nuevo conector', 'New connector'),
+      onCta: onNew,
+    },
+    mcp: {
+      icon: 'plug',
+      title: L('No hay servidores MCP nativos', 'No native MCP servers'),
+      detail: L('Registra un servidor MCP (stdio o HTTP) para listar y probar sus herramientas desde aquí.', 'Register an MCP server (stdio or HTTP) to list and test its tools from here.'),
+      cta: L('Nuevo conector', 'New connector'),
+      onCta: onNew,
+    },
+    openapi: {
+      icon: 'fileText',
+      title: L('No hay contratos OpenAPI', 'No OpenAPI contracts'),
+      detail: L('Conecta un contrato OpenAPI (URL, archivo o WSO2) para comparar endpoints y crear tareas.', 'Connect an OpenAPI contract (URL, file or WSO2) to compare endpoints and create tasks.'),
+      cta: L('Nuevo contrato OpenAPI', 'New OpenAPI contract'),
+      onCta: onNewOpenApi,
+    },
+    script: {
+      icon: 'bolt',
+      title: L('No hay scripts externos', 'No external scripts'),
+      detail: L('Registra un script local de mcps/adapters para ejecutarlo con parámetros y confirmación.', 'Register a local script from mcps/adapters to run it with parameters and confirmation.'),
+      cta: L('Nuevo conector', 'New connector'),
+      onCta: onNew,
+    },
+    templates: {
+      icon: 'folder',
+      title: L('No hay plantillas de módulo', 'No module templates'),
+      detail: L('Añade carpetas con template.json y files/ en ~/.ai-orchestrator/templates.', 'Add folders with template.json and files/ in ~/.ai-orchestrator/templates.'),
+    },
+  }[kind] ?? {}
+  return (
+    <div style={{ flex: 1, minHeight: 220, border: '1px dashed var(--line)', borderRadius: 10, background: 'var(--card)', padding: '36px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center' }}>
+      <span style={{ width: 42, height: 42, borderRadius: 11, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--muted)' }}>
+        <Icon name={meta.icon || 'plug'} size={19} stroke={1.9} />
+      </span>
+      <span style={{ fontWeight: 600, fontSize: 14 }}>{meta.title}</span>
+      <span style={{ fontSize: 12.5, color: 'var(--muted)', maxWidth: 440, lineHeight: 1.5 }}>{meta.detail}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
+        {meta.onCta && (
+          <button type="button" className="btnp" onClick={meta.onCta} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12.5 }}>
+            <Icon name="plus" size={13} stroke={2.2} />{meta.cta}
+          </button>
+        )}
+        {kind !== 'all' && total > 0 && (
+          <button type="button" className="hv" onClick={onReset} style={{ padding: '6px 12px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12.5 }}>
+            {L(`Ver todos (${total})`, `Show all (${total})`)}
+          </button>
+        )}
+      </div>
+    </div>
   )
 }

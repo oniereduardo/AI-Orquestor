@@ -165,7 +165,7 @@ export function IntegrationStatusPill({ status }) {
 
 export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, onRemove, testing, last }) {
   const { en, L } = useT()
-  const b = INT_BRAND[item.id] ?? { letter: item.name.slice(0, 2).toUpperCase(), color: '#8B93A1' }
+  const b = INT_BRAND[item.provider ?? item.id] ?? { letter: item.name.slice(0, 2).toUpperCase(), color: '#8B93A1' }
   const desc = en && b.descEn ? b.descEn : item.desc
   const isSoon = item.status === 'soon'
 
@@ -211,6 +211,17 @@ export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, on
           <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
             {desc}{item.url ? ` · ${item.url}` : item.account_id ? ` · ${L('Cuenta', 'Account')} #${item.account_id}` : ''}
           </div>
+          {item.provider && item.projects?.length > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 5 }}>
+              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{L('Usada por', 'Used by')}</span>
+              {item.projects.map((p) => (
+                <span key={p.id} className="mono" title={p.auto ? L('Automática: su remoto apunta a este servidor', 'Automatic: its remote points to this server') : L('Elegida en el proyecto', 'Chosen in the project')}
+                  style={{ fontSize: 10.5, padding: '1px 7px', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--elev)' }}>
+                  {p.name}{p.auto ? '' : ' ✓'}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         {!isSoon && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>

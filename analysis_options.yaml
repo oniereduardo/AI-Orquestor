@@ -1,0 +1,4 @@
+# Los archivos .dart bajo defaults/templates/ son plantillas de generación con marcadores {{...}}, no código Dart compilable.
+analyzer:
+  exclude:
+    - "defaults/templates/**"

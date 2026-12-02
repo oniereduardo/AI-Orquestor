@@ -61,9 +61,24 @@ def _write(p: Path, text: str) -> None:
     p.write_text(text, encoding="utf-8")
 
 
-def opencode_plugin(agent: str) -> str:
-    return f'''// Instalado por Spec2Ship AI Orquestor: inyecta en el contexto los mensajes del panel para {agent}.
-import {{ execFileSync }} from "node:child_process";
+def opencode_major() -> int:
+    """Versión principal de OpenCode instalada (2 si no se puede saber: es la actual).
+    OpenCode 2.x cambió la API de plugins: `export default {{ id, setup(api) }}` en lugar de funciones exportadas."""
+    import re
+    import subprocess
+    exe = shutil.which("opencode")
+    if not exe:
+        return 2
+    try:
+        out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=8).stdout
+    except (OSError, subprocess.SubprocessError):
+        return 2
+    m = re.search(r"(\d+)\.\d+", out or "")
+    return int(m.group(1)) if m else 2
+
+
+def _opencode_fetch(agent: str) -> str:
+    return f'''import {{ execFileSync }} from "node:child_process";
 
 const ORCH = {json.dumps(_orch())};
 
@@ -81,7 +96,53 @@ function fetchInbox(cwd) {{
     return "";
   }}
 }}
+'''
 
+
+def opencode_plugin(agent: str, major: int | None = None) -> str:
+    major = opencode_major() if major is None else major
+    head = f"// Instalado por Spec2Ship AI Assistant: inyecta en el contexto los mensajes del panel para {agent}.\n"
+    if major >= 2:
+        # OpenCode 2.x: un único servidor atiende todas las carpetas; la carpeta de cada sesión (y con ella el
+        # proyecto del orquestador) se obtiene de la propia sesión.
+        return head + f"// Formato de plugin de OpenCode 2.x.\n" + _opencode_fetch(agent) + '''
+async function sessionDir(api, cache, sessionID) {
+  if (!sessionID) return "";
+  if (cache.has(sessionID)) return cache.get(sessionID);
+  let dir = "";
+  try {
+    const s = await api.session.get({ sessionID });
+    const info = s?.data ?? s;
+    dir = info?.location?.directory || "";
+    if (dir && info?.subpath) dir = dir.replace(/[\\\\/]+$/, "") + "/" + info.subpath;
+  } catch {}
+  cache.set(sessionID, dir);
+  return dir;
+}
+
+export default {
+  id: "spec2ship.orch-inbox",
+  setup(api) {
+    const cache = new Map();
+    api.session.hook("context", async (ctx) => {
+      if (!Array.isArray(ctx?.system)) return;
+      const text = fetchInbox((await sessionDir(api, cache, ctx.sessionID)) || process.cwd());
+      if (!text) return;
+      // El modelo lo recibe en este turno…
+      ctx.system.push({ type: "text", text });
+      // …y queda visible en el chat como mensaje de la sesión (sin lanzar otra respuesta).
+      if (ctx.sessionID && api.session?.synthetic) {
+        try {
+          Promise.resolve(api.session.synthetic({
+            sessionID: ctx.sessionID, text, description: "📬 Buzón del orquestador", resume: false,
+          })).catch(() => {});
+        } catch {}
+      }
+    });
+  },
+};
+'''
+    return head + "// Formato de plugin de OpenCode 1.x.\n" + _opencode_fetch(agent) + f'''
 export const OrchInboxPlugin = async ({{ directory, worktree }} = {{}}) => {{
   const cwd = directory || worktree || process.cwd();
   return {{
@@ -99,6 +160,8 @@ export default OrchInboxPlugin;
 def _render(delivery: str, agent: str, install: bool) -> str | None:
     """Contenido nuevo del archivo (None = borrar el archivo)."""
     p = target(delivery)
+    if p is None:
+        raise ValueError(f"El tipo de entrega «{delivery}» no se instala automáticamente")
     if delivery == "claude-hook":
         cfg = _read_json(p)
         hooks = cfg.setdefault("hooks", {})
@@ -128,7 +191,7 @@ def _render(delivery: str, agent: str, install: bool) -> str | None:
 def plan(delivery: str, agent: str, install: bool = True) -> dict:
     """Qué cambiaría, sin tocar nada."""
     p = target(delivery)
-    if not p:
+    if p is None:
         raise ValueError(f"El tipo de entrega «{delivery}» no se instala automáticamente")
     new = _render(delivery, agent, install)
     old = p.read_text(encoding="utf-8") if p.exists() else None

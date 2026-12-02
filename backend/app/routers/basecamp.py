@@ -1,16 +1,14 @@
 """Publicación del reporte mensual en Basecamp desde el panel.
 
-Reutiliza ~/.claude/scripts/basecamp_tareas.py (credenciales en el llavero de macOS, cuenta «basecamp»).
+La publicación la hace el propio backend (services/basecamp_client.py) con las credenciales de la integración
+(Ajustes › Integraciones): sin scripts externos, en macOS, Linux y Windows.
 El panel prepara el JSON; la vista previa no escribe nada y publicar exige `confirm: true`.
 """
 import calendar
 import json
-import os
 import re
-import subprocess
-import sys
+import urllib.error
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
@@ -34,10 +32,6 @@ SUB = re.compile(r"^\s{2,}[*-]\s+(.+)$")
 def _cfg() -> dict:
     base = settings.DEFAULTS["basecamp"]
     return {**base, **settings.load().get("basecamp", {})}
-
-
-def _script() -> Path:
-    return Path(_cfg()["script"]).expanduser()
 
 
 def _keychain_ok() -> bool:
@@ -91,7 +85,7 @@ def _todoset_for_sprint(sprint: str, cfg: dict) -> int:
 def status():
     c = _cfg()
     sprints, _ = _known_sprints()
-    return {"script": str(_script()), "script_ok": _script().exists(), "keychain_ok": _keychain_ok(),
+    return {"engine": "builtin", "account_ok": bool(c.get("account_id")), "keychain_ok": _keychain_ok(),
             "project_id": c["project_id"], "todoset_id": c["todoset_id"], "lista_id": c["lista_id"],
             "rules": c.get("rules", []), "exclude": c.get("exclude", []), "account_id": c.get("account_id"), "sprint_todosets": c.get("sprint_todosets") or {}, "sprints": sprints}
 
@@ -235,9 +229,6 @@ class RunIn(BaseModel):
 def run(body: RunIn):
     if body.publish and not body.confirm:
         raise HTTPException(400, "Publicar exige confirmación explícita")
-    script = _script()
-    if not script.exists():
-        raise HTTPException(404, f"No existe el script {script}")
     if not body.listas or not any(l.tareas for l in body.listas):
         raise HTTPException(400, "No hay tareas que publicar")
     c = _cfg()
@@ -251,23 +242,14 @@ def run(body: RunIn):
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
     f = OUT_DIR / f"basecamp-{body.month or 'reporte'}-{stamp}{'-publicado' if body.publish else ''}.json"
     f.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    cmd = [sys.executable if sys.executable else "python3", str(script), str(f)] + (["--publicar"] if body.publish else [])
+    from ..services import basecamp_client
+    from .integrations import basecamp_credentials
     try:
-        from .integrations import basecamp_credentials
-        creds, env = basecamp_credentials(), dict(os.environ)
-        if not all(creds.get(k) for k in ("client_id", "client_secret", "refresh_token")):
-            raise HTTPException(400, "Basecamp no está configurado: añade sus credenciales en Ajustes › Integraciones")
-        if creds["source"] == "store" and all(creds[k] for k in ("client_id", "client_secret", "refresh_token")):
-            env |= {"BC_CLIENT_ID": creds["client_id"], "BC_CLIENT_SECRET": creds["client_secret"],
-                    "BC_REFRESH_TOKEN": creds["refresh_token"]}
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=180, env=env)
-    except subprocess.TimeoutExpired:
-        raise HTTPException(504, "Basecamp no respondió en 3 minutos")
-    output = (p.stdout + ("\n" + p.stderr if p.stderr.strip() else "")).strip()
-    if p.returncode != 0:
-        hint = " Revisa la conexión a internet o las credenciales del llavero (cuenta «basecamp»)." \
-            if "urlopen" in output or "security" in output else ""
-        raise HTTPException(502, (output[-1500:] or "El script falló") + hint)
+        output = basecamp_client.publish(data, basecamp_credentials(), publicar=body.publish)
+    except basecamp_client.BasecampError as e:
+        raise HTTPException(400 if "Ajustes" in str(e) else 502, str(e))
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise HTTPException(502, "No se pudo conectar con Basecamp. Revisa tu conexión a internet.")
     if body.publish:
         publish("basecamp.published", {"month": body.month, "file": str(f),
                                        "tasks": sum(len(l["tareas"]) for l in data["listas"])})

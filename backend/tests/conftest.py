@@ -85,5 +85,20 @@ def client(app_client):
     return app_client
 
 
+@pytest.fixture()
+def panel(client, monkeypatch):
+    """Cabeceras de un navegador emparejado con el panel (cookie de sesión); el código se captura sin diálogo."""
+    from app.services import panel_session as ps
+    seen = {}
+    monkeypatch.setattr(ps, "_deliver", lambda code: seen.update(code=code) or "dialog")
+    monkeypatch.setattr(ps, "_last_start", 0.0)
+    assert client.post("/api/panel/pair/start").status_code == 200
+    token = client.post("/api/panel/pair/complete", json={"code": seen["code"]}).cookies.get(ps.COOKIE)
+    client.cookies.clear()
+    yield {"Cookie": f"{ps.COOKIE}={token}"}
+    client.cookies.clear()
+    ps.revoke_all()
+
+
 def pytest_sessionfinish(session, exitstatus):
     shutil.rmtree(ROOT, ignore_errors=True)

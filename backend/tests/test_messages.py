@@ -122,3 +122,32 @@ def test_hook_antigravity_and_opencode_plain(client, live_server, root):
     assert again_oc.returncode == 0 and again_oc.stdout.strip() == ""
     read_oc = client.get("/api/inbox", params={"agent": "OpenCode", "unread": "false"}).json()
     assert next(x for x in read_oc if x["id"] == m_oc["id"])["read_by"] == "OpenCode"
+
+
+def test_hook_from_parent_folder_of_projects(client, live_server, root, tmp_path):
+    """Sesión abierta en la carpeta que contiene el repo (no dentro de él): recibe los mensajes de esos proyectos."""
+    m_in = client.post("/api/messages", json={"body": "PRUEBA carpeta padre", "recipient": "OpenCode", "project_id": "alpha"}).json()
+    parent = json.dumps({"cwd": str(root / "repos")})
+    out = _orch(live_server, "inbox", "--hook=plain", stdin=parent, agent="OpenCode")
+    assert out.returncode == 0 and "PRUEBA carpeta padre" in out.stdout and "alpha" in out.stdout
+    m_out = client.post("/api/messages", json={"body": "PRUEBA ajena", "recipient": "OpenCode", "project_id": "alpha"}).json()
+    elsewhere = _orch(live_server, "inbox", "--hook=plain", stdin=json.dumps({"cwd": str(tmp_path)}), agent="OpenCode")
+    assert elsewhere.returncode == 0 and elsewhere.stdout.strip() == ""  # una carpeta sin proyectos no recibe nada
+    unread = client.get("/api/inbox", params={"agent": "OpenCode"}).json()
+    assert any(x["id"] == m_out["id"] for x in unread) and not any(x["id"] == m_in["id"] for x in unread)
+    client.post("/api/inbox/read", json={"reader": "OpenCode", "ids": [m_out["id"]]})
+
+
+def test_agent_chat_includes_task_messages_with_their_code(client):
+    """El chat del agente en el panel muestra toda la conversación: la general y la de sus tareas."""
+    t = client.post("/api/tasks", json={"project_id": "alpha", "title": "Tarea con chat", "code": "CHAT-1"}).json()
+    q = client.post("/api/messages", json={"body": "¿Listo?", "recipient": "OpenCode", "task_id": t["id"]}).json()
+    a = client.post("/api/messages", json={"body": "Listo", "sender": "OpenCode", "recipient": "Usuario",
+                                           "task_id": t["id"], "reply_to": q["id"], "kind": "answer"}).json()
+    g = client.post("/api/messages", json={"body": "General", "recipient": "OpenCode"}).json()
+    conv = {m["id"]: m for m in client.get("/api/messages", params={"agent": "OpenCode"}).json()}
+    assert {q["id"], a["id"], g["id"]} <= set(conv)
+    assert conv[a["id"]]["task_code"] == "CHAT-1" and conv[g["id"]]["task_code"] is None
+    only_general = {m["id"] for m in client.get("/api/messages", params={"agent": "OpenCode", "include_tasks": "false"}).json()}
+    assert g["id"] in only_general and q["id"] not in only_general
+    client.post("/api/inbox/read", json={"reader": "OpenCode", "ids": [q["id"], g["id"]]})

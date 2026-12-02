@@ -1,0 +1,11 @@
+[tool.pyrefly]
+search-path = ["."]
+python-interpreter-path = ".venv/bin/python"
+
+[tool.pyright]
+extraPaths = ["."]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

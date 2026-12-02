@@ -52,8 +52,14 @@ def test_windows_startup(env, monkeypatch):
     home, _ = env
     _as(monkeypatch, "Windows")
     st = autostart.enable()
-    assert st["enabled"] and Path(st["file"]).as_posix().endswith("Startup/AI Orchestrator.cmd") and "start.ps1" in open(st["file"]).read()
+    assert st["enabled"] and Path(st["file"]).as_posix().endswith("Startup/Spec2Ship AI Assistant.cmd") and "start.ps1" in open(st["file"]).read()
     autostart.disable()
+    # Lanzador con el nombre anterior: cuenta como activado y se retira al desactivar
+    old = Path(st["file"]).with_name("AI Orchestrator.cmd")
+    old.write_text("@echo off")
+    assert autostart.status()["enabled"]
+    autostart.disable()
+    assert not old.exists() and not autostart.status()["enabled"]
 
 
 def test_unsupported(env, monkeypatch):
