@@ -1,4 +1,6 @@
-# AI Orchestrator
+# Spec2Ship AI Orquestor
+
+> [Read in English](README.en.md) · [Guía de inicio (ES)](docs/getting-started.es.md) · [Getting Started (EN)](docs/getting-started.en.md) · [Changelog](CHANGELOG.md) · [Contribuir](CONTRIBUTING.md) · [Licencia (GPLv3)](LICENSE)
 
 Orquestador local para trabajar con varios agentes de IA (Claude Code, Antigravity, OpenCode u otros) sobre tus proyectos:
 tareas, relevos, mensajes, reglas, habilidades, conectores y un panel web. Sin login: solo escucha en `127.0.0.1`. Las
@@ -102,3 +104,6 @@ Para añadir un lenguaje sin programar, crea `~/.ai-orchestrator/analyzers/<id>.
 permite probarlo contra un proyecto antes de guardar). Un archivo con el mismo id que un preset lo sustituye. Formato
 documentado en `backend/app/services/analyzers.py`. API: `GET/POST /api/analyzers` · `GET/PUT/DELETE /api/analyzers/{id}` ·
 `POST /api/analyzers/test`.
+
+## Licencia
+Distribuido bajo licencia **GNU General Public License v3.0 (GPLv3)**. Consulta [LICENSE](LICENSE) y los avisos de terceros en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

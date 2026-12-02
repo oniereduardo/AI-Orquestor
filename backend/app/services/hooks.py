@@ -8,6 +8,7 @@ Antes de modificar un archivo existente se guarda una copia «<archivo>.orch-bak
 """
 import json
 import os
+import platform
 import shlex
 import shutil
 from pathlib import Path
@@ -17,8 +18,12 @@ from ..config import ORCH_ROOT
 MARK = "inbox --hook"
 
 
+def _is_windows() -> bool:
+    return platform.system() == "Windows"
+
+
 def _orch() -> str:
-    return str(ORCH_ROOT / "bin" / "orch")
+    return str(ORCH_ROOT / "bin" / ("orch.cmd" if _is_windows() else "orch"))
 
 
 def _home(rel: str) -> Path:
@@ -32,6 +37,9 @@ def target(delivery: str) -> Path | None:
 
 
 def _cmd(agent: str, flag: str = "") -> str:
+    if _is_windows():
+        agent_flag = "" if agent == "Claude Code" else f' --agent "{agent.replace(chr(34), "")}"'
+        return f'"{_orch()}" inbox --hook{flag}{agent_flag}'
     env = "" if agent == "Claude Code" else f"ORCH_AGENT={shlex.quote(agent)} "
     return f"{env}{shlex.quote(_orch())} inbox --hook{flag} 2>/dev/null || true"
 
@@ -54,7 +62,7 @@ def _write(p: Path, text: str) -> None:
 
 
 def opencode_plugin(agent: str) -> str:
-    return f'''// Instalado por AI Orchestrator: inyecta en el contexto los mensajes del panel para {agent}.
+    return f'''// Instalado por Spec2Ship AI Orquestor: inyecta en el contexto los mensajes del panel para {agent}.
 import {{ execFileSync }} from "node:child_process";
 
 const ORCH = {json.dumps(_orch())};
@@ -65,6 +73,7 @@ function fetchInbox(cwd) {{
       input: JSON.stringify({{ cwd: cwd || process.cwd() }}),
       encoding: "utf8",
       timeout: 3000,
+      shell: process.platform === "win32",
       env: {{ ...process.env, ORCH_AGENT: {json.dumps(agent)} }},
       stdio: ["pipe", "pipe", "ignore"],
     }}).trim();

@@ -1,5 +1,7 @@
 """Exportación de artefactos Markdown a PDF (Chrome headless) y DOCX (python-docx)."""
 import html as htmlmod
+import os
+import platform
 import re
 import shutil
 import subprocess
@@ -101,17 +103,44 @@ h1, h2, h3 { page-break-after: avoid; }
 
 
 def to_html_document(md: str, title: str, meta_line: str = "") -> str:
-    head = f'<header class="meta"><span>{htmlmod.escape(meta_line)}</span><span>AI Orchestrator</span></header>' if meta_line else ""
+    head = f'<header class="meta"><span>{htmlmod.escape(meta_line)}</span><span>Spec2Ship AI Orquestor</span></header>' if meta_line else ""
     return (f'<!doctype html><html lang="es"><head><meta charset="utf-8"><title>{htmlmod.escape(title)}</title>'
             f"<style>{PRINT_CSS}</style></head><body>{head}{to_html_body(md)}</body></html>")
 
 
 # ---------------------------------------------------------------- PDF
+CHROME_BINARIES = (
+    "google-chrome",
+    "google-chrome-stable",
+    "chromium",
+    "chromium-browser",
+    "microsoft-edge",
+    "msedge",
+    "chrome",
+)
+
+
+def _windows_chrome_candidates() -> list[str]:
+    roots = [os.environ.get(k) for k in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
+    rels = (
+        "Google/Chrome/Application/chrome.exe",
+        "Microsoft/Edge/Application/msedge.exe",
+        "Chromium/Application/chrome.exe",
+        "BraveSoftware/Brave-Browser/Application/brave.exe",
+    )
+    return [str(Path(r) / rel) for r in roots if r for rel in rels]
+
+
 def find_chrome() -> str | None:
-    for c in CHROME_CANDIDATES:
+    candidates = _windows_chrome_candidates() if platform.system() == "Windows" else CHROME_CANDIDATES
+    for c in candidates:
         if Path(c).exists():
             return c
-    return shutil.which("google-chrome") or shutil.which("chromium")
+    for name in CHROME_BINARIES:
+        hit = shutil.which(name)
+        if hit:
+            return hit
+    return None
 
 
 def to_pdf(md: str, title: str, dest: Path, meta_line: str = "") -> Path:
@@ -363,7 +392,7 @@ def to_docx(md: str, title: str, dest: Path, meta_line: str = "") -> Path:
         s.font.size = Pt(size)
         s.font.color.rgb = RGBColor(0x14, 0x17, 0x1C)
     doc.core_properties.title = title
-    doc.core_properties.author = "AI Orchestrator"
+    doc.core_properties.author = "Spec2Ship AI Orquestor"
     if meta_line:
         p = doc.add_paragraph()
         r = p.add_run(meta_line)

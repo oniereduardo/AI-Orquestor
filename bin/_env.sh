@@ -1,4 +1,4 @@
-# Variables comunes de los scripts de AI Orchestrator (se carga con «source»).
+# Variables comunes de los scripts de Spec2Ship AI Orquestor (se carga con «source»).
 #   ORCH_ROOT  carpeta de datos (por defecto ~/.ai-orchestrator)
 #   ORCH_PORT  puerto del backend: variable de entorno, «port» en $ORCH_ROOT/config.json o 8000
 export ORCH_ROOT="${ORCH_ROOT:-$HOME/.ai-orchestrator}"

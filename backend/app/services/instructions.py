@@ -9,6 +9,7 @@ archivo existente se guarda una copia «<archivo>.orch-bak». Si el archivo ya a
 (indicaciones escritas a mano), se informa como «manual» y no se instala nada salvo que se pida expresamente.
 """
 import os
+import platform
 import re
 import shutil
 from pathlib import Path
@@ -53,33 +54,36 @@ def _short(p: Path) -> str:
 
 def block(agent: str, lang: str | None = None) -> str:
     root = _short(ORCH_ROOT)
+    is_win = platform.system() == "Windows"
     rules = f"{root}/core-rules/{slug(agent)}.md"
-    orch = f'ORCH_AGENT="{agent}" {root}/bin/orch'
+    orch_projects = "orch projects" if is_win else f"{root}/bin/orch projects"
+    orch = f"orch" if is_win else f'ORCH_AGENT="{agent}" {root}/bin/orch'
+    start_cmd = f"{root}\\start.ps1" if is_win else f"{root}/start.sh --api"
     lang = lang or settings.load().get("language", "es")
     if lang == "en":
-        body = f"""## AI Orchestrator
+        body = f"""## Spec2Ship AI Orquestor
 
-You are **{agent}**. In the projects registered in the orchestrator (`{root}/bin/orch projects`):
+You are **{agent}**. In the projects registered in the orchestrator (`{orch_projects}`):
 
 1. Read `{root}/ORCHESTRATOR.md` and follow `{root}/core-rules/00-orchestrator-protocol.md`.
 2. Your role rules: `{rules}` (plus `{root}/projects/<id>/rules/` if it exists).
 3. Skills: `{root}/skills/`. Code map: `{root}/projects/<id>/context/PROJECT_MAP.md`.
 4. Report every task, plan, status change, test result and handoff with `{orch} …`.
-   If the orchestrator does not answer: `{root}/start.sh --api`.
+   If the orchestrator does not answer: `{start_cmd}`.
 5. Documents the user asks for (reports, plans, specs…): save them as `.md` with
    `{orch} artifact save -t "Title" -f file.md --type <type>`.
 
 Outside those projects, this block does not apply."""
     else:
-        body = f"""## AI Orchestrator
+        body = f"""## Spec2Ship AI Orquestor
 
-Eres **{agent}**. En los proyectos registrados en el orquestador (`{root}/bin/orch projects`):
+Eres **{agent}**. En los proyectos registrados en el orquestador (`{orch_projects}`):
 
 1. Lee `{root}/ORCHESTRATOR.md` y sigue `{root}/core-rules/00-orchestrator-protocol.md`.
 2. Tus reglas de rol: `{rules}` (más `{root}/projects/<id>/rules/` si existe).
 3. Skills: `{root}/skills/`. Mapa del código: `{root}/projects/<id>/context/PROJECT_MAP.md`.
 4. Reporta cada tarea, plan, cambio de estado, resultado de test y relevo con `{orch} …`.
-   Si el orquestador no responde: `{root}/start.sh --api`.
+   Si el orquestador no responde: `{start_cmd}`.
 5. Documentos que pida el usuario (informes, planes, specs…): guárdalos como `.md` con
    `{orch} artifact save -t "Título" -f archivo.md --type <tipo>`.
 

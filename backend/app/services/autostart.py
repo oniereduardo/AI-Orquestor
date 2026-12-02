@@ -53,7 +53,7 @@ def render() -> str:
         args = "".join(f"\n    <string>{escape(a)}</string>" for a in _args())
         return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Creado por AI Orchestrator: arranca el backend al iniciar sesión. Se quita desde Ajustes › Sistema. -->
+<!-- Creado por Spec2Ship AI Orquestor: arranca el backend al iniciar sesión. Se quita desde Ajustes › Sistema. -->
 <plist version="1.0">
 <dict>
   <key>Label</key>
@@ -81,9 +81,9 @@ def render() -> str:
 """
     if s == "Linux":
         cmd = " ".join(f'"{a}"' if " " in a else a for a in _args())
-        return f"""# Creado por AI Orchestrator: arranca el backend al iniciar sesión. Se quita desde Ajustes › Sistema.
+        return f"""# Creado por Spec2Ship AI Orquestor: arranca el backend al iniciar sesión. Se quita desde Ajustes › Sistema.
 [Unit]
-Description=AI Orchestrator (backend local)
+Description=Spec2Ship AI Orquestor (backend local)
 
 [Service]
 WorkingDirectory={APP_ROOT / "backend"}
@@ -97,7 +97,7 @@ StandardError=append:{logs / "backend.log"}
 WantedBy=default.target
 """
     if s == "Windows":
-        return ("@echo off\r\nrem Creado por AI Orchestrator: arranca el backend al iniciar sesión.\r\n"
+        return ("@echo off\r\nrem Creado por Spec2Ship AI Orquestor: arranca el backend al iniciar sesión.\r\n"
                 f'set "ORCH_ROOT={ORCH_ROOT}"\r\n'
                 f'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{APP_ROOT / "start.ps1"}"\r\n')
     raise ValueError(f"El arranque automático no está disponible en {s}")

@@ -1,4 +1,4 @@
-"""AI Orchestrator — API local (solo 127.0.0.1; escrituras con token Bearer y X-Orchestrator-Client)."""
+"""Spec2Ship AI Orquestor — API local (solo 127.0.0.1; escrituras con token Bearer y X-Orchestrator-Client)."""
 import asyncio
 from contextlib import asynccontextmanager
 
@@ -33,7 +33,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="AI Orchestrator", version=app_version(), lifespan=lifespan,
+app = FastAPI(title="Spec2Ship AI Orquestor", version=app_version(), lifespan=lifespan,
               description="Estado, reglas, skills, MCPs y grafo de conocimiento del orquestador multi-agente.")
 
 

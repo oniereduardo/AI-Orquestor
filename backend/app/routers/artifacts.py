@@ -135,7 +135,7 @@ def upsert(project_id: str, name: str, title: str, type: str, body: str, **extra
     if f.exists():
         created = _split(f.read_text(encoding="utf-8"))[0].get("created") or created
     meta = {"title": title, "project": project_id, "type": type, "tags": extra.pop("tags", []),
-            "author": extra.pop("author", "AI Orchestrator"), **extra, "created": created, "updated": _now()}
+            "author": extra.pop("author", "Spec2Ship AI Orquestor"), **extra, "created": created, "updated": _now()}
     f.write_text(_compose(meta, body), encoding="utf-8")
     m = _meta(project_id, f)
     publish("artifact.updated" if created != meta["updated"] else "artifact.created", m)

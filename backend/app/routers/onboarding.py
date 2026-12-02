@@ -16,7 +16,11 @@ from ..events import publish
 router = APIRouter(prefix="/api/onboarding", tags=["onboarding"])
 
 PALETTE = ["#7C7CF0", "#2FB67C", "#E5A04B", "#E06C9F", "#4CB8C4", "#82AAFF", "#F5B17A"]
-MARKERS = [".git", "pubspec.yaml", "package.json", "go.mod", "pyproject.toml", "Cargo.toml", "AGENTS.md"]
+MARKERS = [
+    ".git", "pubspec.yaml", "package.json", "pom.xml", "build.gradle", "build.gradle.kts",
+    "go.mod", "pyproject.toml", "requirements.txt", "Cargo.toml", "composer.json",
+    "Gemfile", "mix.exs", "CMakeLists.txt", "AGENTS.md",
+]
 SKIP = {"node_modules", ".Trash", "Library", "Applications"}
 
 
@@ -50,12 +54,23 @@ def _stack(d: Path) -> str:
             if k in deps:
                 return label
         return "Node.js"
+    if (d / "pom.xml").exists() or (d / "build.gradle").exists() or (d / "build.gradle.kts").exists():
+        for mf in ("pom.xml", "build.gradle", "build.gradle.kts"):
+            if (d / mf).exists() and "spring-boot" in (d / mf).read_text(encoding="utf-8", errors="ignore").lower():
+                return "Spring Boot"
+        return "Java"
     if (d / "go.mod").exists():
         return "Go"
-    if (d / "pyproject.toml").exists():
+    if (d / "pyproject.toml").exists() or (d / "requirements.txt").exists():
         return "Python"
     if (d / "Cargo.toml").exists():
         return "Rust"
+    if (d / "composer.json").exists():
+        return "Laravel" if (d / "artisan").exists() else "PHP"
+    if (d / "Gemfile").exists():
+        return "Ruby"
+    if any(d.glob("*.sln")) or any(d.glob("*.csproj")):
+        return ".NET"
     return ""
 
 

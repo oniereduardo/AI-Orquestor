@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instalador de AI Orchestrator para macOS y Linux.
+# Instalador de Spec2Ship AI Orquestor para macOS y Linux.
 #
 #   curl -fsSL https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.sh | bash
 #
@@ -20,7 +20,18 @@ while [[ $# -gt 0 ]]; do
     --branch) BRANCH="$2"; shift 2 ;;
     --no-start) START=0; shift ;;
     --no-path) ADD_PATH=0; shift ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help)
+      cat <<'HELP'
+Instalador de Spec2Ship AI Orquestor para macOS y Linux.
+Opciones:
+  ORCH_ROOT=~/.ai-orchestrator   carpeta de datos (el código va en $ORCH_ROOT/app)
+  ORCH_REPO=<url git>            repositorio a clonar
+  ORCH_PORT=8000                 puerto del backend (se guarda en config.json)
+  --branch <rama>                rama a instalar (por defecto main)
+  --no-start                     no arrancar ni abrir el panel al terminar
+  --no-path                      no añadir $ORCH_ROOT/bin al PATH
+HELP
+      exit 0 ;;
     *) echo "Opción desconocida: $1" >&2; exit 2 ;;
   esac
 done
@@ -30,7 +41,7 @@ say() { printf '%s\n' "$*"; }
 fail() { printf '✗ %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "Falta $1. $2"; }
 
-say "🛰  Instalando AI Orchestrator en $ORCH_ROOT"
+say "🛰  Instalando Spec2Ship AI Orquestor en $ORCH_ROOT"
 
 # --- Requisitos -------------------------------------------------------------
 need git "Instálalo desde https://git-scm.com"
@@ -71,7 +82,7 @@ mkdir -p "$ORCH_ROOT/bin"
 for f in orch orch-open orch-test orch-update; do
   cat > "$ORCH_ROOT/bin/$f" <<EOF
 #!/usr/bin/env bash
-# Lanzador: el código vive en $APP (repositorio de AI Orchestrator).
+# Lanzador: el código vive en $APP (repositorio de Spec2Ship AI Orquestor).
 ROOT="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
 export ORCH_ROOT="\${ORCH_ROOT:-\$ROOT}"
 exec "\$ROOT/app/bin/$f" "\$@"
@@ -81,7 +92,7 @@ done
 for f in start.sh stop.sh; do
   cat > "$ORCH_ROOT/$f" <<EOF
 #!/usr/bin/env bash
-# Lanzador: el código vive en $APP (repositorio de AI Orchestrator).
+# Lanzador: el código vive en $APP (repositorio de Spec2Ship AI Orquestor).
 ROOT="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 export ORCH_ROOT="\${ORCH_ROOT:-\$ROOT}"
 exec "\$ROOT/app/$f" "\$@"
@@ -108,19 +119,23 @@ fi
 
 # --- PATH -------------------------------------------------------------------
 if [[ $ADD_PATH == 1 ]]; then
-  line="export PATH=\"$ORCH_ROOT/bin:\$PATH\"  # AI Orchestrator"
+  line="export PATH=\"$ORCH_ROOT/bin:\$PATH\"  # Spec2Ship AI Orquestor"
   added=""
   for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do
     [[ -f "$rc" ]] || continue
-    grep -q "# AI Orchestrator" "$rc" || { printf '\n%s\n' "$line" >> "$rc"; added="$added $rc"; }
+    grep -qE "# (AI Orchestrator|Spec2Ship AI Orquestor)" "$rc" || { printf '\n%s\n' "$line" >> "$rc"; added="$added $rc"; }
   done
   if [[ -z "$added" && ! -f "$HOME/.zshrc" && ! -f "$HOME/.bashrc" ]]; then
-    printf '%s\n' "$line" >> "$HOME/.profile"; added=" $HOME/.profile"
+    if [[ "$(basename "${SHELL:-}")" == "zsh" || "$(uname -s)" == "Darwin" ]]; then
+      printf '%s\n' "$line" >> "$HOME/.zshrc"; added=" $HOME/.zshrc"
+    else
+      printf '%s\n' "$line" >> "$HOME/.profile"; added=" $HOME/.profile"
+    fi
   fi
   [[ -n "$added" ]] && say "→ Añadido $ORCH_ROOT/bin al PATH en:$added (abre una terminal nueva para usar «orch»)."
 fi
 
-say "✓ AI Orchestrator $(cat "$APP/VERSION" 2>/dev/null) instalado"
+say "✓ Spec2Ship AI Orquestor $(cat "$APP/VERSION" 2>/dev/null) instalado"
 say "  Código: $APP"
 say "  Datos:  $ORCH_ROOT"
 

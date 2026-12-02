@@ -1,4 +1,4 @@
-# Arranca el backend de AI Orchestrator en segundo plano (Windows). Sirve también el panel compilado.
+﻿# Arranca el backend de Spec2Ship AI Orquestor en segundo plano (Windows). Sirve también el panel compilado.
 #   .\start.ps1          solo backend → http://127.0.0.1:$env:ORCH_PORT (por defecto 8000)
 #   .\start.ps1 -Dev     además el servidor de desarrollo del panel (Vite, :5173)
 param([switch]$Dev, [switch]$Api)

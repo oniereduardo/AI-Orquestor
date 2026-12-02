@@ -745,7 +745,7 @@ function SystemSection() {
 
       <Card>
         <CardHead title={L('Arranque y versión', 'Startup and version')}
-          right={data && <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>AI Orchestrator {data.version}</span>} />
+          right={data && <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>Spec2Ship AI Orquestor {data.version}</span>} />
         <CardRow title={L('Arrancar al iniciar sesión', 'Start when I log in')}
           sub={auto && !auto.supported
             ? L(`No disponible en ${auto.os}.`, `Not available on ${auto.os}.`)

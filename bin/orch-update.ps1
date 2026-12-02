@@ -1,4 +1,4 @@
-# Actualiza AI Orchestrator en Windows: descarga la última versión de la rama actual, reinstala dependencias,
+﻿# Actualiza Spec2Ship AI Orquestor en Windows: descarga la última versión de la rama actual, reinstala dependencias,
 # recompila el panel y reinicia el backend si estaba corriendo desde esta carpeta. Los datos del usuario no se tocan.
 $ErrorActionPreference = 'Stop'
 $App = Split-Path -Parent $PSScriptRoot
@@ -19,4 +19,4 @@ if ($health -and $health.app -and ((Resolve-Path $health.app).Path -eq (Resolve-
   & (Join-Path $App 'stop.ps1') | Out-Null
   & (Join-Path $App 'start.ps1') | Out-Null
 }
-Write-Host "✓ AI Orchestrator $before → $after"
+Write-Host "✓ Spec2Ship AI Orquestor $before → $after"

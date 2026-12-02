@@ -39,8 +39,18 @@ def test_defaults_have_no_personal_data():
     if not terms:
         pytest.skip("sin lista de términos privados (ORCH_PRIVATE_TERMS o ~/.ai-orchestrator/private-terms.txt)")
     PERSONAL = re.compile("|".join(re.escape(t) for t in terms), re.I)
-    hits = [str(f.relative_to(APP_ROOT)) for f in (APP_ROOT / "defaults").rglob("*")
-            if f.is_file() and PERSONAL.search(f.read_text(encoding="utf-8", errors="ignore"))]
+    REPO_URL = re.compile(r"https://(?:raw\.githubusercontent|github)\.com/[^/\s]+/AI-Orquestor(?:\.git)?", re.I)
+    skip = {".git", "node_modules", ".venv", "dist", "__pycache__"}
+    roots = [APP_ROOT / p for p in ("defaults", "docs", "backend/app", "frontend/src", "CHANGELOG.md", "CONTRIBUTING.md", "README.md", "README.en.md")]
+    hits = []
+    for target in roots:
+        files = [target] if target.is_file() else (f for f in target.rglob("*") if f.is_file())
+        for f in files:
+            if any(s in f.parts for s in skip):
+                continue
+            txt = REPO_URL.sub("", f.read_text(encoding="utf-8", errors="ignore"))
+            if PERSONAL.search(txt):
+                hits.append(str(f.relative_to(APP_ROOT)))
     assert hits == []
 
 

@@ -1,4 +1,4 @@
-# Instalador de AI Orchestrator para Windows (PowerShell 5.1 o superior).
+﻿# Instalador de Spec2Ship AI Orquestor para Windows (PowerShell 5.1 o superior).
 #
 #   irm https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.ps1 | iex
 #
@@ -15,7 +15,7 @@ $App    = Join-Path $Root 'app'
 function Fail($msg) { Write-Host "✗ $msg" -ForegroundColor Red; exit 1 }
 function Need($cmd, $hint) { if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { Fail "Falta $cmd. $hint" } }
 
-Write-Host "🛰  Instalando AI Orchestrator en $Root"
+Write-Host "🛰  Instalando Spec2Ship AI Orquestor en $Root"
 
 # --- Requisitos -------------------------------------------------------------
 Need git 'Instálalo desde https://git-scm.com'
@@ -51,11 +51,19 @@ Push-Location (Join-Path $App 'frontend'); npm ci --no-audit --no-fund --silent;
 
 # --- Lanzadores en la carpeta de datos -------------------------------------
 $Bin = Join-Path $Root 'bin'; New-Item -ItemType Directory -Force -Path $Bin | Out-Null
-foreach ($f in 'orch', 'orch-test') {
-  Set-Content -Encoding ASCII -Path (Join-Path $Bin "$f.cmd") -Value ("@echo off`r`n" +
-    "if not defined ORCH_ROOT set `"ORCH_ROOT=%~dp0..`"`r`n" +
-    "`"%~dp0..\app\backend\.venv\Scripts\python.exe`" `"%~dp0..\app\bin\$f`" %*")
-}
+Set-Content -Encoding ASCII -Path (Join-Path $Bin 'orch.cmd') -Value ("@echo off`r`n" +
+  "if not defined ORCH_ROOT set `"ORCH_ROOT=%~dp0..`"`r`n" +
+  "`"%~dp0..\app\backend\.venv\Scripts\python.exe`" `"%~dp0..\app\bin\orch`" %*")
+Set-Content -Encoding ASCII -Path (Join-Path $Bin 'orch-test.cmd') -Value ("@echo off`r`n" +
+  "setlocal`r`n" +
+  "pushd `"%~dp0..\app\backend`" && `".venv\Scripts\python.exe`" -m pytest -q -p no:cacheprovider tests`r`n" +
+  "set ERR=%ERRORLEVEL%`r`n" +
+  "popd`r`n" +
+  "if not %ERR%==0 exit /b %ERR%`r`n" +
+  "pushd `"%~dp0..\app\frontend`" && npm test`r`n" +
+  "set ERR=%ERRORLEVEL%`r`n" +
+  "popd`r`n" +
+  "exit /b %ERR%")
 foreach ($f in 'start.ps1', 'stop.ps1') {
   Set-Content -Encoding UTF8 -Path (Join-Path $Root $f) -Value ("# Lanzador: el código vive en $App.`r`n" +
     "if (-not `$env:ORCH_ROOT) { `$env:ORCH_ROOT = `$PSScriptRoot }`r`n" +
@@ -72,12 +80,14 @@ if ($env:ORCH_PORT) {
 
 # --- PATH (usuario) --------------------------------------------------------
 $UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+if ($null -eq $UserPath) { $UserPath = '' }
 if (-not ($UserPath -split ';' | Where-Object { $_ -eq $Bin })) {
-  [Environment]::SetEnvironmentVariable('Path', ($UserPath.TrimEnd(';') + ";$Bin"), 'User')
+  $NewPath = if ($UserPath) { $UserPath.TrimEnd(';') + ";$Bin" } else { $Bin }
+  [Environment]::SetEnvironmentVariable('Path', $NewPath, 'User')
   Write-Host "→ Añadido $Bin al PATH del usuario (abre una terminal nueva para usar «orch»)."
 }
 
-Write-Host "✓ AI Orchestrator $(Get-Content (Join-Path $App 'VERSION')) instalado"
+Write-Host "✓ Spec2Ship AI Orquestor $(Get-Content (Join-Path $App 'VERSION')) instalado"
 Write-Host "  Código: $App"
 Write-Host "  Datos:  $Root"
 

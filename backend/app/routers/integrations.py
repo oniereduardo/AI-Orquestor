@@ -4,6 +4,7 @@ Los tokens y credenciales se guardan con services.secrets (llavero del sistema) 
 """
 import json
 import os
+import platform
 import subprocess
 import urllib.error
 import urllib.parse
@@ -32,12 +33,12 @@ CATALOG = {
 }
 LEGACY_BC = {"client_id": "BC_CLIENT_ID", "client_secret": "BC_CLIENT_SECRET", "refresh_token": "BC_REFRESH_TOKEN"}
 _last_test: dict[str, dict] = {}
-UA = "AI Orchestrator (local)"
+UA = "Spec2Ship AI Orquestor (local)"
 
 
 def _legacy_keychain(key: str) -> str:
     """Credenciales de Basecamp guardadas antes a mano en el llavero de macOS (cuenta «basecamp»)."""
-    if os.environ.get("ORCH_SECRETS") == "file":  # modo archivo (y pruebas): no se consulta el llavero
+    if platform.system() != "Darwin" or os.environ.get("ORCH_SECRETS") == "file":
         return ""
     try:
         p = subprocess.run(["security", "find-generic-password", "-a", "basecamp", "-s", LEGACY_BC[key], "-w"],
@@ -134,7 +135,7 @@ def save_integration(iid: str, body: IntegrationIn):
 
 def _delete_legacy_basecamp() -> list[str]:
     """Borra las entradas antiguas del llavero (cuenta «basecamp»). Devuelve las que se borraron."""
-    if os.environ.get("ORCH_SECRETS") == "file":
+    if platform.system() != "Darwin" or os.environ.get("ORCH_SECRETS") == "file":
         return []
     removed = []
     for svc in LEGACY_BC.values():
@@ -210,10 +211,7 @@ def adopt_legacy(body: AdoptIn):
     stored = {f: secrets.put(CATALOG["basecamp"]["secrets"][f], v) for f, v in legacy.items()}
     removed = []
     if body.remove_legacy and all(w == "keyring" for w in stored.values()):
-        for svc in LEGACY_BC.values():
-            if subprocess.run(["security", "delete-generic-password", "-a", "basecamp", "-s", svc],
-                              capture_output=True, timeout=5).returncode == 0:
-                removed.append(svc)
+        removed = _delete_legacy_basecamp()
     publish("integration.updated", {"id": "basecamp", "adopted": True})
     return {**_public("basecamp"), "adopted": list(stored), "stored_in": sorted(set(stored.values())), "legacy_removed": removed}
 

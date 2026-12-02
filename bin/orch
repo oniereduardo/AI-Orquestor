@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""orch — cliente mínimo del AI Orchestrator para agentes (solo stdlib).
+"""orch — cliente mínimo de Spec2Ship AI Orquestor para agentes (solo stdlib).
 
 El proyecto se detecta por el directorio actual (cwd dentro de la ruta registrada);
 se puede forzar con -p <id>. Las tareas se referencian por id numérico o por código (WEB-040).
@@ -122,7 +122,7 @@ def out(obj, short=None):
 KINDS = {"changes": "CAMBIOS PEDIDOS", "approval": "APROBADO", "comment": "COMENTARIO", "question": "PREGUNTA", "answer": "RESPUESTA"}
 
 
-def hook_inbox(mode="auto"):
+def hook_inbox(mode="auto", agent=None):
     """Hook de buzón automático para Claude Code, Antigravity y OpenCode.
 
     - claude:      stdin {hook_event_name, cwd} → stdout {systemMessage, hookSpecificOutput} (vacío si no hay nada).
@@ -131,6 +131,7 @@ def hook_inbox(mode="auto"):
 
     Nunca falla ni bloquea: sin backend, fuera de un proyecto registrado o sin mensajes → no interrumpe la sesión.
     """
+    agent_name = agent or DEFAULT_AGENT
     is_agy = mode == "antigravity"
     try:
         event = "UserPromptSubmit"
@@ -157,7 +158,7 @@ def hook_inbox(mode="auto"):
             if is_agy:
                 print("{}")
 
-        headers = {"X-Orchestrator-Client": "orch-cli", "X-Orchestrator-Agent": DEFAULT_AGENT,
+        headers = {"X-Orchestrator-Client": "orch-cli", "X-Orchestrator-Agent": agent_name,
                    "Authorization": f"Bearer {token()}", "Content-Type": "application/json"}
 
         def req(method, path, body=None):
@@ -170,9 +171,9 @@ def hook_inbox(mode="auto"):
         projects = req("GET", "/api/projects")
         best = None
         for candidate in cwds:
-            cwd = os.path.realpath(candidate)
+            cwd = os.path.normcase(os.path.realpath(candidate))
             for p in projects:
-                root = os.path.realpath(p["path"])
+                root = os.path.normcase(os.path.realpath(p["path"]))
                 if (cwd == root or cwd.startswith(root + os.sep)) and (not best or len(root) > len(best[1])):
                     best = (p["id"], root)
             if best:
@@ -180,19 +181,20 @@ def hook_inbox(mode="auto"):
         if not best:
             return finish_empty()
         msgs = req("GET", "/api/inbox?" + urllib.parse.urlencode(
-            {"agent": DEFAULT_AGENT, "unread": "true", "project_id": best[0], "limit": 20}))
+            {"agent": agent_name, "unread": "true", "project_id": best[0], "limit": 20}))
         if not msgs:
             return finish_empty()
-        lines = [f"📬 Mensajes del usuario enviados desde el panel del orquestador para {DEFAULT_AGENT} (proyecto {best[0]}):"]
+        lines = [f"📬 Mensajes del usuario enviados desde el panel del orquestador para {agent_name} (proyecto {best[0]}):"]
         for m in reversed(msgs):
             ref = f" · tarea {m['task_code'] or '#' + str(m['task_id'])} {m['task_title'] or ''}".rstrip() if m["task_id"] else ""
             lines.append(f"\n[{m['id']}] {KINDS.get(m['kind'], m['kind'])}{ref}")
             lines.append("    " + m["body"].replace("\n", "\n    "))
+        reply_cmd = 'orch reply <id> "…"' if os.name == "nt" else f'ORCH_AGENT="{agent_name}" ~/.ai-orchestrator/bin/orch reply <id> "…"'
         lines.append("\nTenlos en cuenta en este turno. Si piden respuesta, contesta con "
-                     f'`ORCH_AGENT="{DEFAULT_AGENT}" ~/.ai-orchestrator/bin/orch reply <id> "…"`. '
+                     f"`{reply_cmd}`. "
                      "«APROBADO» libera la implementación del plan; «CAMBIOS PEDIDOS» obliga a rehacer el plan.")
         text = "\n".join(lines)
-        req("POST", "/api/inbox/read", {"reader": DEFAULT_AGENT, "ids": [m["id"] for m in msgs]})
+        req("POST", "/api/inbox/read", {"reader": agent_name, "ids": [m["id"] for m in msgs]})
         if mode == "plain":
             print(text)
         elif is_agy:
@@ -201,7 +203,7 @@ def hook_inbox(mode="auto"):
             }, ensure_ascii=False))
         else:
             print(json.dumps({
-                "systemMessage": f"📬 {len(msgs)} mensaje(s) del panel del orquestador entregados a {DEFAULT_AGENT}",
+                "systemMessage": f"📬 {len(msgs)} mensaje(s) del panel del orquestador entregados a {agent_name}",
                 "hookSpecificOutput": {"hookEventName": event, "additionalContext": text},
             }, ensure_ascii=False))
     except Exception:  # noqa: BLE001 — un hook nunca debe romper la sesión
@@ -229,7 +231,7 @@ def main():
                 server = json.loads(r.read().decode()).get("version", "?")
         except (OSError, ValueError):
             server = "sin conexión"
-        print(f"AI Orchestrator {local_version()} · backend: {server} · código: {APP_DIR}")
+        print(f"Spec2Ship AI Orquestor {local_version()} · backend: {server} · código: {APP_DIR}")
         return
     if len(sys.argv) >= 2 and sys.argv[1] in ("update", "open"):
         if os.name == "nt":  # Windows: sin bash
@@ -243,11 +245,24 @@ def main():
         script = os.path.join(APP_DIR, "bin", "orch-update" if sys.argv[1] == "update" else "orch-open")
         os.execv(script, [script, *sys.argv[2:]])
     if len(sys.argv) >= 3 and sys.argv[1] == "inbox":
-        for arg in sys.argv[2:]:
+        hook_mode = None
+        hook_agent = None
+        rest = sys.argv[2:]
+        i = 0
+        while i < len(rest):
+            arg = rest[i]
             if arg == "--hook":
-                return hook_inbox("auto")
-            if arg.startswith("--hook="):
-                return hook_inbox(arg.split("=", 1)[1] or "auto")
+                hook_mode = "auto"
+            elif arg.startswith("--hook="):
+                hook_mode = arg.split("=", 1)[1] or "auto"
+            elif arg.startswith("--agent="):
+                hook_agent = arg.split("=", 1)[1] or None
+            elif arg == "--agent" and i + 1 < len(rest):
+                hook_agent = rest[i + 1] or None
+                i += 1
+            i += 1
+        if hook_mode is not None:
+            return hook_inbox(hook_mode, agent=hook_agent)
     ap = argparse.ArgumentParser(prog="orch", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-p", "--project")
     ap.add_argument("--json", action="store_true", help="salida JSON completa")
