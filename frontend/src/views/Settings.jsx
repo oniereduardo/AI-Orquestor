@@ -310,7 +310,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
           <CardHead title={L('Atajos de teclado', 'Keyboard shortcuts')} />
           <div style={{ padding: '8px 18px 12px', display: 'flex', flexDirection: 'column' }}>
             {[
-              ['Command palette', '⌘K'],
+              [L('Paleta de comandos', 'Command palette'), '⌘K'],
               [L('Nueva tarea (en el tablero)', 'New task (on board)'), 'n'],
               [L('Guardar documento', 'Save document'), '⌘S'],
               [L('Cerrar panel o modal', 'Close panel or modal'), 'esc'],

@@ -152,7 +152,7 @@ export default function Palette({ onClose, go, byId }) {
 
   return (
     <div className="modal-backdrop" data-state={state} onClick={requestClose} style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.5)', zIndex: 60, display: 'flex', justifyContent: 'center', padding: '12vh 16px 16px' }}>
-      <div className="modal-panel glass-strong" data-state={state} role="dialog" aria-modal="true" aria-label="Command palette" onKeyDown={onKey} onClick={(e) => e.stopPropagation()} style={{ width: 'min(760px, 100%)', height: 'fit-content', maxHeight: '76vh', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <div className="modal-panel glass-strong" data-state={state} role="dialog" aria-modal="true" aria-label={L('Paleta de comandos', 'Command palette')} onKeyDown={onKey} onClick={(e) => e.stopPropagation()} style={{ width: 'min(760px, 100%)', height: 'fit-content', maxHeight: '76vh', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px', height: 52, borderBottom: '1px solid var(--line)' }}>
           <Icon name="search" size={17} stroke={2} style={{ color: 'var(--muted)' }} />
           <span className="sr-only">{L('Buscar', 'Search')}</span>

@@ -268,10 +268,10 @@ export function Shell() {
 
         <div style={{ padding: '4px 8px' }}>
           <div className="side-label" style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '6px 10px' }}>{t('Atajos')}</div>
-          <GlassTip text="Command palette · ⌘K" placement="right" disabled={!collapsed}>
-            <button className="hv side-btn" onClick={() => setPal(true)} aria-label={collapsed ? 'Command palette · ⌘K' : undefined} title={collapsed ? 'Command palette · ⌘K' : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+          <GlassTip text={L('Paleta de comandos · ⌘K', 'Command palette · ⌘K')} placement="right" disabled={!collapsed}>
+            <button className="hv side-btn" onClick={() => setPal(true)} aria-label={collapsed ? L('Paleta de comandos · ⌘K', 'Command palette · ⌘K') : undefined} title={collapsed ? L('Paleta de comandos · ⌘K', 'Command palette · ⌘K') : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
               <Icon name="search" />
-              <span className="side-label" style={{ flex: 1 }}>Command palette</span>
+              <span className="side-label" style={{ flex: 1 }}>{L('Paleta de comandos', 'Command palette')}</span>
               <span className="mono side-label" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)' }}>⌘K</span>
             </button>
           </GlassTip>
