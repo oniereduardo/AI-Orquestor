@@ -202,7 +202,7 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
         </div>
         </div>}
       </div>
-      <div style={{ flex: 'none', padding: '12px 20px 16px', borderTop: '1px solid var(--line)', background: 'var(--bg)' }}>
+      <div style={{ flex: 'none', padding: '12px 20px 16px', borderTop: '1px solid var(--line)', background: 'color-mix(in srgb, var(--bg) 52%, transparent)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' }}>
         <InfoNote compact title={L('Sobre los conectores', 'About connectors')} items={[
           { label: L('Para todos los proyectos', 'For every project'), text: L('los conectores no se filtran por proyecto.', 'connectors are not filtered by project.') },
           { label: L('Probar', 'Test'), text: L('un MCP responde con la lista de sus herramientas; un script se ejecuta en tu equipo y muestra su salida.', 'an MCP replies with its list of tools; a script runs on your computer and shows its output.') },

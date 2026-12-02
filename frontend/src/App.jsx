@@ -306,8 +306,8 @@ export function Shell() {
       </GlassTip>
 
       {/* ===== Main ===== */}
-      <main style={{ flex: '999 1 560px', minWidth: 0, position: 'relative', zIndex: 1, background: 'var(--bg)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <header style={{ minHeight: 56, display: 'flex', alignItems: 'center', gap: 12, padding: '8px 20px', borderBottom: '1px solid var(--line)', background: 'var(--bg)', flexWrap: 'wrap', zIndex: 15, flex: 'none' }}>
+      <main className="main-glass" style={{ flex: '999 1 560px', minWidth: 0, position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <header className="topbar-glass" style={{ minHeight: 56, display: 'flex', alignItems: 'center', gap: 12, padding: '8px 20px', flexWrap: 'wrap', zIndex: 15, flex: 'none' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0, flex: 1 }}>
             <h1 style={{ margin: 0, fontSize: 15, fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap' }}>{t(view.title)}</h1>
             <span className="mono trunc" style={{ fontSize: 11.5, color: 'var(--muted)' }}>{crumb}</span>

@@ -116,7 +116,7 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
           {examples > 0 && <button className="hv" onClick={async () => { const r = await api.del('/api/artifacts/seed-examples'); toast(L(`${r.deleted} artefactos de ejemplo eliminados`, `${r.deleted} sample artifacts removed`), 'DELETE /api/artifacts/seed-examples') }} style={{ padding: '3px 9px', borderRadius: 999, border: '1px dashed var(--line)', fontSize: 11, color: 'var(--muted)' }}>{L('Quitar ejemplos', 'Remove samples')}</button>}
           <span className="mono tnum" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)' }}><CountUp value={list.length} duration={260} /> {L('de', 'of')} <CountUp value={pool.length} duration={260} /> {L('artefactos', 'artifacts')}</span>
         </div>
-        <div className="scroll-shadows" style={{ '--scroll-bg': 'var(--bg)', flex: 1, overflowY: 'auto' }}>
+        <div className="scroll-shadows" style={{ '--scroll-bg': 'transparent', flex: 1, overflowY: 'auto' }}>
           {error && <div style={{ padding: 16 }}><ErrorLine text={error} /></div>}
           {!data && Array.from({ length: 8 }).map((_, i) => <div key={i} className="skel" style={{ height: 50, margin: '8px 16px' }} />)}
           {list.map((a, idx) => {

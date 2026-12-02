@@ -170,7 +170,7 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
 
   return (
     <section ref={netRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onWheel={onWheel}
-      className="fill-view" style={{ position: 'relative', minHeight: 0, overflow: 'hidden', cursor: dragging ? 'grabbing' : 'grab', backgroundColor: 'var(--bg)', backgroundImage: 'radial-gradient(var(--line) 1.2px, transparent 1.2px)', backgroundSize: `${24 * view.z}px ${24 * view.z}px`, backgroundPosition: `${view.px}px ${view.py}px`, touchAction: 'none' }}>
+      className="fill-view" style={{ position: 'relative', minHeight: 0, overflow: 'hidden', cursor: dragging ? 'grabbing' : 'grab', backgroundColor: 'transparent', backgroundImage: 'radial-gradient(var(--line) 1.2px, transparent 1.2px)', backgroundSize: `${24 * view.z}px ${24 * view.z}px`, backgroundPosition: `${view.px}px ${view.py}px`, touchAction: 'none' }}>
       <div className={data ? 'net-canvas' : undefined} style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '0 0', transform: `translate(${view.px}px, ${view.py}px) scale(${view.z})` }}>
         <svg width={W} height={H} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }} aria-hidden="true">
           {intEdges.map((e) => <line key={e.id} className="edge" x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} style={{ stroke: e.c, strokeWidth: e.w, opacity: e.op, strokeDasharray: e.dash }} />)}

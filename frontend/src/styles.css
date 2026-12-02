@@ -46,9 +46,21 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 .nav.on { background: var(--elev) !important; color: var(--fg) !important; box-shadow: inset 0 0 0 1px var(--line); }
 .seg.on { background: var(--card) !important; color: var(--fg) !important; box-shadow: 0 0 0 1px var(--line); }
 .pill.on { background: var(--fg) !important; color: var(--bg) !important; border-color: var(--fg) !important; }
-.card { transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
-.card:hover { border-color: var(--subtle) !important; transform: translateY(-1px); box-shadow: 0 8px 22px rgba(0,0,0,.18); }
-.orch.light .card:hover { box-shadow: 0 8px 20px rgba(20,23,28,.08); }
+.card {
+  background: color-mix(in srgb, var(--card) 78%, transparent) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  border-color: rgba(255,255,255,.085) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.card:hover { border-color: rgba(147,147,248,.32) !important; transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 10px 26px rgba(0,0,0,.24); }
+.orch.light .card {
+  background: rgba(255,255,255,.76) !important;
+  border-color: rgba(20,23,28,.09) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 2px 10px rgba(20,23,28,.04);
+}
+.orch.light .card:hover { border-color: rgba(91,91,214,.32) !important; box-shadow: inset 0 1px 0 #fff, 0 10px 24px rgba(20,23,28,.09); }
 .orch button:not(.sw):not(.side-handle):not(.nnode):active:not(:disabled) { transform: scale(.97); }
 .orch button { transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
 .pal.on { background: var(--elev) !important; }
@@ -593,17 +605,66 @@ html, body { height: 100%; overflow: hidden; }
 /* Barra lateral contraída: solo iconos (nombre y contador en el tooltip). */
 .side { transition: min-width .15s ease, max-width .15s ease, flex-basis .15s ease; overflow-x: hidden; }
 
-/* ---- Vidrio líquido en la barra lateral ----
-   Detrás de la barra se mueven despacio manchas de color de la marca; la barra es translúcida, desenfoca y satura
-   lo que tiene detrás y lleva brillo superior, borde de luz y sombra. Sin movimiento si el sistema lo pide. */
-.orch-shell { background: var(--bg); isolation: isolate; }
+/* ---- Fondo glass + degradado ambiental de marca (toda la pantalla + barra lateral) ----
+   Detrás del lienzo se desplazan suavemente manchas radiales con los colores principales de Spec2Ship
+   (#7C7CF0 / #9393F8 índigo, #4C8DFF azul y #2FB67C esmeralda). Tanto la barra lateral como la pantalla
+   principal (.main-glass) y la cabecera (.topbar-glass) son superficies de vidrio translúcido que desenfocan
+   y saturan el degradado de fondo. Sin movimiento si el sistema pide reducir animaciones. */
+.orch-shell {
+  background: linear-gradient(135deg, #090C15 0%, #0B0D13 48%, #091016 100%);
+  isolation: isolate;
+}
+.orch-shell.light {
+  background: linear-gradient(135deg, #EEF0FB 0%, #F6F7FC 48%, #EDF5F7 100%);
+}
 .orch-shell::before {
-  content: ''; position: absolute; top: -40px; bottom: -40px; left: -60px; width: 380px; pointer-events: none; z-index: 0;
+  content: ''; position: absolute; inset: -64px; pointer-events: none; z-index: 0;
   background:
-    radial-gradient(55% 32% at 25% 12%, rgba(124,124,240,.42), transparent 70%),
-    radial-gradient(45% 30% at 85% 48%, rgba(47,182,124,.26), transparent 70%),
-    radial-gradient(60% 34% at 30% 88%, rgba(76,141,255,.32), transparent 70%);
-  filter: blur(18px); animation: s2s-drift 26s ease-in-out infinite alternate;
+    radial-gradient(42% 38% at 14% 14%, rgba(124,124,240,.42), transparent 70%),
+    radial-gradient(38% 36% at 86% 18%, rgba(76,141,255,.30), transparent 72%),
+    radial-gradient(36% 34% at 24% 62%, rgba(47,182,124,.24), transparent 70%),
+    radial-gradient(44% 40% at 80% 84%, rgba(124,124,240,.30), transparent 72%),
+    radial-gradient(32% 30% at 12% 90%, rgba(76,141,255,.26), transparent 70%);
+  filter: blur(26px);
+  animation: s2s-drift 28s ease-in-out infinite alternate;
+}
+.orch-shell.light::before {
+  background:
+    radial-gradient(42% 38% at 14% 14%, rgba(124,124,240,.42), transparent 70%),
+    radial-gradient(40% 38% at 86% 18%, rgba(76,141,255,.34), transparent 72%),
+    radial-gradient(36% 36% at 26% 62%, rgba(47,182,124,.26), transparent 70%),
+    radial-gradient(44% 40% at 80% 84%, rgba(147,147,248,.34), transparent 72%),
+    radial-gradient(34% 32% at 12% 90%, rgba(76,141,255,.28), transparent 70%);
+  opacity: .88;
+}
+.main-glass {
+  background:
+    linear-gradient(155deg, rgba(147,147,248,.07) 0%, rgba(11,13,17,.42) 38%, rgba(76,141,255,.055) 72%, rgba(47,182,124,.05) 100%),
+    rgba(11,13,17,.54);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  backdrop-filter: blur(26px) saturate(165%);
+}
+.orch.light .main-glass {
+  background:
+    linear-gradient(155deg, rgba(255,255,255,.68) 0%, rgba(255,255,255,.42) 40%, rgba(255,255,255,.52) 75%, rgba(255,255,255,.64) 100%),
+    rgba(247,248,252,.42);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  backdrop-filter: blur(28px) saturate(175%);
+}
+.topbar-glass {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,.012) 100%),
+    color-mix(in srgb, var(--card) 50%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  backdrop-filter: blur(20px) saturate(165%);
+  border-bottom: 1px solid rgba(255,255,255,.085);
+  box-shadow: inset 0 -1px 0 rgba(255,255,255,.03);
+}
+.orch.light .topbar-glass {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.82) 0%, rgba(255,255,255,.52) 100%);
+  border-bottom: 1px solid rgba(20,23,28,.08);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.92);
 }
 @keyframes s2s-drift {
   0% { transform: translate3d(0, 0, 0) scale(1); }
@@ -647,7 +708,6 @@ html, body { height: 100%; overflow: hidden; }
   border-right-color: rgba(255,255,255,.8);
   box-shadow: inset 1px 1px 0 rgba(255,255,255,.9), inset -1px 0 0 rgba(20,23,28,.06), 10px 0 30px rgba(20,23,28,.08);
 }
-.orch.light .orch-shell::before, .orch-shell.light::before { opacity: .85; }
 .orch.light .side > div, .orch.light .side > nav { border-color: rgba(20,23,28,.07) !important; }
 .orch.light .side .nav.on {
   background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.6)) !important;
