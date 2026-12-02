@@ -92,6 +92,23 @@ export function Shell() {
     }
   }, [setProject])
   const [projMenu, setProjMenu] = useState(false)
+  const [projHover, setProjHover] = useState(null)
+  const projBoxRef = useRef(null)
+  const projItemRefs = useRef({})
+  const [projHl, setProjHl] = useState(null)
+  const projPresence = usePresence(projMenu, 140)
+  useEffect(() => {
+    if (!projMenu) { setProjHover(null); return undefined }
+    const onDown = (e) => { if (projBoxRef.current && !projBoxRef.current.contains(e.target)) setProjMenu(false) }
+    window.addEventListener('mousedown', onDown)
+    return () => window.removeEventListener('mousedown', onDown)
+  }, [projMenu])
+  useEffect(() => {
+    if (!projPresence.mounted) return
+    const key = projHover ?? project
+    const el = projItemRefs.current[key]
+    if (el) setProjHl({ y: el.offsetTop, h: el.offsetHeight })
+  }, [projPresence.mounted, projHover, project])
   const [pal, setPal] = useState(false)
   const [crumb, setCrumb] = useState('')
   const [obOpen, setObOpen] = useState(false)
@@ -186,19 +203,27 @@ export function Shell() {
     <div className={`orch orch-shell ${theme === 'light' ? 'light' : ''} ${settings.density === 'compact' ? 'compact' : ''}`} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', position: 'relative' }}>
       {/* ===== Sidebar ===== */}
       <aside className={`side ${collapsed ? 'collapsed' : ''}`} style={{ flex: collapsed ? '0 0 60px' : '1 1 240px', maxWidth: collapsed ? 60 : 240, minWidth: collapsed ? 60 : 240, display: 'flex', flexDirection: 'column', overflowY: 'auto', zIndex: 20 }}>
-        <div style={{ padding: 12, borderBottom: '1px solid var(--line)', position: 'relative' }}>
+        <div ref={projBoxRef} style={{ padding: 12, borderBottom: '1px solid var(--line)', position: 'relative' }}>
           <button className="hv" onClick={() => { if (collapsed) { setCollapsed(false); setProjMenu(true) } else setProjMenu((m) => !m) }} aria-label={t('Seleccionar proyecto')} title={collapsed ? (project === 'all' ? t('Todos los proyectos') : cur.name) : undefined} aria-expanded={projMenu} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--elev)' }}>
             <Isotype size={26} />
             <span className="side-label" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, flex: 1 }}>
               <span style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.04em', textTransform: 'uppercase' }}>{t('Proyecto')}</span>
               <span className="trunc" style={{ fontWeight: 600, fontSize: 13, maxWidth: '100%' }}>{project === 'all' ? t('Todos los proyectos') : cur.name}</span>
             </span>
-            <span className="side-label" style={{ display: 'inline-flex' }}><Icon name="chevron" size={14} stroke={2} style={{ color: 'var(--muted)' }} /></span>
+            <span className="side-label" style={{ display: 'inline-flex', transition: 'transform var(--dur) var(--ease-out)', transform: projMenu ? 'rotate(180deg)' : 'none' }}><Icon name="chevron" size={14} stroke={2} style={{ color: 'var(--muted)' }} /></span>
           </button>
-          {projMenu && (
-            <div className="pop" style={{ position: 'absolute', left: 12, right: 12, top: 62, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: 6, boxShadow: '0 18px 48px rgba(0,0,0,.35)', zIndex: 40 }}>
+          {projPresence.mounted && (
+            <div className={`menu-pop glass menu-list ${projHl ? 'has-hl' : ''}`} data-state={projPresence.state} onMouseLeave={() => setProjHover(null)} style={{ position: 'absolute', left: 12, right: 12, top: 62, borderRadius: 10, padding: 6, zIndex: 40 }}>
+              {projHl && <span className="menu-hl glass-pill" aria-hidden="true" style={{ height: projHl.h, transform: `translate3d(0, ${projHl.y}px, 0)` }} />}
               {[{ id: 'all', name: t('Todos los proyectos'), color: '#8B93A1', n: activeAll }].concat(projects.map((p) => ({ ...p, n: active(p) }))).map((o) => (
-                <button key={o.id} className={`hv ${project === o.id ? 'nav on' : ''}`} onClick={() => { setProject(o.id); setProjMenu(false) }} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 6, textAlign: 'left' }}>
+                <button
+                  ref={(el) => { if (el) projItemRefs.current[o.id] = el; else delete projItemRefs.current[o.id] }}
+                  key={o.id}
+                  className={project === o.id ? 'nav on' : ''}
+                  onMouseEnter={() => setProjHover(o.id)}
+                  onClick={() => { setProject(o.id); setProjMenu(false) }}
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 6, textAlign: 'left' }}
+                >
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: o.color, flex: 'none' }} />
                   <span style={{ flex: 1 }}>{o.name}</span>
                   <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{o.n} {L('activas', 'active')}</span>

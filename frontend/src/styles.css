@@ -351,6 +351,76 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 .orch input[type="radio"]:checked::after { transform: translate(-50%, -50%) scale(1); }
 .orch input[type="checkbox"]:disabled, .orch input[type="radio"]:disabled { opacity: .5; cursor: not-allowed; }
 
+/* ---- Menús flotantes de vidrio con escala desde el ancla y .glass-field para <select> y fecha/hora (Fase 3) ---- */
+.menu-pop {
+  transform-origin: top center;
+  opacity: 0;
+  transform: translateY(-4px) scale(.95);
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur) var(--ease-spring);
+  will-change: transform, opacity;
+}
+.menu-pop[data-state="open"] { opacity: 1; transform: translateY(0) scale(1); }
+.menu-pop[data-state="exiting"] {
+  opacity: 0; transform: translateY(-3px) scale(.96);
+  transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in);
+  pointer-events: none;
+}
+.menu-list { position: relative; isolation: isolate; }
+.menu-list > .menu-hl {
+  position: absolute; left: 6px; right: 6px; top: 0; border-radius: 7px; pointer-events: none; z-index: 0;
+  transition: transform var(--dur) var(--ease-spring), height var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+.menu-list > button, .menu-list > div { position: relative; z-index: 1; }
+.menu-list.has-hl .pal.on, .menu-list.has-hl .nav.on { background: transparent !important; box-shadow: none !important; }
+
+/* Disparador de vidrio para todos los <select> nativos y campos de fecha/hora (.glass-field).
+   Preparado también para futuros input[type="date"|"time"|"datetime-local"|"month"]. */
+.orch select, .glass-field,
+.orch input[type="date"], .orch input[type="time"], .orch input[type="datetime-local"], .orch input[type="month"] {
+  background-color: color-mix(in srgb, var(--elev) 74%, transparent);
+  background-image: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.01));
+  border-color: rgba(255,255,255,.11);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+}
+.orch select {
+  -webkit-appearance: none; appearance: none;
+  padding-right: 28px !important;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238B93A1' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.01));
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 9px center, 0 0;
+  background-size: 12px 12px, 100% 100%;
+  cursor: pointer;
+}
+.orch select:hover:not(:disabled) { border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); }
+.orch.light select, .orch.light .glass-field,
+.orch.light input[type="date"], .orch.light input[type="time"], .orch.light input[type="datetime-local"], .orch.light input[type="month"] {
+  background-color: color-mix(in srgb, var(--card) 85%, transparent);
+  border-color: rgba(20,23,28,.12);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(20,23,28,.04);
+}
+.orch.light select {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555C68' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(255,255,255,.95), rgba(241,243,246,.5));
+}
+.orch input[type="date"]::-webkit-calendar-picker-indicator,
+.orch input[type="time"]::-webkit-calendar-picker-indicator,
+.orch input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+.orch input[type="month"]::-webkit-calendar-picker-indicator {
+  cursor: pointer; opacity: .72; filter: invert(.75);
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.orch input[type="date"]::-webkit-calendar-picker-indicator:hover,
+.orch input[type="time"]::-webkit-calendar-picker-indicator:hover,
+.orch input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover,
+.orch input[type="month"]::-webkit-calendar-picker-indicator:hover { opacity: 1; transform: scale(1.08); }
+.orch.light input[type="date"]::-webkit-calendar-picker-indicator,
+.orch.light input[type="time"]::-webkit-calendar-picker-indicator,
+.orch.light input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+.orch.light input[type="month"]::-webkit-calendar-picker-indicator { filter: none; }
+
 /* Vista previa «papel» de los artefactos: siempre con tokens claros, como el documento exportado. */
 .paper { --fg: #14171C; --muted: #555C68; --subtle: #6A717E; --line: #E3E6EB; --elev: #F1F3F6; --card: #FFFFFF; --acc: #5B5BD6; --accfg: #FFFFFF;
   --hl-k: #8E2DB0; --hl-s: #2F7A1F; --hl-n: #9A5200; --hl-f: #2A5CC4; --hl-c: #6A717E; color: #14171C; }

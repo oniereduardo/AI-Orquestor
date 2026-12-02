@@ -116,7 +116,17 @@ export default function Palette({ onClose, go, byId }) {
   }, [all, q, deep, byId, go, KIND])
   const cur = Math.min(idx, Math.max(0, res.length - 1))
   const pick = (it) => { it.go(); requestClose() }
-  useEffect(() => { document.querySelector('.pal.on')?.scrollIntoView({ block: 'nearest' }) }, [cur])
+  const itemRefs = useRef({})
+  const [hl, setHl] = useState(null)
+  useEffect(() => {
+    const el = itemRefs.current[cur]
+    if (el) {
+      el.scrollIntoView({ block: 'nearest' })
+      setHl({ y: el.offsetTop, h: el.offsetHeight })
+    } else {
+      setHl(null)
+    }
+  }, [cur, res.length])
 
   const onKey = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(res.length - 1, i + 1)) }
@@ -134,12 +144,13 @@ export default function Palette({ onClose, go, byId }) {
           <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setIdx(0) }} onKeyDown={onKey} placeholder={L('Buscar en tareas, planes, mensajes, guías y artefactos…', 'Search tasks, plans, messages, guides, and artifacts…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', fontSize: 15, height: '100%' }} />
           <span className="mono" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)', color: 'var(--muted)' }}>esc</span>
         </label>
-        <div style={{ overflowY: 'auto', padding: 6 }}>
+        <div className={`menu-list ${hl ? 'has-hl' : ''}`} style={{ overflowY: 'auto', padding: 6 }}>
+          {hl && res.length > 0 && <span className="menu-hl glass-pill" aria-hidden="true" style={{ height: hl.h, transform: `translate3d(0, ${hl.y}px, 0)` }} />}
           {!all && Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ height: 30, margin: 4 }} />)}
           {res.map((p, i) => (
             <div key={i}>
               {p.first && <div style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '10px 10px 4px' }}>{L('En el contenido', 'In content')} <span className="mono">{deep?.total}</span></div>}
-              <button className={`pal ${i === cur ? 'on' : ''}`} onClick={() => pick(p)} onMouseEnter={() => setIdx(i)} style={{ width: '100%', display: 'flex', alignItems: p.deep ? 'flex-start' : 'center', gap: 10, padding: '8px 10px', borderRadius: 7, textAlign: 'left' }}>
+              <button ref={(el) => { if (el) itemRefs.current[i] = el; else delete itemRefs.current[i] }} className={`pal ${i === cur ? 'on' : ''}`} onClick={() => pick(p)} onMouseEnter={() => setIdx(i)} style={{ width: '100%', display: 'flex', alignItems: p.deep ? 'flex-start' : 'center', gap: 10, padding: '8px 10px', borderRadius: 7, textAlign: 'left' }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.c || '#8B93A1', flex: 'none', marginTop: p.deep ? 5 : 0 }} />
                 <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <span className="trunc">{p.deep ? <Hl text={p.label} q={q} /> : p.label}</span>
