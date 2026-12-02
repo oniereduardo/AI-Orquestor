@@ -11,11 +11,11 @@ Requisitos: git, Python 3.11 o superior y Node.js 18 o superior.
 
 ```bash
 # macOS y Linux
-curl -fsSL https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/oniereduardo/Spec2Ship-AI-Assistant/main/install.sh | bash
 ```
 ```powershell
 # Windows (PowerShell) — en pruebas
-irm https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/oniereduardo/Spec2Ship-AI-Assistant/main/install.ps1 | iex
 ```
 
 El instalador deja el programa en `~/.ai-orchestrator/app` y tus datos (configuración, base de datos, reglas, habilidades,

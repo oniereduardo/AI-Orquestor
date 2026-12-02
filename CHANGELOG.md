@@ -5,6 +5,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+### Cambiado
+- **El repositorio se llama ahora `Spec2Ship-AI-Assistant`** (antes `AI-Orquestor`).
+  - Instalación: `curl -fsSL https://raw.githubusercontent.com/oniereduardo/Spec2Ship-AI-Assistant/main/install.sh | bash`.
+  - Las URL antiguas siguen funcionando por la redirección de GitHub, y `orch update` cambia el remoto de las instalaciones existentes al nombre nuevo.
+  - La carpeta de datos sigue siendo `~/.ai-orchestrator`.
+
 ### Corregido
 - **Instalador:**
   - Si falla un paso (pip, npm, git), se muestran las últimas líneas de su salida y la ruta del registro completo; antes la instalación se detenía sin explicar por qué.

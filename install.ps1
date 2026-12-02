@@ -1,6 +1,6 @@
 ﻿# Instalador de Spec2Ship AI Assistant para Windows (PowerShell 5.1 o superior).
 #
-#   irm https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/oniereduardo/Spec2Ship-AI-Assistant/main/install.ps1 | iex
 #
 # Variables opcionales: $env:ORCH_ROOT (carpeta de datos, por defecto %USERPROFILE%\.ai-orchestrator),
 # $env:ORCH_REPO (repositorio), $env:ORCH_BRANCH (rama, por defecto main), $env:ORCH_PORT (puerto, se guarda en
@@ -8,7 +8,7 @@
 $ErrorActionPreference = 'Stop'
 
 $Root   = if ($env:ORCH_ROOT) { $env:ORCH_ROOT } else { Join-Path $env:USERPROFILE '.ai-orchestrator' }
-$Repo   = if ($env:ORCH_REPO) { $env:ORCH_REPO } else { 'https://github.com/oniereduardo/AI-Orquestor.git' }
+$Repo   = if ($env:ORCH_REPO) { $env:ORCH_REPO } else { 'https://github.com/oniereduardo/Spec2Ship-AI-Assistant.git' }
 $Branch = if ($env:ORCH_BRANCH) { $env:ORCH_BRANCH } else { 'main' }
 $App    = Join-Path $Root 'app'
 
