@@ -126,10 +126,7 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
             return (
               <div key={a.path} className={list.length <= 60 ? 'stagger-item' : undefined} style={{ '--i': idx, display: 'flex', alignItems: 'center', gap: 4, padding: '0 12px 0 0', borderBottom: '1px solid var(--line)', background: on ? 'var(--elev)' : 'transparent', boxShadow: `inset 2px 0 0 ${on ? 'var(--acc)' : 'transparent'}` }}>
                 <button className="hv" onClick={() => go('artifacts', `${a.project_id}/${a.name}`)} aria-current={on || undefined} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '11px 8px 11px 20px', textAlign: 'left', background: 'transparent' }}>
-                  <span aria-hidden="true" style={{ position: 'relative', width: 34, height: 34, borderRadius: 8, border: `1px solid ${tint(k[1], 0.28)}`, background: tint(k[1], 0.1), display: 'grid', placeItems: 'center', flex: 'none' }}>
-                    <DocIcon kind="document" size={22} />
-                    <span style={{ position: 'absolute', right: -2, bottom: -2, width: 8, height: 8, borderRadius: '50%', background: k[1], border: '1.5px solid var(--bg)' }} />
-                  </span>
+                  <DocIcon kind="document" size={28} />
                   <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
                     <span className="trunc" style={{ fontWeight: 500 }}>{a.title}</span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
@@ -163,9 +160,7 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
         <ResizeHandle panel={panel} label={L('Cambiar el ancho de la vista previa', 'Resize preview panel')} />
         {sel ? <Preview key={sel.path} a={sel} p={projOf(sel.project_id)} go={go} toast={toast} exportArt={exportArt} isBusy={isBusy} onEdit={() => setEditor({ artifact: sel })} onDelete={() => remove(sel)} onBasecamp={() => setBc(sel)} onClose={closePreview} /> : (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 32, background: 'var(--elev)', textAlign: 'center' }}>
-            <div aria-hidden="true" style={{ width: 72, height: 72, borderRadius: 16, border: '1px solid var(--line)', background: 'var(--card)', display: 'grid', placeItems: 'center' }}>
-              <DocIcon kind="document" size={42} />
-            </div>
+            <DocIcon kind="document" size={48} />
             <span style={{ fontWeight: 500 }}>{L('Sin vista previa', 'No preview')}</span>
             <span style={{ fontSize: 12, color: 'var(--muted)', maxWidth: 260 }}>{L('Selecciona un artefacto de la lista para ver cómo quedará al exportarlo.', 'Select an artifact from the list to preview how it will look when exported.')}</span>
           </div>
@@ -261,16 +256,10 @@ function EmptyArtifacts({ project, byId, go, toast, onNew }) {
   return (
     <section className="fill-view" style={{ padding: '20px 20px 48px', display: 'flex', justifyContent: 'center', overflowY: 'auto' }}>
       <div style={{ width: '100%', maxWidth: 820, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 26, paddingTop: 40, textAlign: 'center' }}>
-        <div aria-hidden="true" style={{ position: 'relative', width: 164, height: 112, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <span style={{ position: 'absolute', left: 10, top: 24, width: 58, height: 58, borderRadius: 14, border: '1px solid var(--line)', background: 'var(--card)', display: 'grid', placeItems: 'center', transform: 'rotate(-10deg)', boxShadow: '0 8px 20px rgba(0,0,0,.18)' }}>
-            <DocIcon kind="pdf" size={34} />
-          </span>
-          <span style={{ position: 'absolute', right: 10, top: 24, width: 58, height: 58, borderRadius: 14, border: '1px solid var(--line)', background: 'var(--card)', display: 'grid', placeItems: 'center', transform: 'rotate(10deg)', boxShadow: '0 8px 20px rgba(0,0,0,.18)' }}>
-            <DocIcon kind="word" size={34} />
-          </span>
-          <span style={{ position: 'relative', zIndex: 1, width: 72, height: 72, borderRadius: 16, border: '1px solid var(--line)', background: 'var(--card)', display: 'grid', placeItems: 'center', boxShadow: '0 14px 30px rgba(0,0,0,.24)' }}>
-            <DocIcon kind="document" size={44} />
-          </span>
+        <div aria-hidden="true" style={{ position: 'relative', width: 152, height: 92, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <DocIcon kind="pdf" size={42} style={{ position: 'absolute', left: 10, top: 24, transform: 'rotate(-10deg)', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,.22))' }} />
+          <DocIcon kind="word" size={42} style={{ position: 'absolute', right: 10, top: 24, transform: 'rotate(10deg)', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,.22))' }} />
+          <DocIcon kind="document" size={58} style={{ position: 'relative', zIndex: 1, filter: 'drop-shadow(0 12px 24px rgba(0,0,0,.28))' }} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 560 }}>
           <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: '-.015em' }}>{name ? L(`${name} aún no tiene artefactos`, `${name} has no artifacts yet`) : L('Aún no hay artefactos', 'No artifacts yet')}</h2>
