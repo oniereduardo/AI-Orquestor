@@ -24,7 +24,15 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (SHA-256)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach "${GITHUB_SHA}"
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -58,9 +66,15 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Checkout (SHA-256)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach "${GITHUB_SHA}"
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -84,9 +98,15 @@ jobs:
     name: Instalación · windows-latest
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Checkout (SHA-256)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach "${GITHUB_SHA}"
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
