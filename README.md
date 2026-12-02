@@ -1,19 +1,49 @@
-# AI Orchestrator (local)
+# AI Orchestrator
 
-Configuración global del orquestador multi-agente (Claude Code · Antigravity · OpenCode) para todos los proyectos del equipo,
-con API local y dashboard. Sin login: solo escucha en `127.0.0.1`. Las escrituras llevan `X-Orchestrator-Client` y el token
-Bearer de `config.json` (el panel y `orch` lo gestionan solos).
+Orquestador local para trabajar con varios agentes de IA (Claude Code, Antigravity, OpenCode u otros) sobre tus proyectos:
+tareas, relevos, mensajes, reglas, habilidades, conectores y un panel web. Sin login: solo escucha en `127.0.0.1`. Las
+escrituras llevan `X-Orchestrator-Client` y el token Bearer de `config.json` (el panel y `orch` lo gestionan solos).
+
+## Instalación
+Requisitos: git, Python 3.11 o superior y Node.js 18 o superior.
 
 ```bash
-~/.ai-orchestrator/start.sh   # API http://localhost:8000 (docs en /docs) + dashboard http://localhost:5173
-~/.ai-orchestrator/stop.sh
-~/.ai-orchestrator/bin/orch-open [carpeta] [--view tasks]  # arranca si hace falta y abre el panel filtrado
-./orquestador.sh                   # desde cualquier repo: lo mismo, con el proyecto de ese repo
-~/.ai-orchestrator/bin/orch status
-~/.ai-orchestrator/bin/orch-test   # pruebas automáticas (backend + frontend) sobre una copia temporal
+# macOS y Linux
+curl -fsSL https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.sh | bash
+```
+```powershell
+# Windows (PowerShell) — en pruebas
+irm https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.ps1 | iex
 ```
 
-Reglas para agentes: [ORCHESTRATOR.md](ORCHESTRATOR.md) y [core-rules/00-orchestrator-protocol.md](core-rules/00-orchestrator-protocol.md).
+El instalador deja el programa en `~/.ai-orchestrator/app` y tus datos (configuración, base de datos, reglas, habilidades,
+artefactos) en `~/.ai-orchestrator`. Añade `orch` al PATH, arranca el backend y abre el panel en http://127.0.0.1:8000,
+donde un asistente te guía para registrar proyectos y agentes. Opciones: `ORCH_ROOT=<carpeta>`, `--branch <rama>`,
+`--no-start`, `--no-path`.
+
+## Uso diario
+```bash
+~/.ai-orchestrator/start.sh --api   # arranca el backend (sirve también el panel en :8000)
+~/.ai-orchestrator/stop.sh
+orch open [carpeta] [--view tasks]  # arranca si hace falta y abre el panel
+orch status                          # tareas activas
+orch version                         # versión instalada y la del backend
+orch update                          # descarga la última versión, reinstala dependencias y reinicia
+orch-test                            # pruebas automáticas (backend + frontend) sobre una copia temporal
+```
+
+Reglas para agentes: `ORCHESTRATOR.md` y `core-rules/00-orchestrator-protocol.md` en la carpeta de datos.
+
+### Indicaciones para los agentes
+Desde Ajustes › Sistema (o al añadir un agente) el orquestador puede añadir un bloque en el archivo global de
+instrucciones de cada agente (`~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md` o `~/.config/opencode/AGENTS.md`) que le dice
+dónde están las reglas y cómo informar. Se muestra antes una vista previa, se pide permiso, se guarda una copia
+`.orch-bak` y el resto del archivo no se toca. Si el archivo ya tiene indicaciones escritas a mano, no se duplican.
+
+### Arranque automático
+Opcional y desactivado por defecto (Ajustes › Sistema o último paso del asistente). Crea un LaunchAgent en macOS
+(`~/Library/LaunchAgents/com.ai-orchestrator.backend.plist`), un servicio de usuario de systemd en Linux o un acceso en la
+carpeta Inicio en Windows. Surte efecto en el siguiente inicio de sesión.
 
 ## API
 | Grupo | Endpoints |
@@ -31,10 +61,10 @@ Reglas para agentes: [ORCHESTRATOR.md](ORCHESTRATOR.md) y [core-rules/00-orchest
 | Acciones | `GET /api/actions` · `GET /api/actions/workflow-status` · `POST /api/actions/{claim,handoff,project-map,monthly-report,notify,selftest}` |
 | Ajustes | `GET/PATCH /api/settings` · `POST /api/settings/token` |
 | Onboarding | `POST /api/onboarding/scan` · `POST /api/onboarding/register` · `GET /api/onboarding/rule-packs` · `POST /api/onboarding/rule-packs/apply` (paquetes neutro, Flutter, web y Python; nunca sobrescribe) |
-| Agentes | `GET/POST /api/agents/config` · `PUT/DELETE /api/agents/config/{nombre}` · `GET/POST /api/agents/config/{nombre}/hook` (vista previa · instalar o retirar la entrega automática, con copia `.orch-bak`) |
+| Agentes | `GET/POST /api/agents/config` · `PUT/DELETE /api/agents/config/{nombre}` · `GET/POST /api/agents/config/{nombre}/hook` (vista previa · instalar o retirar la entrega automática, con copia `.orch-bak`) · `GET/POST /api/agents/config/{nombre}/instructions` (indicaciones del orquestador en el archivo global del agente) |
 | Acciones propias | `GET/POST /api/custom-actions` · `PUT/DELETE /api/custom-actions/{id}` · `POST /api/custom-actions/{id}/run` (un ejecutable sin shell; `external` exige confirmación) |
 | Integraciones | `GET /api/integrations` · `PUT/DELETE /api/integrations/{gitlab,github,basecamp}` · `POST /api/integrations/{id}/test` (Jira: próximamente; claves en el llavero) |
-| Sistema | `GET /api/system` (avisos, credenciales, PDF, git, Node y entrega automática de cada agente) |
+| Sistema | `GET /api/system` (versión, avisos, credenciales, PDF, git, Node, entrega automática e indicaciones de cada agente) · `GET/POST /api/system/autostart` (arranque al iniciar sesión; exige `confirm: true`) |
 | Ejemplos | `POST/DELETE /api/actions/seed-examples` |
 | Artefactos | `GET/POST /api/artifacts` · `GET/PUT/DELETE /api/artifacts/{proyecto}/{nombre}` · `POST …/export` (pdf · docx · md → ~/Downloads) |
 | Grafo | `GET /api/graph?project_id=` · `POST /api/graph/sync` · `POST /api/graph/nodes` · `PATCH/DELETE /api/graph/nodes/{id}` · `POST /api/graph/edges` · `DELETE /api/graph/edges/{id}` |
