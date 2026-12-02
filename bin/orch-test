@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Pruebas automáticas del orquestador (backend + frontend). No tocan los datos reales:
+# el backend se prueba sobre un ~/.ai-orchestrator temporal (ORCH_ROOT) que se borra al acabar.
+#   orch-test            # todo
+#   orch-test backend    # solo pytest
+#   orch-test frontend   # solo node --test
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+what="${1:-all}"
+status=0
+if [[ "$what" == all || "$what" == backend ]]; then
+  echo "▶ backend (pytest)"
+  if [[ ! -x "$ROOT/backend/.venv/bin/python" ]]; then echo "✗ falta backend/.venv: ejecuta start.sh una vez"; exit 2; fi
+  "$ROOT/backend/.venv/bin/python" -c "import pytest, httpx" 2>/dev/null || "$ROOT/backend/.venv/bin/pip" install -q -r "$ROOT/backend/requirements-dev.txt"
+  (cd "$ROOT/backend" && env -u ORCH_ROOT -u ORCH_DB .venv/bin/python -m pytest -q -p no:cacheprovider -W ignore::DeprecationWarning tests) || status=1
+fi
+if [[ "$what" == all || "$what" == frontend ]]; then
+  echo "▶ frontend (node --test)"
+  (cd "$ROOT/frontend" && node --test tests/) || status=1
+fi
+[[ $status == 0 ]] && echo "✓ todas las pruebas pasan" || echo "✗ hay pruebas que fallan"
+exit $status

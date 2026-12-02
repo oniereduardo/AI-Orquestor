@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""orch — cliente mínimo del AI Orchestrator para agentes (solo stdlib).
+
+El proyecto se detecta por el directorio actual (cwd dentro de la ruta registrada);
+se puede forzar con -p <id>. Las tareas se referencian por id numérico o por código (NP-040).
+
+  orch status
+  orch projects
+  orch tasks [--status in_progress,testing]
+  orch task show NP-040
+  orch task new "Título" [-c NP-050] [--priority high] [--agent "Claude Code"] [-d "desc"]
+  orch task sub NP-050 "Subtarea" [--agent Antigravity]
+  orch task status NP-050 in_progress [-m "nota"]
+  orch plan NP-050 -f plan.md            | orch plan NP-050 -m "1. …"
+  orch log NP-050 "mensaje" [--level success|warn|error] [--kind log|decision|note]
+  orch test NP-050 passed --suite unit --passed 42 [--failed 0] [--cmd "flutter test"] [--output-file out.txt]
+  orch claim NP-050 ["Claude Code"]
+  orch handoff NP-050 "Claude Code" Antigravity "Resumen" [--files a.dart,b.dart] [--status testing]
+  orch graph sync
+  orch graph node "Pago por QR" [--status planned] [-d "desc"] [--tags pagos,qr]
+  orch graph edge <source_id> <target_id> <belongs_to|depends_on|triggers|cross_project_link> [--label "API REST"]
+  orch map                                # regenera PROJECT_MAP.md del proyecto
+  orch inbox [--all] [--keep]           # mensajes del usuario para ORCH_AGENT (se marcan leídos)
+  orch inbox --hook                     # igual, en formato hook de Claude Code (lo usan SessionStart/UserPromptSubmit)
+  orch reply <id-mensaje> "respuesta"   # responde a un mensaje del usuario
+  orch ask NP-050 "pregunta"            # pregunta al usuario sobre una tarea (aparece en su Dashboard)
+  orch artifact save -t "Título" -f informe.md [--type informe] [--tags a,b] [--general]
+  orch artifact list [--all]
+  orch artifact export <nombre.md> --format pdf|docx|md
+"""
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+API = os.environ.get("ORCH_API", "http://127.0.0.1:8000")
+DEFAULT_AGENT = os.environ.get("ORCH_AGENT", "Claude Code")
+CONFIG = os.path.expanduser("~/.ai-orchestrator/config.json")
+
+
+def token():
+    """ORCH_TOKEN o el token de ~/.ai-orchestrator/config.json (se relee en cada llamada: sobrevive a rotaciones)."""
+    if os.environ.get("ORCH_TOKEN"):
+        return os.environ["ORCH_TOKEN"]
+    try:
+        with open(CONFIG, encoding="utf-8") as fh:
+            return json.load(fh).get("token", "")
+    except (OSError, ValueError):
+        return ""
+
+
+def call(method, path, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    headers = {"X-Orchestrator-Client": "orch-cli", "X-Orchestrator-Agent": DEFAULT_AGENT,
+               "Authorization": f"Bearer {token()}"}
+    if data:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(API + path, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            raw = r.read().decode()
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode()
+        try:
+            detail = json.loads(detail).get("detail", detail)
+        except json.JSONDecodeError:
+            pass
+        sys.exit(f"✗ {e.code} {method} {path}: {detail}")
+    except urllib.error.URLError:
+        sys.exit(f"✗ Backend no disponible en {API}. Arráncalo con ~/.ai-orchestrator/start.sh")
+
+
+def detect_project(explicit):
+    if explicit:
+        return explicit
+    cwd = os.path.realpath(os.getcwd())
+    best = None
+    for p in call("GET", "/api/projects"):
+        root = os.path.realpath(p["path"])
+        if cwd == root or cwd.startswith(root + os.sep):
+            if not best or len(root) > len(best[1]):
+                best = (p["id"], root)
+    if not best:
+        sys.exit("✗ No se pudo detectar el proyecto por el directorio actual; usa -p <id>")
+    return best[0]
+
+
+def task_id(ref, project):
+    if str(ref).isdigit():
+        return int(ref)
+    if "/" in ref:
+        project, ref = ref.split("/", 1)
+    return call("GET", f"/api/tasks/by-code/{detect_project(project)}/{urllib.parse.quote(ref)}")["id"]
+
+
+def out(obj, short=None):
+    if short:
+        print(short)
+    else:
+        print(json.dumps(obj, indent=2, ensure_ascii=False))
+
+
+KINDS = {"changes": "CAMBIOS PEDIDOS", "approval": "APROBADO", "comment": "COMENTARIO", "question": "PREGUNTA", "answer": "RESPUESTA"}
+
+
+def hook_inbox(mode="auto"):
+    """Hook de buzón automático para Claude Code, Antigravity y OpenCode.
+
+    - claude:      stdin {hook_event_name, cwd} → stdout {systemMessage, hookSpecificOutput} (vacío si no hay nada).
+    - antigravity: stdin {hookEventName, cwd, workspacePaths} → stdout {injectSteps: [{systemMessage: {systemMessage}}]} (o {} si no hay nada).
+    - plain:       stdin {cwd} → stdout texto plano (vacío si no hay nada; usado por el plugin de OpenCode).
+
+    Nunca falla ni bloquea: sin backend, fuera de un proyecto registrado o sin mensajes → no interrumpe la sesión.
+    """
+    is_agy = mode == "antigravity"
+    try:
+        event = "UserPromptSubmit"
+        cwds = []
+        payload = {}
+        if not sys.stdin.isatty():
+            try:
+                payload = json.loads(sys.stdin.read() or "{}")
+                if isinstance(payload, dict):
+                    if mode == "auto" and ("hookEventName" in payload or "workspacePaths" in payload):
+                        is_agy = True
+                    event = payload.get("hookEventName") or payload.get("hook_event_name") or event
+                    if payload.get("cwd"):
+                        cwds.append(payload["cwd"])
+                    for wp in payload.get("workspacePaths") or []:
+                        if wp and wp not in cwds:
+                            cwds.append(wp)
+            except ValueError:
+                pass
+        if not cwds:
+            cwds.append(os.getcwd())
+
+        def finish_empty():
+            if is_agy:
+                print("{}")
+
+        headers = {"X-Orchestrator-Client": "orch-cli", "X-Orchestrator-Agent": DEFAULT_AGENT,
+                   "Authorization": f"Bearer {token()}", "Content-Type": "application/json"}
+
+        def req(method, path, body=None):
+            r = urllib.request.Request(API + path, method=method, headers=headers,
+                                       data=json.dumps(body).encode() if body is not None else None)
+            with urllib.request.urlopen(r, timeout=2) as resp:
+                raw = resp.read().decode()
+                return json.loads(raw) if raw else None
+
+        projects = req("GET", "/api/projects")
+        best = None
+        for candidate in cwds:
+            cwd = os.path.realpath(candidate)
+            for p in projects:
+                root = os.path.realpath(p["path"])
+                if (cwd == root or cwd.startswith(root + os.sep)) and (not best or len(root) > len(best[1])):
+                    best = (p["id"], root)
+            if best:
+                break
+        if not best:
+            return finish_empty()
+        msgs = req("GET", "/api/inbox?" + urllib.parse.urlencode(
+            {"agent": DEFAULT_AGENT, "unread": "true", "project_id": best[0], "limit": 20}))
+        if not msgs:
+            return finish_empty()
+        lines = [f"📬 Mensajes del usuario enviados desde el panel del orquestador para {DEFAULT_AGENT} (proyecto {best[0]}):"]
+        for m in reversed(msgs):
+            ref = f" · tarea {m['task_code'] or '#' + str(m['task_id'])} {m['task_title'] or ''}".rstrip() if m["task_id"] else ""
+            lines.append(f"\n[{m['id']}] {KINDS.get(m['kind'], m['kind'])}{ref}")
+            lines.append("    " + m["body"].replace("\n", "\n    "))
+        lines.append("\nTenlos en cuenta en este turno. Si piden respuesta, contesta con "
+                     f'`ORCH_AGENT="{DEFAULT_AGENT}" ~/.ai-orchestrator/bin/orch reply <id> "…"`. '
+                     "«APROBADO» libera la implementación del plan; «CAMBIOS PEDIDOS» obliga a rehacer el plan.")
+        text = "\n".join(lines)
+        req("POST", "/api/inbox/read", {"reader": DEFAULT_AGENT, "ids": [m["id"] for m in msgs]})
+        if mode == "plain":
+            print(text)
+        elif is_agy:
+            print(json.dumps({
+                "injectSteps": [{"systemMessage": {"systemMessage": text}}],
+            }, ensure_ascii=False))
+        else:
+            print(json.dumps({
+                "systemMessage": f"📬 {len(msgs)} mensaje(s) del panel del orquestador entregados a {DEFAULT_AGENT}",
+                "hookSpecificOutput": {"hookEventName": event, "additionalContext": text},
+            }, ensure_ascii=False))
+    except Exception:  # noqa: BLE001 — un hook nunca debe romper la sesión
+        if is_agy:
+            print("{}")
+        return
+
+
+def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "inbox":
+        for arg in sys.argv[2:]:
+            if arg == "--hook":
+                return hook_inbox("auto")
+            if arg.startswith("--hook="):
+                return hook_inbox(arg.split("=", 1)[1] or "auto")
+    ap = argparse.ArgumentParser(prog="orch", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("-p", "--project")
+    ap.add_argument("--json", action="store_true", help="salida JSON completa")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("status"); sub.add_parser("projects"); sub.add_parser("map")
+    s = sub.add_parser("tasks"); s.add_argument("--status"); s.add_argument("--all", action="store_true")
+
+    t = sub.add_parser("task"); ts = t.add_subparsers(dest="action", required=True)
+    x = ts.add_parser("show"); x.add_argument("ref")
+    x = ts.add_parser("new"); x.add_argument("title"); x.add_argument("-c", "--code"); x.add_argument("-d", "--description", default="")
+    x.add_argument("--priority", default="medium"); x.add_argument("--agent", default=DEFAULT_AGENT); x.add_argument("--status", default="pending")
+    x.add_argument("--tags", default="")
+    x = ts.add_parser("sub"); x.add_argument("ref"); x.add_argument("title"); x.add_argument("--agent", default=""); x.add_argument("-c", "--code")
+    x = ts.add_parser("status"); x.add_argument("ref"); x.add_argument("status"); x.add_argument("-m", "--message")
+    x = ts.add_parser("delete"); x.add_argument("ref")
+
+    x = sub.add_parser("plan"); x.add_argument("ref"); x.add_argument("-f", "--file"); x.add_argument("-m", "--message")
+    x.add_argument("--agent", default=DEFAULT_AGENT)
+    x = sub.add_parser("log"); x.add_argument("ref"); x.add_argument("message"); x.add_argument("--level", default="info")
+    x.add_argument("--kind", default="log"); x.add_argument("--agent", default=DEFAULT_AGENT)
+    x = sub.add_parser("test"); x.add_argument("ref"); x.add_argument("status", choices=["passed", "failed", "error", "skipped"])
+    x.add_argument("--suite", default=""); x.add_argument("--cmd", dest="command", default=""); x.add_argument("--passed", type=int, default=0)
+    x.add_argument("--failed", type=int, default=0); x.add_argument("--skipped", type=int, default=0)
+    x.add_argument("--duration-ms", type=int); x.add_argument("--output-file"); x.add_argument("--agent", default=DEFAULT_AGENT)
+    x = sub.add_parser("claim"); x.add_argument("ref"); x.add_argument("agent", nargs="?", default=DEFAULT_AGENT)
+    x = sub.add_parser("handoff"); x.add_argument("ref"); x.add_argument("from_agent"); x.add_argument("to_agent"); x.add_argument("summary")
+    x.add_argument("--files", default=""); x.add_argument("--status"); x.add_argument("--no-notify", action="store_true")
+
+    x = sub.add_parser("inbox"); x.add_argument("--all", action="store_true", help="incluye los ya leídos")
+    x.add_argument("--keep", action="store_true", help="no marcar como leídos")
+    x.add_argument("--hook", action="store_true", help="modo hook de Claude Code: silencioso, rápido, salida JSON")
+    x = sub.add_parser("reply"); x.add_argument("msg_id", type=int); x.add_argument("text")
+    x = sub.add_parser("ask"); x.add_argument("ref"); x.add_argument("text")
+
+    ar = sub.add_parser("artifact"); ars = ar.add_subparsers(dest="action", required=True)
+    x = ars.add_parser("save"); x.add_argument("-t", "--title", required=True); x.add_argument("-f", "--file")
+    x.add_argument("--type", default="documento"); x.add_argument("--tags", default=""); x.add_argument("--name")
+    x.add_argument("--general", action="store_true", help="sin proyecto (carpeta ~/.ai-orchestrator/artifacts)")
+    x.add_argument("--overwrite", action="store_true")
+    x = ars.add_parser("list"); x.add_argument("--all", action="store_true")
+    x = ars.add_parser("export"); x.add_argument("name"); x.add_argument("--format", choices=["pdf", "docx", "md"], default="pdf")
+    x.add_argument("--general", action="store_true")
+
+    g = sub.add_parser("graph"); gs = g.add_subparsers(dest="action", required=True)
+    x = gs.add_parser("sync")
+    x = gs.add_parser("show")
+    x = gs.add_parser("node"); x.add_argument("label"); x.add_argument("--id"); x.add_argument("-d", "--description", default="")
+    x.add_argument("--status", default="planned"); x.add_argument("--tags", default="")
+    x = gs.add_parser("edge"); x.add_argument("source"); x.add_argument("target"); x.add_argument("type")
+    x.add_argument("--label", default=""); x.add_argument("-d", "--description", default="")
+
+    a = ap.parse_args()
+    J = a.json
+
+    if a.cmd == "status":
+        st = call("GET", "/api/actions/workflow-status")
+        if J:
+            return out(st)
+        print(f"Tareas activas: {len(st['active_tasks'])}")
+        for t in st["active_tasks"][:20]:
+            print(f"  [{t['status']:<11}] {t['project_id']:<10} {t['code'] or '#'+str(t['id']):<10} {t['agent'] or '-':<12} {t['title'][:70]}")
+        if st["last_handoff"]:
+            h = st["last_handoff"]; print(f"Último relevo: {h['created_at']} {h['message'][:100]}")
+        unread = call("GET", "/api/inbox?" + urllib.parse.urlencode({"agent": DEFAULT_AGENT, "unread": "true"}))
+        if unread:
+            print(f"📬 {len(unread)} mensaje(s) del usuario para {DEFAULT_AGENT}: léelos con `orch inbox`")
+        return
+    if a.cmd == "projects":
+        ps = call("GET", "/api/projects")
+        if J:
+            return out(ps)
+        for p in ps:
+            print(f"{p['id']:<12} {p['path']}")
+        return
+    if a.cmd == "map":
+        return out(call("POST", "/api/actions/project-map", {"project_id": detect_project(a.project)}))
+    if a.cmd == "tasks":
+        q = {"status": a.status, "limit": 500}
+        if not a.all:
+            q["project_id"] = detect_project(a.project)
+        ts_ = call("GET", "/api/tasks?" + urllib.parse.urlencode({k: v for k, v in q.items() if v}))
+        if J:
+            return out(ts_)
+        for t in ts_:
+            print(f"{t['id']:>5} {t['status']:<11} {t['code'] or '-':<10} {t['subtask_done']}/{t['subtask_total']:<3} {t['agent'] or '-':<12} {t['title'][:70]}")
+        return
+
+    project = a.project
+    if a.cmd == "task":
+        if a.action == "new":
+            body = {"project_id": detect_project(project), "title": a.title, "code": a.code, "description": a.description,
+                    "priority": a.priority, "agent": a.agent, "status": a.status,
+                    "tags": [x for x in a.tags.split(",") if x]}
+            r = call("POST", "/api/tasks", body)
+            return out(r, None if J else f"✓ tarea {r['id']} {r['code'] or ''} creada")
+        tid = task_id(a.ref, project)
+        if a.action == "show":
+            return out(call("GET", f"/api/tasks/{tid}"))
+        if a.action == "sub":
+            r = call("POST", f"/api/tasks/{tid}/subtasks", {"title": a.title, "agent": a.agent, "code": a.code})
+            return out(r, None if J else f"✓ subtarea {r['id']} creada")
+        if a.action == "status":
+            r = call("PATCH", f"/api/tasks/{tid}", {"status": a.status, "note": a.message})
+            return out(r, None if J else f"✓ {r['code'] or r['id']} → {r['status']}")
+        if a.action == "delete":
+            return out(call("DELETE", f"/api/tasks/{tid}"))
+    if a.cmd == "plan":
+        text = open(a.file, encoding="utf-8").read() if a.file else (a.message or sys.stdin.read())
+        r = call("POST", f"/api/tasks/{task_id(a.ref, project)}/plan", {"plan": text, "agent": a.agent})
+        if not J and r.get("review_state") == "pending_review":
+            print("⏸  Plan registrado: espera la aprobación del usuario. No implementes hasta que `orch inbox` muestre «APROBADO».")
+            return
+        return out(r, None if J else f"✓ plan registrado ({r['status']})")
+    if a.cmd == "log":
+        r = call("POST", f"/api/tasks/{task_id(a.ref, project)}/logs",
+                 {"message": a.message, "level": a.level, "kind": a.kind, "agent": a.agent})
+        return out(r, None if J else "✓ log")
+    if a.cmd == "test":
+        output = open(a.output_file, encoding="utf-8", errors="replace").read() if a.output_file else ""
+        r = call("POST", f"/api/tasks/{task_id(a.ref, project)}/tests",
+                 {"status": a.status, "suite": a.suite, "command": a.command, "passed": a.passed, "failed": a.failed,
+                  "skipped": a.skipped, "duration_ms": a.duration_ms, "output": output, "agent": a.agent})
+        return out(r, None if J else f"✓ test {r['status']} registrado")
+    if a.cmd == "claim":
+        r = call("POST", "/api/actions/claim", {"task_id": task_id(a.ref, project), "agent": a.agent})
+        return out(r, None if J else f"✓ {a.agent} toma {r['code'] or r['id']}")
+    if a.cmd == "handoff":
+        r = call("POST", "/api/actions/handoff", {
+            "task_id": task_id(a.ref, project), "from_agent": a.from_agent, "to_agent": a.to_agent, "summary": a.summary,
+            "files": [f for f in a.files.split(",") if f], "status": a.status, "notify": not a.no_notify})
+        return out(r, None if J else f"✓ relevo {a.from_agent} → {a.to_agent}")
+    if a.cmd == "inbox":
+        q = {"agent": DEFAULT_AGENT, "unread": "false" if a.all else "true", "limit": 50}
+        msgs = call("GET", "/api/inbox?" + urllib.parse.urlencode(q))
+        if J:
+            return out(msgs)
+        if not msgs:
+            print(f"✓ Sin mensajes nuevos para {DEFAULT_AGENT}")
+            return
+        kinds = KINDS
+        for m in reversed(msgs):
+            ref = f" · {m['task_code'] or '#' + str(m['task_id'])} {m['task_title'] or ''}" if m["task_id"] else ""
+            print(f"\n[{m['id']}] {kinds.get(m['kind'], m['kind'])} de {m['sender']}{ref} · {m['created_at'][:16].replace('T', ' ')}")
+            print("    " + m["body"].replace("\n", "\n    "))
+        if not a.keep and not a.all:
+            call("POST", "/api/inbox/read", {"reader": DEFAULT_AGENT, "ids": [m["id"] for m in msgs]})
+            print(f"\n✓ {len(msgs)} mensaje(s) marcados como leídos · responde con: orch reply <id> \"…\"")
+        return
+    if a.cmd == "reply":
+        orig = [m for m in call("GET", f"/api/inbox?agent={urllib.parse.quote(DEFAULT_AGENT)}&unread=false&limit=200") if m["id"] == a.msg_id]
+        msg_task = orig[0]["task_id"] if orig else None
+        r = call("POST", "/api/messages", {"body": a.text, "sender": DEFAULT_AGENT, "recipient": "Usuario", "task_id": msg_task,
+                                           "reply_to": a.msg_id, "kind": "answer"})
+        return out(r, None if J else f"✓ respuesta enviada al usuario (mensaje {r['id']})")
+    if a.cmd == "ask":
+        r = call("POST", "/api/messages", {"body": a.text, "sender": DEFAULT_AGENT, "recipient": "Usuario",
+                                           "task_id": task_id(a.ref, project), "kind": "question"})
+        return out(r, None if J else "✓ pregunta enviada al usuario (aparece en su Dashboard)")
+    if a.cmd == "artifact":
+        if a.action == "save":
+            content = open(a.file, encoding="utf-8").read() if a.file else sys.stdin.read()
+            pid = "general" if a.general else detect_project(project)
+            r = call("POST", "/api/artifacts", {"project_id": pid, "title": a.title, "content": content, "type": a.type,
+                                                 "tags": [t for t in a.tags.split(",") if t], "author": DEFAULT_AGENT,
+                                                 "name": a.name, "overwrite": a.overwrite})
+            return out(r, None if J else f"✓ artefacto {r['project_id']}/{r['name']} → {r['path']}")
+        if a.action == "list":
+            q = "" if a.all else f"?project_id={detect_project(project)}"
+            items = call("GET", "/api/artifacts" + q)
+            if J:
+                return out(items)
+            for m in items:
+                print(f"{m['project_id']:<12} {m['type']:<12} {m['updated'][:16]}  {m['name']:<40} {m['title'][:50]}")
+            return
+        if a.action == "export":
+            pid = "general" if a.general else detect_project(project)
+            r = call("POST", f"/api/artifacts/{pid}/{urllib.parse.quote(a.name)}/export", {"format": a.format})
+            return out(r, None if J else f"✓ {r['format']} → {r['path']}")
+    if a.cmd == "graph":
+        if a.action == "sync":
+            return out(call("POST", "/api/graph/sync", {"project_id": project}))
+        if a.action == "show":
+            q = f"?project_id={project}" if project else ""
+            return out(call("GET", "/api/graph" + q)["stats"])
+        if a.action == "node":
+            r = call("POST", "/api/graph/nodes", {"id": a.id, "type": "use_case", "project_id": detect_project(project),
+                                                   "label": a.label, "description": a.description, "status": a.status,
+                                                   "tags": [x for x in a.tags.split(",") if x]})
+            return out(r, None if J else f"✓ nodo {r['id']}")
+        if a.action == "edge":
+            r = call("POST", "/api/graph/edges", {"source": a.source, "target": a.target, "type": a.type,
+                                                   "relation_label": a.label, "description": a.description})
+            return out(r, None if J else f"✓ arista {r['source']} -[{r['type']}]-> {r['target']}")
+
+
+if __name__ == "__main__":
+    main()
