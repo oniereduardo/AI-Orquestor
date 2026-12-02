@@ -1,0 +1,22 @@
+# Dependencias y artefactos de compilación
+backend/.venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+
+# Datos del usuario: nunca en el repositorio (viven en ~/.ai-orchestrator)
+config.json
+*.db
+*.db-wal
+*.db-shm
+logs/
+backups/
+artifacts/
+projects/
+
+# Sistema y editores
+.DS_Store
+.idea/
+.vscode/

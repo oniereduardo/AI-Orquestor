@@ -1,0 +1,73 @@
+# AI Orchestrator (local)
+
+Configuración global del orquestador multi-agente (Claude Code · Antigravity · OpenCode) para todos los proyectos del equipo,
+con API local y dashboard. Sin login: solo escucha en `127.0.0.1`. Las escrituras llevan `X-Orchestrator-Client` y el token
+Bearer de `config.json` (el panel y `orch` lo gestionan solos).
+
+```bash
+~/.ai-orchestrator/start.sh   # API http://localhost:8000 (docs en /docs) + dashboard http://localhost:5173
+~/.ai-orchestrator/stop.sh
+~/.ai-orchestrator/bin/orch-open [carpeta] [--view tasks]  # arranca si hace falta y abre el panel filtrado
+./orquestador.sh                   # desde cualquier repo: lo mismo, con el proyecto de ese repo
+~/.ai-orchestrator/bin/orch status
+~/.ai-orchestrator/bin/orch-test   # pruebas automáticas (backend + frontend) sobre una copia temporal
+```
+
+Reglas para agentes: [ORCHESTRATOR.md](ORCHESTRATOR.md) y [core-rules/00-orchestrator-protocol.md](core-rules/00-orchestrator-protocol.md).
+
+## API
+| Grupo | Endpoints |
+| :--- | :--- |
+| Proyectos | `GET/POST /api/projects` · `GET/PATCH/DELETE /api/projects/{id}` |
+| Tareas | `GET/POST /api/tasks` · `GET /api/tasks/next-code?project_id=` · `GET/PATCH/DELETE /api/tasks/{id}` · `GET /api/tasks/by-code/{project}/{code}` · `POST /api/tasks/{id}/review` · `POST /api/tasks/{id}/subtasks` · `POST /api/tasks/{id}/plan` · `GET/POST /api/tasks/{id}/logs` · `POST /api/tasks/{id}/tests` |
+| Actividad | `GET /api/logs` · `GET /api/stats` · `GET /api/events` (SSE) |
+| Docs | `GET /api/docs` · `GET/PUT/DELETE /api/docs/file?path=` |
+| Skills | `GET /api/skills` · `GET /api/skills/detail?id=` |
+| MCPs | `GET/POST /api/mcps` · `GET/PATCH/PUT/DELETE /api/mcps/{id}` · `POST /api/mcps/{id}/run` (copia previa en `mcps.json.bak`; los scripts externos no cambian de comando desde el panel) |
+| Mensajes | `POST /api/messages` · `GET /api/messages?agent=` · `GET /api/inbox?agent=` · `POST /api/inbox/read` · `GET/PATCH /api/agents` |
+| Repositorio | `GET /api/repo/{proyecto}` (git local) · `POST /api/repo/{proyecto}/fetch` · `GET /api/repo/{proyecto}/gitlab` · `GET /api/repo/{proyecto}/github` · `GET /api/repo/{proyecto}/hosting` (elige GitLab o GitHub según el remoto) |
+| Búsqueda | `GET /api/search?q=&project_id=` (tareas, planes, mensajes, guías, habilidades y artefactos; sin tildes ni mayúsculas) |
+| Basecamp | `GET /api/basecamp/status` · `PATCH /api/basecamp/config` · `POST /api/basecamp/draft` · `POST /api/basecamp/run` (publicar exige `confirm: true`) |
+| Acciones | `GET /api/actions` · `GET /api/actions/workflow-status` · `POST /api/actions/{claim,handoff,project-map,sync-swagger,import-workflow,monthly-report,migrate,notify,selftest}` · `GET /api/actions/cleanup-plan` |
+| Ajustes | `GET/PATCH /api/settings` · `POST /api/settings/token` |
+| Onboarding | `POST /api/onboarding/scan` · `POST /api/onboarding/register` · `GET /api/onboarding/rule-packs` · `POST /api/onboarding/rule-packs/apply` (paquetes neutro, Flutter, web y Python; nunca sobrescribe) |
+| Agentes | `GET/POST /api/agents/config` · `PUT/DELETE /api/agents/config/{nombre}` · `GET/POST /api/agents/config/{nombre}/hook` (vista previa · instalar o retirar la entrega automática, con copia `.orch-bak`) |
+| Acciones propias | `GET/POST /api/custom-actions` · `PUT/DELETE /api/custom-actions/{id}` · `POST /api/custom-actions/{id}/run` (un ejecutable sin shell; `external` exige confirmación) |
+| Integraciones | `GET /api/integrations` · `PUT/DELETE /api/integrations/{gitlab,github,basecamp}` · `POST /api/integrations/{id}/test` (Jira: próximamente; claves en el llavero) |
+| Sistema | `GET /api/system` (avisos, credenciales, PDF, git, Node y entrega automática de cada agente) |
+| Ejemplos | `POST/DELETE /api/actions/seed-examples` |
+| Artefactos | `GET/POST /api/artifacts` · `GET/PUT/DELETE /api/artifacts/{proyecto}/{nombre}` · `POST …/export` (pdf · docx · md → ~/Downloads) |
+| Grafo | `GET /api/graph?project_id=` · `POST /api/graph/sync` · `POST /api/graph/nodes` · `PATCH/DELETE /api/graph/nodes/{id}` · `POST /api/graph/edges` · `DELETE /api/graph/edges/{id}` |
+
+## Migración
+`bin/migrate_workspace.py` copia (no borra) reglas, skills, contexto y scripts de cada repo y deja en
+`projects/migration_manifest.json` la lista de archivos que pueden retirarse de los repos (`GET /api/actions/cleanup-plan`).
+Los secretos (`opencode.json`, `*.env`, `~/.gemini/config/mcp_config.json`) nunca se copian.
+
+## Mensajes a los agentes
+Los tres agentes reciben automáticamente los mensajes del panel en proyectos registrados (máx. 2 s, en silencio si no hay nada):
+- **Claude Code:** hooks `SessionStart` y `UserPromptSubmit` en `~/.claude/settings.json` (`orch inbox --hook`).
+- **Antigravity:** hooks `SessionStart` y `PreInvocation` en `~/.gemini/config/hooks.json` (`orch inbox --hook=antigravity`).
+- **OpenCode:** plugin `~/.config/opencode/plugins/orch-inbox.js` con el hook `experimental.chat.system.transform` (`orch inbox --hook=plain`).
+
+## Pruebas
+`bin/orch-test` (o Acciones › selftest) ejecuta `backend/tests` con pytest sobre un `ORCH_ROOT` temporal con dos repos git
+de juguete —nunca toca la base de datos, `config.json`, el registro MCP ni los artefactos reales— y `frontend/tests` con
+`node --test`. Dependencias de desarrollo: `backend/requirements-dev.txt`.
+
+## Secretos
+Los tokens de integraciones se guardan en el almacén del sistema (llavero de macOS, Secret Service en Linux,
+Administrador de credenciales en Windows) mediante `keyring`. Si no hay almacén, o con `ORCH_SECRETS=file`, van a
+`config.json` (600). Al arrancar se migran los que hubiera en `config.json`.
+
+## Red de casos de uso: analizadores
+Cada proyecto tiene un analizador (`projects.analyzer`): `auto` (el de mayor prioridad que encaje con sus archivos),
+`manual` (sin análisis) o el id de uno concreto. Incluidos: Flutter, JS/TS, Python (en código) y 17 presets declarativos en
+`backend/app/analyzers/*.json`: **Spring Boot** (Java/Kotlin: paquetes bajo `@SpringBootApplication`, etiquetas controller,
+service, repository, entity, config, security… y número de endpoints), Android, Laravel, Rails, Django, .NET, Go, Rust,
+Elixir, Scala, Java/Kotlin genérico, Swift, PHP, Ruby, monorepos JS, Dart y C/C++.
+
+Para añadir un lenguaje sin programar, crea `~/.ai-orchestrator/analyzers/<id>.json` (o usa Ajustes › Analizadores, que
+permite probarlo contra un proyecto antes de guardar). Un archivo con el mismo id que un preset lo sustituye. Formato
+documentado en `backend/app/services/analyzers.py`. API: `GET/POST /api/analyzers` · `GET/PUT/DELETE /api/analyzers/{id}` ·
+`POST /api/analyzers/test`.
