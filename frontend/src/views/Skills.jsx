@@ -35,7 +35,7 @@ export default function Skills({ arg, go, setCrumb }) {
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', height: 34, borderRadius: 8, border: '1px solid var(--line)', background: 'var(--card)', flex: '1 1 260px', maxWidth: 380 }}>
           <Icon name="search" size={14} stroke={2} style={{ color: 'var(--muted)' }} />
           <span className="sr-only">{L('Buscar skills', 'Search skills')}</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Buscar por nombre, trigger o ruta…', 'Search by name, trigger, or path…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', height: '100%' }} />
+          <input className="bare-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Buscar por nombre, trigger o ruta…', 'Search by name, trigger, or path…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', height: '100%' }} />
         </label>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {CATS.map(([id, esL, enL]) => <button key={id} className={`pill ${cat === id ? 'on' : ''}`} onClick={() => setCat(id)} style={{ padding: '5px 11px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 12 }}>{en ? enL : esL}</button>)}

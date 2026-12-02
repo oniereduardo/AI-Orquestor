@@ -106,7 +106,7 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', height: 32, borderRadius: 8, border: '1px solid var(--line)', background: 'var(--card)', flex: 1, minWidth: 0 }}>
               <Icon name="search" size={14} stroke={2} style={{ color: 'var(--muted)', flex: 'none' }} />
               <span className="sr-only">{L('Buscar artefactos', 'Search artifacts')}</span>
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Buscar por título, tarea o ruta…', 'Search by title, task, or path…')} style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', height: '100%' }} />
+              <input className="bare-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Buscar por título, tarea o ruta…', 'Search by title, task, or path…')} style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', height: '100%' }} />
             </label>
             <button className="btnp" onClick={() => setEditor({})} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 12px', height: 32, borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12, flex: 'none', whiteSpace: 'nowrap' }}><Icon name="plus" size={12} stroke={2.2} />{L('Nuevo', 'New')}</button>
           </div>

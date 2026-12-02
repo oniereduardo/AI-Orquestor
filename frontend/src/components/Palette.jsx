@@ -116,20 +116,35 @@ export default function Palette({ onClose, go, byId }) {
   }, [all, q, deep, byId, go, KIND])
   const cur = Math.min(idx, Math.max(0, res.length - 1))
   const pick = (it) => { it.go(); requestClose() }
+  const listRef = useRef(null)
   const itemRefs = useRef({})
   const [hl, setHl] = useState(null)
-  useEffect(() => {
+
+  const syncHl = useCallback(() => {
     const el = itemRefs.current[cur]
-    if (el) {
+    const list = listRef.current
+    if (el && list) {
       el.scrollIntoView({ block: 'nearest' })
-      setHl({ y: el.offsetTop, h: el.offsetHeight })
+      let y = 0
+      let node = el
+      while (node && node !== list) {
+        y += node.offsetTop
+        node = node.offsetParent
+      }
+      setHl({ y, h: el.offsetHeight })
     } else {
       setHl(null)
     }
-  }, [cur, res.length])
+  }, [cur])
+
+  useEffect(() => {
+    syncHl()
+    const raf = requestAnimationFrame(syncHl)
+    return () => cancelAnimationFrame(raf)
+  }, [syncHl, res.length, q, deep])
 
   const onKey = (e) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(res.length - 1, i + 1)) }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(Math.max(0, res.length - 1), i + 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(0, i - 1)) }
     else if (e.key === 'Enter') { e.preventDefault(); if (res[cur]) pick(res[cur]) }
     else if (e.key === 'Escape') { e.stopPropagation(); requestClose() }
@@ -137,15 +152,15 @@ export default function Palette({ onClose, go, byId }) {
 
   return (
     <div className="modal-backdrop" data-state={state} onClick={requestClose} style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.5)', zIndex: 60, display: 'flex', justifyContent: 'center', padding: '12vh 16px 16px' }}>
-      <div className="modal-panel glass-strong" data-state={state} role="dialog" aria-modal="true" aria-label="Command palette" onClick={(e) => e.stopPropagation()} style={{ width: 'min(760px, 100%)', height: 'fit-content', maxHeight: '76vh', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <div className="modal-panel glass-strong" data-state={state} role="dialog" aria-modal="true" aria-label="Command palette" onKeyDown={onKey} onClick={(e) => e.stopPropagation()} style={{ width: 'min(760px, 100%)', height: 'fit-content', maxHeight: '76vh', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px', height: 52, borderBottom: '1px solid var(--line)' }}>
           <Icon name="search" size={17} stroke={2} style={{ color: 'var(--muted)' }} />
           <span className="sr-only">{L('Buscar', 'Search')}</span>
-          <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setIdx(0) }} onKeyDown={onKey} placeholder={L('Buscar en tareas, planes, mensajes, guías y artefactos…', 'Search tasks, plans, messages, guides, and artifacts…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', fontSize: 15, height: '100%' }} />
+          <input ref={input} className="bare-input" value={q} onChange={(e) => { setQ(e.target.value); setIdx(0) }} placeholder={L('Buscar en tareas, planes, mensajes, guías y artefactos…', 'Search tasks, plans, messages, guides, and artifacts…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', fontSize: 15, height: '100%' }} />
           <span className="mono" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)', color: 'var(--muted)' }}>esc</span>
         </label>
-        <div className={`menu-list ${hl ? 'has-hl' : ''}`} style={{ overflowY: 'auto', padding: 6 }}>
-          {hl && res.length > 0 && <span className="menu-hl glass-pill" aria-hidden="true" style={{ height: hl.h, transform: `translate3d(0, ${hl.y}px, 0)` }} />}
+        <div ref={listRef} className={`menu-list ${hl ? 'has-hl' : ''}`} style={{ overflowY: 'auto', padding: 6 }}>
+          {hl && res.length > 0 && <span className="menu-hl glass-pill pal-hl" aria-hidden="true" style={{ height: hl.h, transform: `translate3d(0, ${hl.y}px, 0)` }} />}
           {!all && Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ height: 30, margin: 4 }} />)}
           {res.map((p, i) => (
             <div key={i}>

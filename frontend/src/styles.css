@@ -38,6 +38,19 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
   border-color: var(--acc) !important;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 26%, transparent);
 }
+/* Inputs embebidos en barras de búsqueda o contenedores compuestos: nunca dibujan borde/halo interior. */
+.orch .bare-input:focus-visible,
+.orch .bare-input:focus,
+.orch input[style*="border: 0"]:focus-visible,
+.orch input[style*="border: 0"]:focus,
+.orch textarea[style*="border: 0"]:focus-visible,
+.orch textarea[style*="border: 0"]:focus,
+.orch select[style*="border: 0"]:focus-visible,
+.orch select[style*="border: 0"]:focus {
+  outline: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
 .orch a { color: var(--acc); }
 .orch * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .sr-only { position: absolute; left: -9999px; }
@@ -491,11 +504,31 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 }
 .menu-list { position: relative; isolation: isolate; }
 .menu-list > .menu-hl {
-  position: absolute; left: 6px; right: 6px; top: 0; border-radius: 7px; pointer-events: none; z-index: 0;
+  position: absolute; left: 6px; right: 6px; top: 0; border-radius: 8px; pointer-events: none; z-index: 0;
   transition: transform var(--dur) var(--ease-spring), height var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+  will-change: transform;
+}
+.menu-list > .menu-hl.pal-hl {
+  background:
+    linear-gradient(180deg, rgba(147,147,248,.22), rgba(124,124,240,.11)),
+    color-mix(in srgb, var(--acc) 16%, transparent);
+  box-shadow:
+    inset 3px 0 0 var(--acc),
+    inset 0 1px 0 rgba(255,255,255,.18),
+    inset 0 0 0 1px rgba(147,147,248,.34),
+    0 4px 14px rgba(0,0,0,.22);
+}
+.orch.light .menu-list > .menu-hl.pal-hl {
+  background:
+    linear-gradient(180deg, rgba(91,91,214,.16), rgba(91,91,214,.08));
+  box-shadow:
+    inset 3px 0 0 var(--acc),
+    inset 0 1px 0 rgba(255,255,255,.9),
+    inset 0 0 0 1px rgba(91,91,214,.28),
+    0 4px 12px rgba(20,23,28,.08);
 }
 .menu-list > button, .menu-list > div { position: relative; z-index: 1; }
-.menu-list.has-hl .pal.on, .menu-list.has-hl .nav.on { background: transparent !important; box-shadow: none !important; }
+.menu-list.has-hl .pal.on, .menu-list.has-hl .nav.on { background: transparent !important; box-shadow: none !important; color: var(--fg) !important; }
 
 /* Disparador de vidrio para todos los <select> nativos y campos de fecha/hora (.glass-field).
    Preparado también para futuros input[type="date"|"time"|"datetime-local"|"month"]. */

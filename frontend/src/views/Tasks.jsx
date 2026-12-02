@@ -164,7 +164,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
           <label style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '0 9px', height: 30, borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)', flex: '1 1 200px', maxWidth: 280 }}>
             <Icon name="search" size={13} stroke={2} style={{ color: 'var(--muted)' }} />
             <span className="sr-only">{L('Buscar tareas', 'Search tasks')}</span>
-            <input value={filters.q} onChange={setFilter('q')} placeholder={L('Buscar por texto o código…', 'Search by text or code…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', fontSize: 12 }} />
+            <input className="bare-input" value={filters.q} onChange={setFilter('q')} placeholder={L('Buscar por texto o código…', 'Search by text or code…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', fontSize: 12 }} />
           </label>
           <select aria-label={L('Filtrar por agente', 'Filter by agent')} value={filters.agent} onChange={setFilter('agent')} style={selStyle}>
             <option value="">{L('Todos los agentes', 'All agents')}</option>
