@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import events, settings
-from .config import APP_ROOT, CORS_ORIGINS, DB_PATH, ORCH_ROOT
+from .config import APP_ROOT, CORS_ORIGINS, DB_PATH, ORCH_ROOT, app_version
 from .db import init_db, now
 from .routers import actions, agents, artifacts, backup, dashboard, docs, graph, mcps, onboarding, projects, repo, skills, tasks, basecamp, search, trash, system, custom_actions, integrations, analyzers
 from .routers import settings as settings_router
@@ -31,7 +31,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="AI Orchestrator", version="1.0.0", lifespan=lifespan,
+app = FastAPI(title="AI Orchestrator", version=app_version(), lifespan=lifespan,
               description="Estado, reglas, skills, MCPs y grafo de conocimiento del orquestador multi-agente.")
 # El orden importa: CORS (último añadido = más externo) responde los preflight; luego el filtro local.
 app.add_middleware(LocalOnlyMiddleware)
@@ -46,8 +46,7 @@ for r in (projects, tasks, docs, skills, mcps, actions, graph, settings_router, 
 
 @app.get("/api/health", tags=["meta"])
 def health():
-    version = (APP_ROOT / "VERSION").read_text().strip() if (APP_ROOT / "VERSION").exists() else "?"
-    return {"status": "ok", "version": version, "at": now(), "root": str(ORCH_ROOT), "app": str(APP_ROOT), "db": str(DB_PATH)}
+    return {"status": "ok", "version": app_version(), "at": now(), "root": str(ORCH_ROOT), "app": str(APP_ROOT), "db": str(DB_PATH)}
 
 
 @app.get("/api/events", tags=["meta"])

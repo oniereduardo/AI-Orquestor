@@ -43,6 +43,8 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
   const [agentModal, setAgentModal] = useState(null)
   const [hookModal, setHookModal] = useState(null)
   const [modifiedFiles, setModifiedFiles] = useState([])
+  const [autostart, setAutostart] = useState(null)
+  const [autoBusy, setAutoBusy] = useState(false)
 
   const [integrations, setIntegrations] = useState([])
   const [connModal, setConnModal] = useState(null)
@@ -56,6 +58,19 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
   const [rulesSummary, setRulesSummary] = useState({ pack: '', created: 0, skipped: 0 })
 
   const stepNames = (lang === 'en' || en) ? STEP_NAMES_EN : STEP_NAMES_ES
+
+  useEffect(() => {
+    if (step !== 5 || autostart) return
+    api.get('/api/system/autostart').then(setAutostart).catch(() => setAutostart({ supported: false }))
+  }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggleAutostart = async () => {
+    if (!autostart?.supported || autoBusy) return
+    setAutoBusy(true)
+    try {
+      setAutostart(await api.post('/api/system/autostart', { enabled: !autostart.enabled, confirm: true }))
+    } catch (e) { toast(L('No se pudo cambiar', 'Could not update'), e.message, true) } finally { setAutoBusy(false) }
+  }
   const { list: analyzerList, labels: apiLabels } = useAnalyzers()
   const analyzerLabels = { ...apiLabels, manual: L('ninguno', 'none') }
 
@@ -452,7 +467,7 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
                   [L('Agentes', 'Agents'), agentsCfg.length ? agentsCfg.map((a) => a.name).join(', ') : L('ninguno (puedes añadirlos luego)', 'none (you can add them later)')],
                   [L('Integraciones', 'Integrations'), configuredIntegrations.length ? configuredIntegrations.map((i) => i.name).join(', ') : L('ninguna', 'none')],
                   [L('Reglas', 'Rules'), rulesSummary.pack || L('ninguna', 'none')],
-                  [L('Archivos modificados (.orch-bak)', 'Modified config files (.orch-bak)'), modifiedFiles.length ? modifiedFiles.join(', ') : L('ninguno', 'none')],
+                  [L('Agentes con archivos modificados (.orch-bak)', 'Agents with modified config files (.orch-bak)'), modifiedFiles.length ? modifiedFiles.join(', ') : L('ninguno', 'none')],
                   [L('Reglas creadas · ya existían', 'Rules created · already existed'), L(`${rulesSummary.created} creadas · ${rulesSummary.skipped} ya existían`, `${rulesSummary.created} created · ${rulesSummary.skipped} already existed`)],
                 ].map(([k, v], i, arr) => (
                   <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 16, padding: '10px 14px', borderBottom: i === arr.length - 1 ? 0 : '1px solid var(--line)', fontSize: 12.5 }}>
@@ -461,6 +476,18 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
                   </div>
                 ))}
               </div>
+
+              {autostart?.supported && (
+                <label style={{ width: '100%', maxWidth: 640, display: 'flex', alignItems: 'flex-start', gap: 10, padding: '11px 14px', border: '1px solid var(--line)', borderRadius: 12, background: 'var(--bg)', cursor: autoBusy ? 'wait' : 'pointer' }}>
+                  <input type="checkbox" checked={!!autostart.enabled} disabled={autoBusy} onChange={toggleAutostart} style={{ accentColor: 'var(--acc)', width: 15, height: 15, marginTop: 2 }} />
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <span style={{ fontWeight: 500, fontSize: 13 }}>{L('Arrancar el orquestador al iniciar sesión (opcional)', 'Start the orchestrator when I log in (optional)')}</span>
+                    <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                      {L('Se crea ', 'Creates ')}<span className="mono">{home(autostart.file)}</span>{L('. Puedes quitarlo en Ajustes › Sistema.', '. You can turn it off in Settings › System.')}
+                    </span>
+                  </span>
+                </label>
+              )}
 
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 }}>
                 <button type="button" className="btnp" onClick={() => finish('dashboard')} style={{ padding: '9px 18px', borderRadius: 8, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500 }}>

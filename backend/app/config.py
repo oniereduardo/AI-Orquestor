@@ -6,6 +6,15 @@ HOME = Path.home()
 # Código del producto (este repositorio) y datos del usuario (config, base de datos, proyectos…) van por separado.
 APP_ROOT = Path(__file__).resolve().parents[2]
 ORCH_ROOT = Path(os.environ.get("ORCH_ROOT", HOME / ".ai-orchestrator")).resolve()
+
+
+def app_version() -> str:
+    """Versión instalada (archivo VERSION del repositorio)."""
+    try:
+        return (APP_ROOT / "VERSION").read_text(encoding="utf-8").strip() or "?"
+    except OSError:
+        return "?"
+
 CORE_RULES_DIR = ORCH_ROOT / "core-rules"
 SKILLS_DIR = ORCH_ROOT / "skills"
 MCPS_DIR = ORCH_ROOT / "mcps"

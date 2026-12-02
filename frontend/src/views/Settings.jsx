@@ -688,7 +688,30 @@ function ReportBasecampSection() {
 function SystemSection() {
   const { en, L } = useT()
   const { data, reload } = useData('/api/system', ['agent', 'settings'])
+  const { data: auto, reload: reloadAuto } = useData('/api/system/autostart', [])
   const [hookModal, setHookModal] = useState(null)
+  const confirm = useConfirm()
+  const toast = useToast()
+
+  const toggleAutostart = async () => {
+    if (!auto?.supported) return
+    const enabling = !auto.enabled
+    const ok = await confirm({
+      always: true, danger: !enabling,
+      ok: enabling ? L('Activar', 'Turn on') : L('Desactivar', 'Turn off'),
+      title: enabling ? L('¿Arrancar el orquestador al iniciar sesión?', 'Start the orchestrator when you log in?') : L('¿Dejar de arrancarlo al iniciar sesión?', 'Stop starting it when you log in?'),
+      detail: enabling
+        ? L(`Se crea este archivo en tu carpeta de usuario: ${home(auto.file)}. Surte efecto la próxima vez que inicies sesión.`, `This file is created in your user folder: ${home(auto.file)}. It takes effect the next time you log in.`)
+        : L(`Se borra ${home(auto.file)}. El orquestador sigue abierto ahora; solo deja de arrancar solo.`, `${home(auto.file)} is deleted. The orchestrator keeps running now; it just will not start by itself.`),
+      prefix: 'POST', command: '/api/system/autostart',
+    })
+    if (!ok) return
+    try {
+      await api.post('/api/system/autostart', { enabled: enabling, confirm: true })
+      toast(enabling ? L('Arranque automático activado', 'Start at login turned on') : L('Arranque automático desactivado', 'Start at login turned off'), home(auto.file))
+      reloadAuto()
+    } catch (e) { toast(L('No se pudo cambiar', 'Could not update'), e.message, true) }
+  }
 
   const storeLabel = en && data?.secrets_store === 'keyring'
     ? (data.os === 'macOS' ? 'macOS Keychain' : data.os === 'Windows' ? 'Windows Credential Manager' : 'System Keyring')
@@ -716,6 +739,24 @@ function SystemSection() {
         {data && (
           <div className="mono" style={{ padding: '10px 18px', borderTop: '1px solid var(--line)', background: 'var(--elev)', fontSize: 11, color: 'var(--muted)' }}>
             {L('Las claves se guardan en:', 'Keys are stored in:')} {storeLabel}
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <CardHead title={L('Arranque y versión', 'Startup and version')}
+          right={data && <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>AI Orchestrator {data.version}</span>} />
+        <CardRow title={L('Arrancar al iniciar sesión', 'Start when I log in')}
+          sub={auto && !auto.supported
+            ? L(`No disponible en ${auto.os}.`, `Not available on ${auto.os}.`)
+            : L('Abre el orquestador en segundo plano cada vez que entras en tu equipo, sin tener que ejecutar start.sh.', 'Opens the orchestrator in the background every time you log in, without running start.sh.')}>
+          <Switch on={!!auto?.enabled} locked={!auto?.supported} label={L('Arrancar al iniciar sesión', 'Start when I log in')} onToggle={toggleAutostart} />
+        </CardRow>
+        {data && (
+          <div className="mono" style={{ padding: '10px 18px', borderTop: '1px solid var(--line)', background: 'var(--elev)', fontSize: 11, color: 'var(--muted)', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+            <span>{L('Programa:', 'Program:')} {home(data.app)}</span>
+            <span>{L('Tus datos:', 'Your data:')} {home(data.root)}</span>
+            <span>{L('Actualizar:', 'Update:')} orch update</span>
           </div>
         )}
       </Card>

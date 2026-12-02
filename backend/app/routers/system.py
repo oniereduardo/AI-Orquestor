@@ -4,8 +4,10 @@ import platform
 import shutil
 import sys
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
+from ..config import APP_ROOT, ORCH_ROOT, app_version
 from ..services import instructions
 from ..services.export import find_chrome
 from .agents import DELIVERY_FILES, _auto_delivery, _instructions, configured
@@ -38,6 +40,7 @@ def system_status():
         "secrets_store": secrets.store(), "secrets_label": creds if secrets.store() == "keyring" else "config.json (este equipo)",
         "os": {"Darwin": "macOS", "Linux": "Linux", "Windows": "Windows"}.get(platform.system(), platform.system()),
         "os_version": platform.release(), "python": sys.version.split()[0],
+        "version": app_version(), "app": str(APP_ROOT), "root": str(ORCH_ROOT),
         "checks": [
             {"id": "notifications", "label": "Avisos del sistema", "ok": bool(notifier), "detail": notifier or
              ("Instala libnotify (notify-send)" if platform.system() == "Linux" else "No disponible")},
@@ -52,3 +55,26 @@ def system_status():
                     "files": [os.path.expanduser(f) for f in DELIVERY_FILES.get(a.get("delivery", ""), [])]}
                    for a in configured()],
     }
+
+
+@router.get("/autostart")
+def get_autostart():
+    from ..services import autostart
+    return autostart.status()
+
+
+class AutostartIn(BaseModel):
+    enabled: bool
+    confirm: bool = False
+
+
+@router.post("/autostart")
+def set_autostart(body: AutostartIn):
+    """Activa o quita el arranque automático al iniciar sesión (escribe un archivo en la carpeta del usuario)."""
+    from ..services import autostart
+    if not body.confirm:
+        raise HTTPException(400, "Cambiar el arranque automático exige confirmación explícita")
+    try:
+        return autostart.enable() if body.enabled else autostart.disable()
+    except ValueError as e:
+        raise HTTPException(400, str(e))
