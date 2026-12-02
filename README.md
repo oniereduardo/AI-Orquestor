@@ -28,7 +28,7 @@ Reglas para agentes: [ORCHESTRATOR.md](ORCHESTRATOR.md) y [core-rules/00-orchest
 | Repositorio | `GET /api/repo/{proyecto}` (git local) · `POST /api/repo/{proyecto}/fetch` · `GET /api/repo/{proyecto}/gitlab` · `GET /api/repo/{proyecto}/github` · `GET /api/repo/{proyecto}/hosting` (elige GitLab o GitHub según el remoto) |
 | Búsqueda | `GET /api/search?q=&project_id=` (tareas, planes, mensajes, guías, habilidades y artefactos; sin tildes ni mayúsculas) |
 | Basecamp | `GET /api/basecamp/status` · `PATCH /api/basecamp/config` · `POST /api/basecamp/draft` · `POST /api/basecamp/run` (publicar exige `confirm: true`) |
-| Acciones | `GET /api/actions` · `GET /api/actions/workflow-status` · `POST /api/actions/{claim,handoff,project-map,sync-swagger,import-workflow,monthly-report,migrate,notify,selftest}` · `GET /api/actions/cleanup-plan` |
+| Acciones | `GET /api/actions` · `GET /api/actions/workflow-status` · `POST /api/actions/{claim,handoff,project-map,monthly-report,notify,selftest}` |
 | Ajustes | `GET/PATCH /api/settings` · `POST /api/settings/token` |
 | Onboarding | `POST /api/onboarding/scan` · `POST /api/onboarding/register` · `GET /api/onboarding/rule-packs` · `POST /api/onboarding/rule-packs/apply` (paquetes neutro, Flutter, web y Python; nunca sobrescribe) |
 | Agentes | `GET/POST /api/agents/config` · `PUT/DELETE /api/agents/config/{nombre}` · `GET/POST /api/agents/config/{nombre}/hook` (vista previa · instalar o retirar la entrega automática, con copia `.orch-bak`) |
@@ -39,10 +39,11 @@ Reglas para agentes: [ORCHESTRATOR.md](ORCHESTRATOR.md) y [core-rules/00-orchest
 | Artefactos | `GET/POST /api/artifacts` · `GET/PUT/DELETE /api/artifacts/{proyecto}/{nombre}` · `POST …/export` (pdf · docx · md → ~/Downloads) |
 | Grafo | `GET /api/graph?project_id=` · `POST /api/graph/sync` · `POST /api/graph/nodes` · `PATCH/DELETE /api/graph/nodes/{id}` · `POST /api/graph/edges` · `DELETE /api/graph/edges/{id}` |
 
-## Migración
-`bin/migrate_workspace.py` copia (no borra) reglas, skills, contexto y scripts de cada repo y deja en
-`projects/migration_manifest.json` la lista de archivos que pueden retirarse de los repos (`GET /api/actions/cleanup-plan`).
-Los secretos (`opencode.json`, `*.env`, `~/.gemini/config/mcp_config.json`) nunca se copian.
+## Contenido inicial
+Al arrancar por primera vez, el backend crea en la carpeta de datos lo que falte a partir de `defaults/`: el protocolo y las
+notas de cada herramienta (`core-rules/`), 11 habilidades (`skills/`), `ORCHESTRATOR.md` y un registro MCP vacío. Nunca
+sobrescribe nada que ya exista. Las habilidades de terceros incluidas se distribuyen con licencia MIT: ver
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Mensajes a los agentes
 Los tres agentes reciben automáticamente los mensajes del panel en proyectos registrados (máx. 2 s, en silencio si no hay nada):
