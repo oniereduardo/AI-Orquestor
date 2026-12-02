@@ -20,25 +20,26 @@ SAFE = {"GET", "HEAD", "OPTIONS"}
 OPEN_PATHS = {"/api/health"}
 
 
-def _deny(status: int, detail: str) -> JSONResponse:
-    return JSONResponse({"detail": detail}, status_code=status)
+def _deny(status: int, detail: str, request=None) -> JSONResponse:
+    from .errors_i18n import localize
+    return JSONResponse({"detail": localize(detail, request.headers) if request is not None else detail}, status_code=status)
 
 
 class LocalOnlyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         host = request.headers.get("host", "")
         if host and not LOCAL.match(host):
-            return _deny(403, f"Host no local rechazado: {host}")
+            return _deny(403, f"Host no local rechazado: {host}", request)
         origin = request.headers.get("origin")
         if origin and origin != "null" and not LOCAL_ORIGIN.match(origin):
-            return _deny(403, f"Origen no permitido: {origin}")
+            return _deny(403, f"Origen no permitido: {origin}", request)
         if request.method not in SAFE and request.url.path.startswith("/api/") and request.url.path not in OPEN_PATHS:
             if not request.headers.get("x-orchestrator-client"):
-                return _deny(403, "Falta la cabecera X-Orchestrator-Client")
+                return _deny(403, "Falta la cabecera X-Orchestrator-Client", request)
             auth = request.headers.get("authorization", "")
             token = settings.load()["token"]
             if not secrets.compare_digest(auth, f"Bearer {token}"):
-                return _deny(401, "Token inválido o ausente (Authorization: Bearer …). Ver ~/.ai-orchestrator/config.json")
+                return _deny(401, "Token inválido o ausente (Authorization: Bearer …). Ver ~/.ai-orchestrator/config.json", request)
         agent = request.headers.get("x-orchestrator-agent")
         if agent:
             first = agent not in settings.agents_seen

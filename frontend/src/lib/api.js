@@ -18,7 +18,7 @@ export function setBaseUrl(url) {
 export class OfflineError extends Error {}
 
 async function request(method, path, body) {
-  const headers = { 'X-Orchestrator-Client': 'mission-control' }
+  const headers = { 'X-Orchestrator-Client': 'mission-control', 'X-Orchestrator-Lang': getCurrentLang() }
   if (token) headers.Authorization = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   let res

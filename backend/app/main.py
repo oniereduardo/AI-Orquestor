@@ -4,12 +4,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import HTTPException, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 
 from . import events, settings
 from .config import APP_ROOT, CORS_ORIGINS, DB_PATH, ORCH_ROOT, app_version
 from .db import init_db, now
+from .errors_i18n import localize
 from .routers import actions, agents, artifacts, backup, dashboard, docs, graph, mcps, onboarding, projects, repo, skills, tasks, basecamp, search, trash, system, custom_actions, integrations, analyzers
 from .routers import settings as settings_router
 from .security import LocalOnlyMiddleware
@@ -33,12 +35,21 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="AI Orchestrator", version=app_version(), lifespan=lifespan,
               description="Estado, reglas, skills, MCPs y grafo de conocimiento del orquestador multi-agente.")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def localized_http_error(request: Request, exc: StarletteHTTPException):
+    """Los errores se lanzan en español; se traducen si el panel está en inglés (ver errors_i18n)."""
+    return JSONResponse({"detail": localize(exc.detail, request.headers)}, status_code=exc.status_code,
+                        headers=getattr(exc, "headers", None))
+
+
 # El orden importa: CORS (último añadido = más externo) responde los preflight; luego el filtro local.
 app.add_middleware(LocalOnlyMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
                    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
                    allow_methods=["*"],
-                   allow_headers=["Content-Type", "Authorization", "X-Orchestrator-Client", "X-Orchestrator-Agent"])
+                   allow_headers=["Content-Type", "Authorization", "X-Orchestrator-Client", "X-Orchestrator-Agent", "X-Orchestrator-Lang"])
 
 for r in (projects, tasks, docs, skills, mcps, actions, graph, settings_router, onboarding, artifacts, dashboard, agents, repo, basecamp, search, trash, backup, system, custom_actions, integrations, analyzers):
     app.include_router(r.router)
