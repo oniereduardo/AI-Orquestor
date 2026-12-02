@@ -3,7 +3,8 @@
 #   irm https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.ps1 | iex
 #
 # Variables opcionales: $env:ORCH_ROOT (carpeta de datos, por defecto %USERPROFILE%\.ai-orchestrator),
-# $env:ORCH_REPO (repositorio), $env:ORCH_BRANCH (rama, por defecto main), $env:ORCH_NO_START=1.
+# $env:ORCH_REPO (repositorio), $env:ORCH_BRANCH (rama, por defecto main), $env:ORCH_PORT (puerto, se guarda en
+# config.json), $env:ORCH_NO_START=1.
 $ErrorActionPreference = 'Stop'
 
 $Root   = if ($env:ORCH_ROOT) { $env:ORCH_ROOT } else { Join-Path $env:USERPROFILE '.ai-orchestrator' }
@@ -51,17 +52,23 @@ Push-Location (Join-Path $App 'frontend'); npm ci --no-audit --no-fund --silent;
 # --- Lanzadores en la carpeta de datos -------------------------------------
 $Bin = Join-Path $Root 'bin'; New-Item -ItemType Directory -Force -Path $Bin | Out-Null
 foreach ($f in 'orch', 'orch-test') {
-  Set-Content -Encoding ASCII -Path (Join-Path $Bin "$f.cmd") -Value "@echo off`r`n`"%~dp0..\app\backend\.venv\Scripts\python.exe`" `"%~dp0..\app\bin\$f`" %*"
+  Set-Content -Encoding ASCII -Path (Join-Path $Bin "$f.cmd") -Value ("@echo off`r`n" +
+    "if not defined ORCH_ROOT set `"ORCH_ROOT=%~dp0..`"`r`n" +
+    "`"%~dp0..\app\backend\.venv\Scripts\python.exe`" `"%~dp0..\app\bin\$f`" %*")
+}
+foreach ($f in 'start.ps1', 'stop.ps1') {
+  Set-Content -Encoding UTF8 -Path (Join-Path $Root $f) -Value ("# Lanzador: el código vive en $App.`r`n" +
+    "if (-not `$env:ORCH_ROOT) { `$env:ORCH_ROOT = `$PSScriptRoot }`r`n" +
+    "& (Join-Path `$PSScriptRoot 'app\$f') @args")
 }
 $StartPs1 = Join-Path $Root 'start.ps1'
-Set-Content -Encoding UTF8 -Path $StartPs1 -Value @"
-# Arranca el backend de AI Orchestrator (sirve también el panel en http://127.0.0.1:8000).
-`$env:ORCH_ROOT = '$Root'
-New-Item -ItemType Directory -Force -Path '$Root\logs' | Out-Null
-Start-Process -WindowStyle Hidden -FilePath '$Venv\Scripts\uvicorn.exe' ``
-  -ArgumentList 'app.main:app','--host','127.0.0.1','--port','8000','--timeout-graceful-shutdown','3' ``
-  -WorkingDirectory '$App\backend' -RedirectStandardOutput '$Root\logs\backend.log' -RedirectStandardError '$Root\logs\backend.err.log'
-"@
+if ($env:ORCH_PORT) {
+  $cfgPath = Join-Path $Root 'config.json'
+  $cfg = if (Test-Path $cfgPath) { Get-Content -Raw -Encoding UTF8 $cfgPath | ConvertFrom-Json } else { [pscustomobject]@{} }
+  $cfg | Add-Member -Force -NotePropertyName port -NotePropertyValue ([int]$env:ORCH_PORT)
+  $cfg | ConvertTo-Json -Depth 20 | Set-Content -Encoding UTF8 $cfgPath
+  Write-Host "→ Puerto $($env:ORCH_PORT) guardado en $cfgPath"
+}
 
 # --- PATH (usuario) --------------------------------------------------------
 $UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -76,8 +83,9 @@ Write-Host "  Datos:  $Root"
 
 # --- Arranque ---------------------------------------------------------------
 if (-not $env:ORCH_NO_START) {
+  $env:ORCH_ROOT = $Root
   & $StartPs1
-  Start-Sleep -Seconds 3
-  Start-Process 'http://127.0.0.1:8000/'
-  Write-Host '→ Panel: http://127.0.0.1:8000/ (el asistente de primer uso te guiará)'
+  $Url = "http://127.0.0.1:$(if ($env:ORCH_PORT) { $env:ORCH_PORT } else { '8000' })/"
+  Start-Process $Url
+  Write-Host "→ Panel: $Url (el asistente de primer uso te guiará)"
 }
