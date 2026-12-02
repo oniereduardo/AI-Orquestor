@@ -30,7 +30,7 @@ const Palette = lazy(() => import('./components/Palette'))
 const VIEWS = {
   dashboard: { label: 'Dashboard', title: 'Dashboard', icon: 'dash', C: Dashboard, noCount: true },
   tasks: { label: 'Tablero de tareas', title: 'Tablero de tareas', icon: 'board', C: Tasks },
-  agents: { label: 'Agentes', title: 'Agentes', icon: 'users', C: Agents, fill: true },
+  agents: { label: 'Agentes', title: 'Agentes', icon: 'robot', C: Agents, fill: true },
   repo: { label: 'Repositorio', title: 'Repositorio', icon: 'git', C: Repo, noCount: true },
   docs: { label: 'Guías y reglas', title: 'Guías y reglas', icon: 'doc', C: Docs, fill: true },
   artifacts: { label: 'Artefactos', title: 'Artefactos', icon: 'archive', C: Artifacts, fill: true },

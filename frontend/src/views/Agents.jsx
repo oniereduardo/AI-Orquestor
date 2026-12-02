@@ -80,7 +80,7 @@ export default function Agents({ byId, go, arg, setCrumb }) {
 
         {data && !configured.length && !detected.length ? (
           <div style={{ border: '1px dashed var(--line)', borderRadius: 12, background: 'var(--card)', padding: '48px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-            <span style={{ width: 42, height: 42, borderRadius: 10, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--muted)' }}><Icon name="users" size={20} /></span>
+            <span style={{ width: 42, height: 42, borderRadius: 10, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--muted)' }}><Icon name="robot" size={20} /></span>
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{L('Aún no tienes agentes configurados', 'No agents configured yet')}</h2>
             <p style={{ margin: 0, maxWidth: 460, color: 'var(--muted)', lineHeight: 1.55 }}>
               {L('Añade los agentes que usas (Claude Code, Antigravity, OpenCode, Cursor, Codex o uno propio) para ver su estado, relevos y chatear con ellos.', 'Add the agents you use (Claude Code, Antigravity, OpenCode, Cursor, Codex, or a custom one) to track their status, handoffs, and chat with them.')}

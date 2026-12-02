@@ -22,7 +22,7 @@ const LOCAL_URL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
 
 const TABS = [
   ['general', 'General', 'General', 'gear'],
-  ['agents', 'Agentes', 'Agents', 'users'],
+  ['agents', 'Agentes', 'Agents', 'robot'],
   ['integrations', 'Integraciones', 'Integrations', 'plug'],
   ['report', 'Reporte y Basecamp', 'Report & Basecamp', 'fileText'],
   ['analyzers', 'Analizadores', 'Analyzers', 'network'],

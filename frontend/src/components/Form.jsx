@@ -192,3 +192,132 @@ export function Btn({ primary, danger, loading = false, success = false, disable
 }
 
 export const tagsToList = (s) => [...new Set(String(s).split(',').map((x) => x.trim()).filter(Boolean))]
+
+const MONTHS_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+function parseYM(v) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(v || ''))
+  if (m) return { y: Number(m[1]), m: Math.min(12, Math.max(1, Number(m[2]))) }
+  const now = new Date()
+  return { y: now.getFullYear(), m: now.getMonth() + 1 }
+}
+
+const fmtYM = (y, m) => `${y}-${String(m).padStart(2, '0')}`
+
+/** Selector de mes homogéneo con menú flotante de vidrio (.menu-pop.glass). */
+export function MonthPicker({ value, onChange, label }) {
+  const { en, L } = useT()
+  const months = en ? MONTHS_EN : MONTHS_ES
+  const sel = parseYM(value)
+  const [open, setOpen] = useState(false)
+  const [viewYear, setViewYear] = useState(sel.y)
+  const boxRef = useRef(null)
+  const presence = usePresence(open, 140)
+
+  const toggle = () => {
+    setOpen((o) => {
+      if (!o) setViewYear(sel.y)
+      return !o
+    })
+  }
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onDown = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false) }
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [open])
+
+  const now = new Date()
+  const curY = now.getFullYear()
+  const curM = now.getMonth() + 1
+  const prevDate = new Date(curY, curM - 2, 1)
+  const prevYM = fmtYM(prevDate.getFullYear(), prevDate.getMonth() + 1)
+  const curYM = fmtYM(curY, curM)
+
+  const pick = (y, m) => {
+    onChange?.(fmtYM(y, m))
+    setOpen(false)
+  }
+
+  return (
+    <div ref={boxRef} style={{ position: 'relative', display: 'inline-flex' }}>
+      <button
+        type="button"
+        className={`mp-trigger glass-field ${open ? 'open' : ''}`}
+        onClick={toggle}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={label ?? L(`Seleccionar mes (${months[sel.m - 1]} ${sel.y})`, `Select month (${months[sel.m - 1]} ${sel.y})`)}
+      >
+        <span className="mp-tag mono">{L('MES', 'MONTH')}</span>
+        <span className="mp-val">
+          <Icon name="calendar" size={13} stroke={1.9} style={{ color: 'var(--acc)', flex: 'none' }} />
+          <span className="tnum" style={{ fontWeight: 500 }}>{months[sel.m - 1]} {sel.y}</span>
+          <Icon name="chevron" size={12} stroke={2.1} style={{ color: 'var(--muted)', transition: 'transform var(--dur) var(--ease-out)', transform: open ? 'rotate(180deg)' : 'none', flex: 'none' }} />
+        </span>
+      </button>
+      {presence.mounted && (
+        <div
+          className="menu-pop glass mp-pop"
+          data-state={presence.state}
+          role="dialog"
+          aria-label={L('Selector de mes', 'Month picker')}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 8 }}>
+            <button
+              type="button"
+              className="hv mp-nav"
+              onClick={() => setViewYear((y) => y - 1)}
+              aria-label={L('Año anterior', 'Previous year')}
+            >
+              <Icon name="chevron" size={13} stroke={2.2} style={{ transform: 'rotate(90deg)' }} />
+            </button>
+            <span className="mono tnum" style={{ fontSize: 13, fontWeight: 600, letterSpacing: '.02em' }}>{viewYear}</span>
+            <button
+              type="button"
+              className="hv mp-nav"
+              onClick={() => setViewYear((y) => y + 1)}
+              aria-label={L('Año siguiente', 'Next year')}
+            >
+              <Icon name="chevron" size={13} stroke={2.2} style={{ transform: 'rotate(-90deg)' }} />
+            </button>
+          </div>
+          <div className="mp-grid">
+            {months.map((name, idx) => {
+              const m = idx + 1
+              const active = sel.y === viewYear && sel.m === m
+              const isCurrent = curY === viewYear && curM === m
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={active}
+                  className={`mp-cell ${active ? 'on' : 'hv'} ${isCurrent ? 'now' : ''}`}
+                  onClick={() => pick(viewYear, m)}
+                >
+                  {name}
+                </button>
+              )
+            })}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 9, paddingTop: 8, borderTop: '1px solid var(--line)' }}>
+            <button type="button" className="hv mp-quick" onClick={() => { onChange?.(prevYM); setOpen(false) }}>
+              {L('Mes pasado', 'Last month')}
+            </button>
+            <button type="button" className="hv mp-quick" onClick={() => { onChange?.(curYM); setOpen(false) }}>
+              {L('Este mes', 'This month')}
+            </button>
+            <span className="mono tnum" style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--muted)' }}>{fmtYM(sel.y, sel.m)}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

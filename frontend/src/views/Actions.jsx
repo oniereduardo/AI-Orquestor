@@ -5,7 +5,7 @@ import { useConfirm } from '../components/Confirm'
 import { ago, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
 import Icon, { PlayIcon } from '../components/Icons'
-import { Btn } from '../components/Form'
+import { Btn, MonthPicker } from '../components/Form'
 import { ResultConsole } from '../components/Shared'
 import InfoNote from '../components/InfoNote'
 import { CustomActionModal, ImportExportModal, PresetsModal, RunActionModal, ShareToRepoModal, joinArgs } from '../components/ActionModals'
@@ -189,10 +189,7 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
             </button>
           ))}
         </div>
-        <label style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 7, overflow: 'hidden', background: 'var(--card)' }}>
-          <span className="mono" style={{ fontSize: 11, padding: '6px 8px', background: 'var(--elev)', color: 'var(--muted)', borderRight: '1px solid var(--line)' }}>{L('MES', 'MONTH')}</span>
-          <input type="month" className="mono" value={month} onChange={(e) => setMonth(e.target.value)} style={{ border: 0, outline: 'none', background: 'transparent', padding: '5px 8px', fontSize: 11.5 }} />
-        </label>
+        <MonthPicker value={month} onChange={setMonth} />
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)' }}>
           {L(`${BUILTIN_ACTIONS.length + allCustom.length} acciones · ${totalExecuted} ejecutadas en esta sesión`, `${BUILTIN_ACTIONS.length + allCustom.length} actions · ${totalExecuted} run this session`)}
         </span>

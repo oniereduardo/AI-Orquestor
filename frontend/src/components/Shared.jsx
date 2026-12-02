@@ -115,7 +115,7 @@ export function CountUp({ value, duration = 420, decimals = 0, animateOnMount = 
 }
 
 /** Botón de copiar con transición breve a check verde al confirmar. */
-export function CopyBtn({ onClick, label, copiedLabel, style, className = 'hv', size = 12 }) {
+export function CopyBtn({ onClick, label, copiedLabel, style, className = 'hv', size = 12, icon }) {
   const { L } = useT()
   const [ok, flash] = useFlashSuccess(1200)
   const handle = (e) => {
@@ -124,7 +124,7 @@ export function CopyBtn({ onClick, label, copiedLabel, style, className = 'hv', 
   }
   return (
     <button type="button" className={className} onClick={handle} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: ok ? 'var(--ok)' : undefined, ...style }}>
-      <Icon name={ok ? 'check' : 'copy'} size={size} stroke={2} />
+      {ok ? <Icon name="check" size={size} stroke={2} /> : (icon ?? <Icon name="copy" size={size} stroke={2} />)}
       {ok ? (copiedLabel ?? L('Copiado', 'Copied')) : (label ?? L('Copiar', 'Copy'))}
     </button>
   )

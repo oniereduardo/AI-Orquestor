@@ -425,6 +425,60 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 .orch.light input[type="datetime-local"]::-webkit-calendar-picker-indicator,
 .orch.light input[type="month"]::-webkit-calendar-picker-indicator { filter: none; }
 
+/* Iconos de lenguaje muy oscuros (Rust, Gradle): alto contraste automático en modo oscuro. */
+.orch:not(.light) .lang-dark-invert { filter: brightness(0) invert(.92); }
+
+/* Selector de mes homogéneo (MonthPicker) con popover .glass. */
+.orch .mp-trigger {
+  display: inline-flex; align-items: stretch; padding: 0; border-radius: 8px;
+  border: 1px solid var(--line); overflow: hidden; cursor: pointer; font-size: 12px;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.orch .mp-trigger:hover { border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); }
+.orch .mp-trigger.open {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent);
+}
+.mp-tag {
+  display: inline-flex; align-items: center; padding: 5px 8px; font-size: 10.5px; letter-spacing: .04em;
+  color: var(--muted); background: var(--elev); border-right: 1px solid var(--line);
+}
+.mp-val {
+  display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; color: var(--fg);
+}
+.mp-pop {
+  position: absolute; left: 0; top: calc(100% + 6px); width: 276px; padding: 11px; border-radius: 12px;
+  z-index: 45; transform-origin: top left;
+}
+.orch .mp-nav {
+  width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
+  border: 1px solid var(--line); background: var(--elev); color: var(--muted);
+}
+.orch .mp-nav:hover { color: var(--fg); border-color: color-mix(in srgb, var(--acc) 45%, var(--line)); }
+.mp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.orch .mp-cell {
+  position: relative; height: 34px; border-radius: 7px; font-size: 12px; font-weight: 500;
+  color: var(--fg); display: grid; place-items: center; border: 1px solid transparent;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.orch .mp-cell.now:not(.on) {
+  border-color: color-mix(in srgb, var(--acc) 45%, var(--line));
+  background: color-mix(in srgb, var(--acc) 8%, transparent);
+  padding-bottom: 3px;
+}
+.orch .mp-cell.now:not(.on)::after {
+  content: ''; position: absolute; bottom: 3px; width: 3.5px; height: 3.5px; border-radius: 50%; background: var(--acc);
+}
+.orch .mp-cell.on {
+  background: var(--acc); color: var(--accfg); font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.24);
+}
+.orch .mp-quick {
+  padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--elev); font-size: 11px; color: var(--muted); white-space: nowrap;
+}
+.orch .mp-quick:hover { color: var(--fg); border-color: color-mix(in srgb, var(--acc) 45%, var(--line)); }
+
 /* ---- Barras de progreso (scaleX) y gráficos SVG animados (Fase 6) ---- */
 @keyframes pbar-grow { from { transform: scaleX(0); } }
 @keyframes pbar-sweep {
