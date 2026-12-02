@@ -149,7 +149,7 @@ export function Shell() {
     artifacts: artifacts ? artifacts.filter((a) => a.project_id === 'general' || (byId[a.project_id] && (project === 'all' || a.project_id === project))).length : '–',
     skills: skills?.length ?? '–',
     mcp: mcps?.servers?.length ?? '–',
-    actions: 8 + (customActionsData?.actions?.length ?? 0),
+    actions: 5 + (customActionsData?.actions?.length ?? 0),
   }
   const view = VIEWS[route.view]
   const View = view.C

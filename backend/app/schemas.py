@@ -148,13 +148,6 @@ class ProjectMapIn(BaseModel):
     write_to_repo: bool = Field(False, description="también escribe PROJECT_MAP.md en la raíz del repo")
 
 
-class SwaggerSyncIn(BaseModel):
-    project_id: str
-    approve: bool = Field(False, description="pasa --yes al adaptador")
-    import_tasks: bool = True
-    timeout: int = Field(180, ge=10, le=900)
-
-
 class ClaimIn(BaseModel):
     task_id: int
     agent: str
@@ -168,12 +161,6 @@ class HandoffIn(BaseModel):
     files: list[str] = []
     status: Optional[Status] = None
     notify: bool = True
-
-
-class ImportWorkflowIn(BaseModel):
-    project_id: str
-    path: Optional[str] = Field(None, description="por defecto projects/<id>/archive/TEAM_WORKFLOW.md")
-    include_handoffs: bool = True
 
 
 class MonthlyReportIn(BaseModel):

@@ -11,10 +11,8 @@ from fastapi import APIRouter, HTTPException
 from ..config import APP_ROOT, ORCH_ROOT, PROJECTS_DIR
 from ..db import get_conn, now, row, rows
 from ..events import publish
-from ..schemas import (ClaimIn, HandoffIn, ImportWorkflowIn, MonthlyReportIn, NotifyIn, ProjectMapIn,
-                       SwaggerSyncIn)
-from ..services import project_map, workflow_import
-from .mcps import _find, run_external
+from ..schemas import ClaimIn, HandoffIn, MonthlyReportIn, NotifyIn, ProjectMapIn
+from ..services import project_map
 from .projects import get_project_or_404
 from .tasks import _patch, add_log, get_task_or_404, insert_task
 
@@ -29,16 +27,8 @@ CATALOG = [
      "description": "Relevo entre agentes con resumen y archivos modificados."},
     {"id": "project-map", "method": "POST", "replaces": "update_project_map.py",
      "description": "Regenera PROJECT_MAP.md en projects/<id>/context."},
-    {"id": "sync-swagger", "method": "POST", "replaces": "sync_agents.sh sync-swagger / scripts/sync_swagger.js",
-     "description": "Ejecuta el adaptador Swagger/WSO2 y registra las tareas planificadas."},
-    {"id": "import-workflow", "method": "POST", "replaces": "TEAM_WORKFLOW.md",
-     "description": "Importa un TEAM_WORKFLOW.md heredado a la base de datos."},
     {"id": "monthly-report", "method": "POST", "replaces": "reporte mensual manual",
      "description": "Reúne tareas cerradas y commits del mes como materia prima del reporte."},
-    {"id": "migrate", "method": "POST", "replaces": "copia manual",
-     "description": "Vuelve a copiar reglas, skills y contexto desde los repos (no borra nada)."},
-    {"id": "cleanup-plan", "method": "GET", "replaces": "—",
-     "description": "Archivos del orquestador que siguen dentro de los repos."},
     {"id": "notify", "method": "POST", "replaces": "notify_macos",
      "description": "Notificación nativa de macOS."},
 ]
@@ -179,37 +169,6 @@ def regenerate_project_map(body: ProjectMapIn):
     return {"written": written, "lines": content.count("\n"), "artifact": art["path"]}
 
 
-@router.post("/sync-swagger")
-def sync_swagger(body: SwaggerSyncIn):
-    _, server = _find(f"swagger-{body.project_id}")
-    ctx = PROJECTS_DIR / body.project_id / "context"
-    wf = ctx / "TEAM_WORKFLOW.md"
-    # El adaptador inserta tareas antes de la sección 4: se le da un tablero vacío y se importa el resultado.
-    wf.write_text("# Tablero temporal del adaptador Swagger\n\n## 📋 3. Cola de Tareas Activas\n\n"
-                  "## 📝 4. Plantilla para Nuevas Tareas\n", encoding="utf-8")
-    result = run_external(server, ["--yes"] if body.approve else [], confirm=body.approve,
-                          timeout=body.timeout, project_id=body.project_id)
-    imported = None
-    if result["ok"] and body.import_tasks:
-        with get_conn() as conn:
-            imported = workflow_import.import_file(conn, body.project_id, wf, include_handoffs=False)
-        publish("task.created", {"project_id": body.project_id, "bulk": True})
-    wf.unlink(missing_ok=True)
-    return {"run": result, "imported": imported, "plan_file": str(ctx / "SWAGGER_PLAN.md")}
-
-
-@router.post("/import-workflow")
-def import_workflow(body: ImportWorkflowIn):
-    path = Path(body.path).expanduser() if body.path else PROJECTS_DIR / body.project_id / "archive" / "TEAM_WORKFLOW.md"
-    if not path.exists():
-        raise HTTPException(404, f"No existe {path}")
-    with get_conn() as conn:
-        get_project_or_404(conn, body.project_id)
-        result = workflow_import.import_file(conn, body.project_id, path, body.include_handoffs)
-    publish("task.created", {"project_id": body.project_id, "bulk": True})
-    return result
-
-
 @router.post("/monthly-report")
 def monthly_report(body: MonthlyReportIn):
     """Materia prima del reporte: tareas cerradas en el mes + commits (sin merges) de cada repo.
@@ -277,40 +236,6 @@ def _monthly_artifact(month: str, data: list[dict]) -> dict:
             lines += ["### Commits", ""] + [f"- {c['date']} · {c['subject']}" for c in p["commits"][:80]]
     return upsert("general", f"reporte-mensual-{month}.md", title, "monthly", "\n".join(lines) + "\n",
                   author="monthly-report", tags=["reporte", month])
-
-
-@router.post("/migrate")
-def migrate():
-    proc = subprocess.run([sys.executable, str(ORCH_ROOT / "bin" / "migrate_workspace.py")],
-                          capture_output=True, text=True, timeout=120)
-    publish("migration", {"ok": proc.returncode == 0})
-    return {"ok": proc.returncode == 0, "stdout": proc.stdout, "stderr": proc.stderr}
-
-
-@router.get("/cleanup-plan")
-def cleanup_plan():
-    manifest_file = PROJECTS_DIR / "migration_manifest.json"
-    if not manifest_file.exists():
-        raise HTTPException(404, "Ejecuta antes POST /api/actions/migrate")
-    manifest = json.loads(manifest_file.read_text())
-    items = []
-    for c in manifest["repo_cleanup_candidates"]:
-        p = Path(c["path"])
-        repo = next((parent for parent in p.parents if (parent / ".git").exists()), None)
-        tracked = False
-        if repo:
-            r = subprocess.run(["git", "-C", str(repo), "ls-files", "--error-unmatch", str(p.relative_to(repo))],
-                               capture_output=True, text=True)
-            tracked = r.returncode == 0
-        exists = p.exists() or p.is_symlink()
-        if exists and p.is_file() and not p.is_symlink():
-            text = p.read_text(encoding="utf-8", errors="ignore")
-            # Punteros mínimos y settings ya sin el hook de sync_agents.sh: resueltos.
-            if "ai-orchestrator:pointer" in text or (p.name == "settings.json" and "sync_agents.sh" not in text):
-                exists = False
-        items.append({**c, "exists": exists, "git_tracked": tracked})
-    return {"generated_at": manifest["generated_at"], "items": items,
-            "secrets_not_copied": manifest["secrets_not_copied"]}
 
 
 EXAMPLES = [

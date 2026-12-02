@@ -15,10 +15,7 @@ const BAD_CMD = /[\s;|&$`<>(){}]/
 const BUILTIN_ACTIONS = [
   ['workflow-status', 'GET', 'Tareas activas por proyecto y agente, y último relevo', 'Active tasks by project and agent, plus latest handoff', 'sync_agents.sh status', 'sync_agents.sh status', [], false, '/api/actions/workflow-status'],
   ['project-map', 'POST', 'Regenera PROJECT_MAP.md del proyecto en el orquestador', 'Regenerates the project PROJECT_MAP.md inside the orchestrator', 'update_project_map.py', 'update_project_map.py', ['PROJECT'], false, '/api/actions/project-map', (c) => ({ project_id: c.project })],
-  ['import-workflow', 'POST', 'Importa el TEAM_WORKFLOW.md archivado como tareas y relevos', 'Imports archived TEAM_WORKFLOW.md as tasks and handoffs', 'TEAM_WORKFLOW.md', 'TEAM_WORKFLOW.md', ['PROJECT'], false, '/api/actions/import-workflow', (c) => ({ project_id: c.project })],
-  ['sync-swagger', 'POST', 'Descarga el contrato OpenAPI y planifica endpoints sin implementar', 'Downloads the OpenAPI spec and plans unimplemented endpoints', 'sync_agents.sh sync-swagger', 'sync_agents.sh sync-swagger', ['PROJECT'], true, '/api/actions/sync-swagger', (c) => ({ project_id: c.project })],
   ['monthly-report', 'POST', 'Reúne tareas cerradas y commits del mes para el reporte', 'Collects closed tasks and commits for the monthly report', 'reporte manual', 'manual report', ['MONTH'], false, '/api/actions/monthly-report', (c) => ({ month: c.month })],
-  ['migrate', 'POST', 'Vuelve a copiar reglas, skills y contexto desde los repos (no borra)', 'Re-copies rules, skills, and context from repos (non-destructive)', 'copia manual', 'manual copy', [], false, '/api/actions/migrate'],
   ['graph-sync', 'POST', 'Regenera los módulos y dependencias de la red desde el código', 'Rebuilds use-case network modules and dependencies from code', 'manual', 'manual', ['PROJECT'], false, '/api/graph/sync', (c) => ({ project_id: c.project })],
   ['selftest', 'POST', 'Ejecuta las pruebas automáticas del orquestador sobre una copia temporal (no toca tus datos)', 'Runs automated orchestrator tests on a temporary copy (untouched real data)', 'bin/orch-test', 'bin/orch-test', [], false, '/api/actions/selftest'],
 ]
@@ -50,8 +47,6 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
   const [customRunning, setCustomRunning] = useState(null)
   const [customResults, setCustomResults] = useState({})
 
-  const { data: cleanup, reload: reloadCleanup } = useData('/api/actions/cleanup-plan', ['migration'])
-
   useEffect(() => {
     if (globalProject !== 'all') setProject(globalProject)
     else if (!project && projects[0]?.id) setProject(projects[0].id)
@@ -71,7 +66,7 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
     const ok = method === 'GET' || await confirm({
       title: L(`Ejecutar ${id}`, `Run ${id}`), detail: desc, prefix: method,
       command: `${endpoint}${body ? '  ' + JSON.stringify(body) : ''}`,
-      warning: isExt ? L('Se conecta a WSO2 con las credenciales de app.env del repo.', 'Connects to WSO2 using credentials from repo app.env.') : null,
+      warning: isExt ? L('Se conecta a un servicio externo.', 'Connects to an external service.') : null,
       danger: isExt,
     })
     if (!ok) return
@@ -82,7 +77,6 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
       const artPath = data?.artifact?.path ?? data?.artifact ?? null
       setResults((r) => ({ ...r, [id]: { ok: true, exit_code: 0, ...data, artifact: artPath, at: new Date().toISOString(), duration_ms: Math.round(performance.now() - started) } }))
       toast(L(`${id} completada`, `${id} completed`), `${method} ${endpoint} · 200`)
-      if (id === 'migrate') reloadCleanup()
     } catch (e) {
       setResults((r) => ({ ...r, [id]: { ok: false, exit_code: 1, stderr: e.message, at: new Date().toISOString(), duration_ms: Math.round(performance.now() - started) } }))
       toast(L(`${id} falló`, `${id} failed`), e.message, true)
@@ -139,7 +133,6 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
   }
 
   const customActions = customData?.actions ?? []
-  const pending = (cleanup?.items ?? []).filter((i) => i.exists)
   const byId = Object.fromEntries(projects.map((p) => [p.id, p]))
   const proj = byId[project]
   const totalExecuted = Object.keys(results).length + Object.keys(customResults).length
@@ -204,7 +197,7 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
                     {isExt && (
                       <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 7, border: '1px solid rgba(210,153,34,.4)', background: 'rgba(210,153,34,.08)', color: '#D29922', fontSize: 12, width: 'fit-content' }}>
                         <input type="checkbox" checked={confirmExt} onChange={(e) => setConfirmExt(e.target.checked)} style={{ accentColor: '#D29922' }} />
-                        {L('Confirmo: se conecta a WSO2 con las credenciales de app.env del repo y puede registrar un cliente (DCR)', 'I confirm: connects to WSO2 with repo app.env credentials and may register a DCR client')}
+                        {L('Confirmo: esta acción se conecta a un servicio externo', 'I confirm: this action connects to an external service')}
                       </label>
                     )}
                     <ResultConsole
@@ -299,32 +292,6 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
             </div>
           )
         })}
-      </div>
-
-      {/* Limpieza de archivos heredados */}
-      <div style={{ border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)', overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: '1px solid var(--line)' }}>
-          <span style={{ fontWeight: 600 }}>{L('Archivos del orquestador que siguen en los repos', 'Orchestrator files still inside repos')}</span>
-          <span className="mono" style={{ fontSize: 11, padding: '0 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)' }}>{cleanup ? pending.length : '–'}</span>
-          <span className="mono" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)' }}>GET /api/actions/cleanup-plan</span>
-        </div>
-        {!cleanup && <div className="skel" style={{ height: 40, margin: 12 }} />}
-        {cleanup && !pending.length && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 16 }}>
-            <span style={{ width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'rgba(47,182,124,.18)', color: '#2FB67C', flex: 'none' }}>
-              <Icon name="check" size={11} stroke={3} />
-            </span>
-            <span>{L('Repos limpios: las reglas, skills y scripts viven en ', 'Clean repos: rules, skills, and scripts live in ')}<span className="mono">~/.ai-orchestrator</span>.</span>
-          </div>
-        )}
-        {pending.map((c) => (
-          <div key={c.path} style={{ display: 'grid', gridTemplateColumns: '110px minmax(220px, 1fr) 100px minmax(200px, 1fr)', gap: 14, padding: '9px 16px', borderBottom: '1px solid var(--line)', alignItems: 'center' }}>
-            <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11 }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: byId[c.project]?.color }} />{byId[c.project]?.short ?? c.project}</span>
-            <span className="mono trunc" style={{ fontSize: 12 }}>{c.path.split('/Proyectos/')[1] ?? c.path}</span>
-            <span className="mono" style={{ fontSize: 10.5, width: 'fit-content', padding: '2px 6px', borderRadius: 4, border: `1px solid ${c.git_tracked ? 'rgba(210,153,34,.4)' : 'var(--line)'}`, color: c.git_tracked ? '#D29922' : 'var(--muted)' }}>{c.git_tracked ? L('versionado', 'tracked') : 'local'}</span>
-            <span className="trunc" style={{ fontSize: 12, color: 'var(--muted)' }}>{c.reason}</span>
-          </div>
-        ))}
       </div>
 
       {customModal && (
