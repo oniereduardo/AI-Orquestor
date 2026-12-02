@@ -77,6 +77,11 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
 html, body { height: 100%; overflow: hidden; }
 .orch-shell { height: 100vh; overflow: hidden; }
 .orch-shell > aside, .orch-shell > main { height: 100%; min-height: 0; }
+/* Barra lateral contraída: solo iconos (nombre y contador en el tooltip). */
+.side { transition: min-width .15s ease, max-width .15s ease, flex-basis .15s ease; overflow-x: hidden; }
+.side.collapsed .side-label { display: none !important; }
+.side.collapsed nav button, .side.collapsed .side-btn, .side.collapsed button[aria-label] { justify-content: center; padding-left: 0 !important; padding-right: 0 !important; }
+.side.collapsed .side-foot { align-items: center; padding-left: 0 !important; padding-right: 0 !important; }
 .content-scroll { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .content-scroll.fill { overflow: hidden; }            /* vistas con lista + panel de detalle */
 .fill-view { flex: 1; min-height: 0; }

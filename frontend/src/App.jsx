@@ -93,6 +93,9 @@ export function Shell() {
   const [pal, setPal] = useState(false)
   const [crumb, setCrumb] = useState('')
   const [obOpen, setObOpen] = useState(false)
+  // Barra lateral contraída (solo iconos); se recuerda en este navegador.
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('orchSidebar') === 'collapsed' } catch { return false } })
+  useEffect(() => { try { localStorage.setItem('orchSidebar', collapsed ? 'collapsed' : 'open') } catch { /* sin storage */ } }, [collapsed])
   const live = useLive()
   const { settings, loaded, update: updateSettings } = useSettings()
   const { t, L } = useT()
@@ -110,6 +113,7 @@ export function Shell() {
     const onKey = (e) => {
       const k = (e.key || '').toLowerCase()
       if ((e.metaKey || e.ctrlKey) && k === 'k') { e.preventDefault(); setPal((p) => !p) }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && k === 'b') { e.preventDefault(); setCollapsed((c) => !c); setProjMenu(false) }
       if (k === 'escape') { setPal(false); setProjMenu(false) }
     }
     window.addEventListener('keydown', onKey)
@@ -162,15 +166,15 @@ export function Shell() {
   return (
     <div className={`orch orch-shell ${theme === 'light' ? 'light' : ''} ${settings.density === 'compact' ? 'compact' : ''}`} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', position: 'relative' }}>
       {/* ===== Sidebar ===== */}
-      <aside style={{ flex: '1 1 240px', maxWidth: 240, minWidth: 240, background: 'var(--card)', borderRight: '1px solid var(--line)', display: 'flex', flexDirection: 'column', overflowY: 'auto', zIndex: 20 }}>
+      <aside className={`side ${collapsed ? 'collapsed' : ''}`} style={{ flex: collapsed ? '0 0 60px' : '1 1 240px', maxWidth: collapsed ? 60 : 240, minWidth: collapsed ? 60 : 240, background: 'var(--card)', borderRight: '1px solid var(--line)', display: 'flex', flexDirection: 'column', overflowY: 'auto', zIndex: 20 }}>
         <div style={{ padding: 12, borderBottom: '1px solid var(--line)', position: 'relative' }}>
-          <button className="hv" onClick={() => setProjMenu((m) => !m)} aria-label={t('Seleccionar proyecto')} aria-expanded={projMenu} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--elev)' }}>
+          <button className="hv" onClick={() => { if (collapsed) { setCollapsed(false); setProjMenu(true) } else setProjMenu((m) => !m) }} aria-label={t('Seleccionar proyecto')} title={collapsed ? (project === 'all' ? t('Todos los proyectos') : cur.name) : undefined} aria-expanded={projMenu} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--elev)' }}>
             <Isotype size={26} />
-            <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, flex: 1 }}>
+            <span className="side-label" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, flex: 1 }}>
               <span style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.04em', textTransform: 'uppercase' }}>{t('Proyecto')}</span>
               <span className="trunc" style={{ fontWeight: 600, fontSize: 13, maxWidth: '100%' }}>{project === 'all' ? t('Todos los proyectos') : cur.name}</span>
             </span>
-            <Icon name="chevron" size={14} stroke={2} style={{ color: 'var(--muted)' }} />
+            <span className="side-label" style={{ display: 'inline-flex' }}><Icon name="chevron" size={14} stroke={2} style={{ color: 'var(--muted)' }} /></span>
           </button>
           {projMenu && (
             <div className="pop" style={{ position: 'absolute', left: 12, right: 12, top: 62, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: 6, boxShadow: '0 18px 48px rgba(0,0,0,.35)', zIndex: 40 }}>
@@ -186,12 +190,12 @@ export function Shell() {
         </div>
 
         <nav style={{ padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: 2 }} aria-label={t('Secciones')}>
-          <div style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '6px 10px' }}>{t('Orquestador')}</div>
+          <div className="side-label" style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '6px 10px' }}>{t('Orquestador')}</div>
           {Object.entries(VIEWS).filter(([, v]) => !v.bottom).map(([id, v]) => (
-            <button key={id} className={`nav hv ${route.view === id ? 'on' : ''}`} onClick={() => go(id)} aria-current={route.view === id ? 'page' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+            <button key={id} className={`nav hv ${route.view === id ? 'on' : ''}`} onClick={() => go(id)} aria-current={route.view === id ? 'page' : undefined} title={collapsed ? `${t(v.label)}${!v.noCount && counts[id] != null ? ` · ${counts[id]}` : ''}` : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
               <Icon name={v.icon} />
-              <span style={{ flex: 1 }}>{t(v.label)}</span>
-              {id === 'network'
+              <span className="side-label" style={{ flex: 1 }}>{t(v.label)}</span>
+              {collapsed ? null : id === 'network'
                 ? <span className="mono" style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--elev)', color: 'var(--acc)' }}>NEW</span>
                 : !v.noCount && <span className="mono" style={{ fontSize: 11 }}>{counts[id]}</span>}
             </button>
@@ -199,22 +203,27 @@ export function Shell() {
         </nav>
 
         <div style={{ padding: '4px 8px' }}>
-          <div style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '6px 10px' }}>{t('Atajos')}</div>
-          <button className="hv" onClick={() => setPal(true)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+          <div className="side-label" style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '6px 10px' }}>{t('Atajos')}</div>
+          <button className="hv side-btn" onClick={() => setPal(true)} title={collapsed ? 'Command palette · ⌘K' : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
             <Icon name="search" />
-            <span style={{ flex: 1 }}>Command palette</span>
-            <span className="mono" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)' }}>⌘K</span>
+            <span className="side-label" style={{ flex: 1 }}>Command palette</span>
+            <span className="mono side-label" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)' }}>⌘K</span>
           </button>
         </div>
 
-        <div style={{ marginTop: 'auto', padding: '4px 8px 8px' }}>
-          <button className={`nav hv ${route.view === 'settings' ? 'on' : ''}`} onClick={() => go('settings')} aria-current={route.view === 'settings' ? 'page' : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
-            <Icon name="gear" /><span style={{ flex: 1 }}>{t('Ajustes')}</span>
+        <div style={{ marginTop: 'auto', padding: '4px 8px 8px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <button type="button" className="hv side-btn" onClick={() => { setCollapsed((c) => !c); setProjMenu(false) }} aria-expanded={!collapsed}
+            title={collapsed ? L('Expandir menú (⌘B / Ctrl+B)', 'Expand menu (⌘B / Ctrl+B)') : L('Contraer menú (⌘B / Ctrl+B)', 'Collapse menu (⌘B / Ctrl+B)')}
+            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+            <Icon name="sidebar" style={{ transform: collapsed ? 'scaleX(-1)' : undefined }} /><span className="side-label" style={{ flex: 1 }}>{L('Contraer menú', 'Collapse menu')}</span>
+          </button>
+          <button className={`nav hv ${route.view === 'settings' ? 'on' : ''}`} onClick={() => go('settings')} aria-current={route.view === 'settings' ? 'page' : undefined} title={collapsed ? t('Ajustes') : undefined} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 6, color: 'var(--muted)', textAlign: 'left' }}>
+            <Icon name="gear" /><span className="side-label" style={{ flex: 1 }}>{t('Ajustes')}</span>
           </button>
         </div>
-        <button type="button" className="hv" onClick={() => go('agents')} style={{ padding: 12, borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left' }}>
+        <button type="button" className="hv side-foot" onClick={() => go('agents')} title={collapsed ? (offline ? t('Sin conexión') : configuredAgents.length ? L(`${onlineAgents} de ${configuredAgents.length} en línea`, `${onlineAgents} of ${configuredAgents.length} online`) : t('Sin agentes')) : undefined} style={{ padding: 12, borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+            <span className="side-label" style={{ display: 'inline-flex', alignItems: 'center' }}>
               {configuredAgents.slice(0, 4).map((a, idx) => (
                 <span key={a.name} className="mono" style={{ width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 700, background: tint(a.color || '#8B93A1', 0.22), color: a.color || '#8B93A1', border: '1.5px solid var(--card)', marginLeft: idx ? -6 : 0 }}>
                   {initialsOf(a.name)}
@@ -222,12 +231,12 @@ export function Shell() {
               ))}
               {!configuredAgents.length && <span className={live.connected && !live.paused ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: live.connected ? (live.paused ? '#8B93A1' : '#2FB67C') : '#F05252' }} />}
             </span>
-            <span className="trunc" style={{ fontSize: 11.5, fontWeight: 500, flex: 1 }}>
+            <span className="trunc side-label" style={{ fontSize: 11.5, fontWeight: 500, flex: 1 }}>
               {offline ? t('Sin conexión') : configuredAgents.length ? L(`${onlineAgents} de ${configuredAgents.length} en línea`, `${onlineAgents} of ${configuredAgents.length} online`) : t('Sin agentes')}
             </span>
             <span className={live.connected && !live.paused && !offline ? 'pulse' : ''} style={{ width: 6, height: 6, borderRadius: '50%', background: offline ? '#F05252' : live.paused ? '#8B93A1' : '#2FB67C', flex: 'none' }} />
           </div>
-          <div className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }} title={live.lastEvent}>{live.lastEvent}</div>
+          <div className="mono trunc side-label" style={{ fontSize: 11, color: 'var(--muted)' }} title={live.lastEvent}>{live.lastEvent}</div>
         </button>
       </aside>
 

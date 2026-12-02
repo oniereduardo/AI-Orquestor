@@ -239,7 +239,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
                             </span>
                           )}
                           <PrioBars t={t} lang={lang} />
-                          <span className="mono" title={t.code ? `#${t.id}` : undefined} style={{ fontSize: 10.5, color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{t.ref}</span>
+                          <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{t.code ? <>{t.code} <span style={{ opacity: 0.65 }}>· #{t.id}</span></> : `#${t.id}`}</span>
                         </span>
                         <span style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4 }}>{t.title}</span>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -269,7 +269,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
               return (
                 <button key={t.id} className={`hv ${flashing(t)} ${parseInt(arg, 10) === t.id || isChecked ? 'is-selected' : ''}`} aria-current={parseInt(arg, 10) === t.id || undefined} onClick={() => open(t)} style={{ width: '100%', display: 'grid', gridTemplateColumns: listCols, gap: 12, padding: '10px 14px', textAlign: 'left', alignItems: 'center', borderBottom: '1px solid var(--line)' }}>
                   {selecting && <input type="checkbox" checked={isChecked} onChange={() => {}} aria-label={L(`Seleccionar ${t.ref}`, `Select ${t.ref}`)} style={{ accentColor: 'var(--acc)', pointerEvents: 'none' }} />}
-                  <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>{t.ref}</span>
+                  <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{t.code ? <>{t.code} <span style={{ opacity: 0.65 }}>· #{t.id}</span></> : `#${t.id}`}</span>
                   <span className="trunc" style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                     <span className="trunc">{t.title}</span>
                     {t.blocked_by?.length > 0 && <span className="mono" style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, color: '#F05252', border: '1px solid rgba(240,82,82,.35)', flex: 'none' }}>{L('bloqueada por', 'blocked by')} {t.blocked_by.map((d) => d.code || `#${d.id}`).join(', ')}</span>}

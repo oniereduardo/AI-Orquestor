@@ -5,14 +5,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+### Añadido
+- **Barra lateral contraíble:** se reduce a una columna de iconos y muestra el nombre y el contador al pasar el ratón. Se alterna con el botón «Contraer menú» o con ⌘B / Ctrl+B, y el navegador lo recuerda.
+
 ### Cambiado
+- **Tablero:** las tarjetas y la lista muestran siempre el código y el número de la tarea (p. ej. «S2S-020 · #731»).
 - **El repositorio se llama ahora `Spec2Ship-AI-Assistant`** (antes `AI-Orquestor`).
   - Instalación: `curl -fsSL https://raw.githubusercontent.com/oniereduardo/Spec2Ship-AI-Assistant/main/install.sh | bash`.
   - Las URL antiguas siguen funcionando por la redirección de GitHub, y `orch update` cambia el remoto de las instalaciones existentes al nombre nuevo.
   - La carpeta de datos sigue siendo `~/.ai-orchestrator`.
 
 ### Corregido
-- **Tablero:** con nombres de proyecto largos o ventanas estrechas, el código de la tarea bajaba a una segunda línea. Ahora la cabecera de la tarjeta ocupa una línea, la etiqueta del proyecto se recorta con «…» (nombre completo al pasar el ratón) y el código queda arriba a la derecha, con el número de tarea en el tooltip.
+- **Tablero:** con nombres de proyecto largos o ventanas estrechas, el código de la tarea bajaba a una segunda línea. Ahora la cabecera de la tarjeta ocupa una línea, la etiqueta del proyecto se recorta con «…» (nombre completo al pasar el ratón) y el código y el número quedan arriba a la derecha.
 - **Instalador:**
   - Si falla un paso (pip, npm, git), se muestran las últimas líneas de su salida y la ruta del registro completo; antes la instalación se detenía sin explicar por qué.
   - En Windows, un fallo de npm o pip ya no deja continuar la instalación como si nada.
