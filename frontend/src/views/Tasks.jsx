@@ -669,7 +669,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
           {t && tab === 'commits' && <CommitsTab data={commitsData} error={commitsError} task={t} onCopy={(h) => { try { navigator.clipboard.writeText(h) } catch { /* */ } toast(L('Código de commit copiado', 'Commit hash copied'), h.slice(0, 7)) }} />}
           {t && tab === 'tests' && <TestsTab last={last} runs={t.tests} task={t} />}
           {t && tab === 'chat' && (
-            <Chat messages={t.messages} onSend={sendMessage} defaultRecipient={t.agent || '*'} projectId={t.project_id} onOpenArtifact={(ref) => go('artifacts', ref)} emptyText={L('Sin mensajes. Lo que escribas aquí le llega al agente elegido.', 'No messages yet. Anything you write here is sent to the selected agent.')}
+            <Chat fill messages={t.messages} onSend={sendMessage} defaultRecipient={t.agent || '*'} projectId={t.project_id} onOpenArtifact={(ref) => go('artifacts', ref)} emptyText={L('Sin mensajes. Lo que escribas aquí le llega al agente elegido.', 'No messages yet. Anything you write here is sent to the selected agent.')}
               recipients={[...new Set([t.agent, ...agentsList].filter(Boolean))].map((a) => [a, a]).concat([['*', L('Cualquier agente', 'Any agent')]])} />
           )}
           {t && tab === 'activity' && (t.logs.length ? (

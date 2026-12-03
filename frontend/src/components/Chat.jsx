@@ -41,6 +41,11 @@ function DeliveryHint({ to, pending }) {
   const { lang, L } = useT();
   const { data } = useData("/api/agents", ["agent", "message"]);
   const toast = useToast();
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    try { setDismissed(localStorage.getItem(`orch-chat-hint:${to}`) === "1"); } catch { /* */ }
+  }, [to]);
+  if (dismissed) return null;
   if (!data || !to || to === "Usuario") return null;
   const copy = (text, what) => {
     try {
@@ -83,39 +88,117 @@ function DeliveryHint({ to, pending }) {
     ? L(` Tienes ${pending} sin leer.`, ` ${pending} unread.`)
     : "";
   if (to === "*")
-    return box(
-      pending ? "warn" : "info",
-      <>
-        {L(
-          "Lo leerá el primer agente que revise sus mensajes.",
-          "The first agent to check its inbox will read this.",
+    return (
+      <div style={{ position: "relative" }}>
+        {box(
+          pending ? "warn" : "info",
+          <>
+            {L(
+              "Lo leerá el primer agente que revise sus mensajes.",
+              "The first agent to check its inbox will read this.",
+            )}
+            {waiting}
+          </>,
         )}
-        {waiting}
-      </>,
+        <button
+          type="button"
+          onClick={() => {
+            try { localStorage.setItem(`orch-chat-hint:${to}`, "1"); } catch {}
+            setDismissed(true);
+          }}
+          style={{
+            padding: 0,
+            border: 0,
+            background: "transparent",
+            color: "var(--muted)",
+            fontSize: 14,
+            lineHeight: 1,
+            cursor: "pointer",
+            flex: "none",
+            position: "absolute",
+            top: 6,
+            right: 8,
+          }}
+        >
+          ×
+        </button>
+      </div>
     );
   const a = data.agents.find((x) => x.name === to);
   if (!a) return null;
   if (a.delivery === "none") {
-    return box(
-      "info",
-      <>
-        {L(
-          `${to} está configurado sin buzón. Lo que escribas aquí se guarda solo como nota local.`,
-          `${to} is configured without an inbox. Anything you write here is saved only as a local note.`,
+    return (
+      <div style={{ position: "relative" }}>
+        {box(
+          "info",
+          <>
+            {L(
+              `${to} está configurado sin buzón. Lo que escribas aquí se guarda solo como nota local.`,
+              `${to} is configured without an inbox. Anything you write here is saved only as a local note.`,
+            )}
+          </>,
         )}
-      </>,
+        <button
+          type="button"
+          onClick={() => {
+            try { localStorage.setItem(`orch-chat-hint:${to}`, "1"); } catch {}
+            setDismissed(true);
+          }}
+          style={{
+            padding: 0,
+            border: 0,
+            background: "transparent",
+            color: "var(--muted)",
+            fontSize: 14,
+            lineHeight: 1,
+            cursor: "pointer",
+            flex: "none",
+            position: "absolute",
+            top: 6,
+            right: 8,
+          }}
+        >
+          ×
+        </button>
+      </div>
     );
   }
   if (a.auto_delivery) {
-    return box(
-      "ok",
-      <>
-        {L(
-          `● Entrega automática · ${to} recibe tus mensajes al instante en su siguiente turno.`,
-          `● Automatic delivery · ${to} receives your messages automatically on its next turn.`,
+    return (
+      <div style={{ position: "relative" }}>
+        {box(
+          "ok",
+          <>
+            {L(
+              `● Entrega automática · ${to} recibe tus mensajes al instante en su siguiente turno.`,
+              `● Automatic delivery · ${to} receives your messages automatically on its next turn.`,
+            )}
+            {waiting}
+          </>,
         )}
-        {waiting}
-      </>,
+        <button
+          type="button"
+          onClick={() => {
+            try { localStorage.setItem(`orch-chat-hint:${to}`, "1"); } catch {}
+            setDismissed(true);
+          }}
+          style={{
+            padding: 0,
+            border: 0,
+            background: "transparent",
+            color: "var(--muted)",
+            fontSize: 14,
+            lineHeight: 1,
+            cursor: "pointer",
+            flex: "none",
+            position: "absolute",
+            top: 6,
+            right: 8,
+          }}
+        >
+          ×
+        </button>
+      </div>
     );
   }
   const seen =
@@ -139,58 +222,82 @@ function DeliveryHint({ to, pending }) {
     flex: "none",
   };
   return (
-    <div
-      role="note"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-        padding: "8px 10px",
-        borderRadius: 8,
-        border: `1px solid ${pending ? TONE.warn.c : "var(--line)"}`,
-        background: pending ? TONE.warn.bg : "var(--elev)",
-        fontSize: 12,
-        lineHeight: 1.45,
-      }}
-    >
-      <span>
-        {a.presence === "online" ? (
-          <>
-            {L(
-              `${to} está conectado, pero solo ve los mensajes cuando revisa su buzón.`,
-              `${to} is online, but only sees messages when it checks its inbox.`,
-            )}
-          </>
-        ) : (
-          <>
-            {L(
-              `${to} no está conectado (${seen}). El mensaje esperará a su próxima sesión.`,
-              `${to} is offline (${seen}). Your message will wait for its next session.`,
-            )}
-          </>
-        )}
-        {waiting} {L("Para que lo lea, escríbele:", "To prompt it, send:")}{" "}
-        <b>«{phrase}»</b>
-      </span>
-      <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        <button
-          type="button"
-          className="hv"
-          style={btn}
-          onClick={() => copy(phrase, L("Frase", "Prompt"))}
-        >
-          {L("Copiar frase", "Copy prompt")}
-        </button>
-        <button
-          type="button"
-          className="hv mono"
-          style={btn}
-          onClick={() => copy(cmd, L("Comando", "Command"))}
-          title={cmd}
-        >
-          {L("Copiar comando", "Copy command")}
-        </button>
-      </span>
+    <div style={{ position: "relative" }}>
+      <div
+        role="note"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 6,
+          padding: "8px 10px",
+          borderRadius: 8,
+          border: `1px solid ${pending ? TONE.warn.c : "var(--line)"}`,
+          background: pending ? TONE.warn.bg : "var(--elev)",
+          fontSize: 12,
+          lineHeight: 1.45,
+        }}
+      >
+        <span>
+          {a.presence === "online" ? (
+            <>
+              {L(
+                `${to} está conectado, pero solo ve los mensajes cuando revisa su buzón.`,
+                `${to} is online, but only sees messages when it checks its inbox.`,
+              )}
+            </>
+          ) : (
+            <>
+              {L(
+                `${to} no está conectado (${seen}). El mensaje esperará a su próxima sesión.`,
+                `${to} is offline (${seen}). Your message will wait for its next session.`,
+              )}
+            </>
+          )}
+          {waiting} {L("Para que lo lea, escríbele:", "To prompt it, send:")}{" "}
+          <b>«{phrase}»</b>
+        </span>
+        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="hv"
+            style={btn}
+            onClick={() => copy(phrase, L("Frase", "Prompt"))}
+          >
+            {L("Copiar frase", "Copy prompt")}
+          </button>
+          <button
+            type="button"
+            className="hv mono"
+            style={btn}
+            onClick={() => copy(cmd, L("Comando", "Command"))}
+            title={cmd}
+          >
+            {L("Copiar comando", "Copy command")}
+          </button>
+        </span>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          try { localStorage.setItem(`orch-chat-hint:${to}`, "1"); } catch {}
+          setDismissed(true);
+        }}
+        style={{
+          padding: 0,
+          border: 0,
+          background: "transparent",
+          color: "var(--muted)",
+          fontSize: 14,
+          lineHeight: 1,
+          cursor: "pointer",
+          flex: "none",
+          position: "absolute",
+          top: 6,
+          right: 8,
+        }}
+      >
+        ×
+      </button>
     </div>
   );
 }
@@ -226,6 +333,20 @@ export default function Chat({
   const [text, setText] = useState("");
   const [to, setTo] = useState(defaultRecipient);
   const [busy, setBusy] = useState(false);
+  // Borrador persistente: al cambiar de pestaña y volver se recupera lo escrito.
+  const draftKey = useMemo(
+    () => `orch-chat-draft:${projectId || "general"}:${String(defaultRecipient)}`,
+    [projectId, defaultRecipient],
+  );
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(draftKey);
+      if (saved != null) setText(saved);
+    } catch { /* localStorage no disponible */ }
+  }, [draftKey]);
+  useEffect(() => {
+    try { localStorage.setItem(draftKey, text); } catch { /* */ }
+  }, [text, draftKey]);
   const [attachments, setAttachments] = useState([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [artQuery, setArtQuery] = useState("");
@@ -640,13 +761,15 @@ export default function Chat({
           placeholder={effectivePlaceholder}
           style={{
             width: "100%",
-            resize: "vertical",
+            resize: "none",
             border: 0,
             outline: "none",
             background: "transparent",
             padding: "9px 11px",
             lineHeight: 1.5,
             minHeight: compact ? 52 : 70,
+            maxHeight: 180,
+            overflowY: "auto",
           }}
         />
         <div
