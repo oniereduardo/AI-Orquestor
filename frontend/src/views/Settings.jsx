@@ -15,7 +15,7 @@ import { AgentModal, HookPreviewModal } from '../components/AgentModals'
 import { Btn, Seg, inputStyle } from '../components/Form'
 import {
   AUTO_DELIVERY_TYPES, AgentAvatar, Card, CardHead, CardRow, ChipInput,
-  DeliveryBadge, IntegrationItem, StackBadges, Switch,
+  DeliveryBadge, IntegrationItem, IntegrationLogo, StackBadges, Switch,
 } from '../components/Shared'
 
 const LOCAL_URL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
@@ -24,7 +24,8 @@ const TABS = [
   ['general', 'General', 'General', 'gear'],
   ['agents', 'Agentes', 'Agents', 'robot'],
   ['integrations', 'Integraciones', 'Integrations', 'plug'],
-  ['report', 'Reporte y Basecamp', 'Report & Basecamp', 'fileText'],
+  ['configure-integrations', 'Configurar integraciones', 'Configure integrations', 'code'],
+  ['report-design', 'Diseño de reporte', 'Report design', 'fileText'],
   ['analyzers', 'Analizadores', 'Analyzers', 'network'],
   ['system', 'Sistema', 'System', 'monitor'],
   ['trash', 'Papelera', 'Trash', 'trash'],
@@ -36,10 +37,12 @@ const ARG_TO_TAB = {
   notifications: 'general',
   agents: 'agents',
   integrations: 'integrations',
+  'configure-integrations': 'configure-integrations',
   gitlab: 'integrations',
   github: 'integrations',
-  basecamp: 'integrations',
-  report: 'report',
+  basecamp: 'configure-integrations',
+  report: 'report-design',
+  'report-design': 'report-design',
   analyzers: 'analyzers',
   system: 'system',
   trash: 'trash',
@@ -107,7 +110,8 @@ export default function Settings({ allProjects, setCrumb, openOnboarding, theme,
           {tab === 'general' && <GeneralSection allProjects={allProjects} openOnboarding={openOnboarding} theme={theme} setTheme={setTheme} />}
           {tab === 'agents' && <AgentsSection />}
           {tab === 'integrations' && <IntegrationsSection />}
-          {tab === 'report' && <ReportBasecampSection />}
+          {tab === 'configure-integrations' && <ConfigureIntegrationsSection goTab={pickTab} />}
+          {tab === 'report-design' && <ReportDesignSection />}
           {tab === 'analyzers' && <AnalyzersSection />}
           {tab === 'system' && <SystemSection />}
           {tab === 'trash' && <TrashCard allProjects={allProjects} />}
@@ -517,22 +521,178 @@ function IntegrationsSection() {
   )
 }
 
-// ── 4. Reporte y Basecamp ───────────────────────────────────────────────────
+// ── 4. Diseño de reporte ────────────────────────────────────────────────────
 
-function ReportBasecampSection() {
+const REPORT_ACCENTS = ['#7C7CF0', '#4C8DFF', '#2FB67C', '#D29922', '#E06C9F', '#14171C']
+const REPORT_FONTS = {
+  sans: 'Inter, -apple-system, "Segoe UI", sans-serif',
+  serif: 'Georgia, "Times New Roman", serif',
+  mono: '"JetBrains Mono", Menlo, monospace',
+}
+
+function ReportDesignSection() {
   const { en, L } = useT()
   const { settings: s, update } = useSettings()
-  const { data: bc, reload: reloadBc } = useData('/api/basecamp/status', ['settings'])
   const toast = useToast()
 
   const defaultRepLang = en ? 'en' : 'es'
   const defaultRepTitle = en ? 'Monthly report · {mes}' : 'Reporte mensual · {mes}'
-  const rep = s.report ?? { hours: 160, language: defaultRepLang, title: defaultRepTitle }
-  const [hours, setHours] = useState(String(rep.hours ?? 160))
+  const rep = s.report ?? {}
   const [repLang, setRepLang] = useState(rep.language ?? defaultRepLang)
   const [title, setTitle] = useState(rep.title ?? defaultRepTitle)
+  const [accent, setAccent] = useState(rep.accent ?? '#7C7CF0')
+  const [font, setFont] = useState(rep.font ?? 'sans')
+  const [density, setDensity] = useState(rep.density ?? 'normal')
+  const [showHeader, setShowHeader] = useState(rep.show_header ?? true)
+  const [showFooter, setShowFooter] = useState(rep.show_footer ?? true)
   const [savingRep, setSavingRep] = useState(false)
   const [savedRep, flashRep] = useFlashSuccess()
+
+  useEffect(() => {
+    setRepLang(rep.language ?? defaultRepLang)
+    setTitle(rep.title ?? defaultRepTitle)
+    setAccent(rep.accent ?? '#7C7CF0')
+    setFont(rep.font ?? 'sans')
+    setDensity(rep.density ?? 'normal')
+    setShowHeader(rep.show_header ?? true)
+    setShowFooter(rep.show_footer ?? true)
+  }, [rep.language, rep.title, rep.accent, rep.font, rep.density, rep.show_header, rep.show_footer, defaultRepLang, defaultRepTitle])
+
+  const previewTitle = useMemo(() => {
+    const now = new Date()
+    const m = repLang === 'en' ? `${MESES_EN[now.getMonth()]} ${now.getFullYear()}` : `${MESES_ES[now.getMonth()]} ${now.getFullYear()}`
+    return (title || defaultRepTitle).replace(/\{mes\}/gi, m)
+  }, [title, repLang, defaultRepTitle])
+
+  const accentValid = /^#[0-9a-fA-F]{6}$/.test(accent)
+
+  const saveReport = async () => {
+    if (!title.trim() || !accentValid) return
+    setSavingRep(true)
+    try {
+      await update({
+        report: {
+          language: repLang,
+          title: title.trim(),
+          accent,
+          font,
+          density,
+          show_header: showHeader,
+          show_footer: showFooter,
+        },
+      })
+      flashRep()
+      toast(L('Diseño del reporte guardado', 'Report design saved'))
+    } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) } finally { setSavingRep(false) }
+  }
+
+  const previewFontSize = density === 'compact' ? 11.5 : density === 'airy' ? 13 : 12.2
+  const previewLH = density === 'compact' ? 1.42 : density === 'airy' ? 1.78 : 1.58
+
+  return (
+    <Card>
+      <CardHead
+        title={L('Diseño de reporte', 'Report design')}
+        sub={L('Personaliza la plantilla, tipografía y estilo visual de los reportes exportados.', 'Customize the template, typography, and visual style of exported reports.')}
+        right={<Btn primary type="button" disabled={!title.trim() || !accentValid} loading={savingRep} success={savedRep} onClick={saveReport} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar diseño', 'Save design')}</Btn>}
+      />
+      <div style={{ padding: 18, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: 20, alignItems: 'start' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Idioma del reporte', 'Report language')}</span>
+            <div style={{ alignSelf: 'flex-start' }}>
+              <Seg label={L('Idioma del reporte', 'Report language')} value={repLang} options={[['es', 'Español'], ['en', 'English']]} onChange={setRepLang} />
+            </div>
+          </div>
+
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Título', 'Title')}</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} style={inputStyle} />
+            <span style={{ fontSize: 11.5, color: 'var(--muted)' }}><span className="mono">{'{mes}'}</span> {L('se sustituye por el mes del reporte.', 'is replaced by the report month.')}</span>
+          </label>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Color de acento', 'Accent color')}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+              {REPORT_ACCENTS.map((c) => (
+                <button key={c} type="button" onClick={() => setAccent(c)} aria-label={c}
+                  style={{ width: 24, height: 24, borderRadius: 999, background: c, border: accent.toLowerCase() === c.toLowerCase() ? '2px solid var(--fg)' : '1px solid rgba(128,128,128,.35)', boxShadow: accent.toLowerCase() === c.toLowerCase() ? '0 0 0 2px var(--bg)' : 'none' }} />
+              ))}
+              <input className="mono" value={accent} onChange={(e) => setAccent(e.target.value)} maxLength={7}
+                style={{ ...inputStyle, width: 88, padding: '4px 8px', fontSize: 11.5, borderColor: accentValid ? 'var(--line)' : '#F05252' }} />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Tipografía', 'Typography')}</span>
+            <div style={{ alignSelf: 'flex-start' }}>
+              <Seg label={L('Tipografía', 'Typography')} value={font} options={[['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']]} onChange={setFont} />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Densidad', 'Density')}</span>
+            <div style={{ alignSelf: 'flex-start' }}>
+              <Seg label={L('Densidad', 'Density')} value={density} options={[['compact', L('Compacto', 'Compact')], ['normal', 'Normal'], ['airy', L('Amplio', 'Airy')]]} onChange={setDensity} />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6, borderTop: '1px solid var(--line)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <span style={{ fontSize: 12.5 }}>{L('Mostrar cabecera de documento', 'Show document header')}</span>
+              <Switch checked={showHeader} onChange={setShowHeader} label={L('Mostrar cabecera', 'Show header')} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <span style={{ fontSize: 12.5 }}>{L('Mostrar pie de página', 'Show page footer')}</span>
+              <Switch checked={showFooter} onChange={setShowFooter} label={L('Mostrar pie de página', 'Show footer')} />
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{L('Vista previa del documento', 'Document preview')}</span>
+          <div className="paper" style={{ padding: '20px 22px', borderRadius: 8, background: '#FFFFFF', color: '#14171C', border: '1px solid var(--line)', boxShadow: '0 6px 22px rgba(0,0,0,.18)', fontFamily: REPORT_FONTS[font] ?? REPORT_FONTS.sans, fontSize: previewFontSize, lineHeight: previewLH }}>
+            {showHeader && (
+              <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, color: '#6A717E', borderBottom: '1px solid #E3E6EB', paddingBottom: 7, marginBottom: 14 }}>
+                <span>{repLang === 'en' ? 'Project · Monthly report' : 'Proyecto · Reporte mensual'}</span>
+                <span>Spec2Ship</span>
+              </div>
+            )}
+            <div style={{ fontSize: 16, fontWeight: 700, color: '#14171C', marginBottom: 4 }}>{previewTitle}</div>
+            <div className="mono" style={{ fontSize: 10.5, color: '#555C68', marginBottom: 14 }}>
+              {repLang === 'en' ? 'Estimated time summed from planned tasks' : 'Tiempo estimado sumado desde las tareas planificadas'} · {repLang === 'en' ? 'English' : 'Español'}
+            </div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: '#14171C', paddingBottom: 4, marginBottom: 8, borderBottom: `2px solid ${accentValid ? accent : '#7C7CF0'}44` }}>
+              {repLang === 'en' ? '1. Summary of completed work' : '1. Resumen del trabajo realizado'}
+            </div>
+            <ul style={{ margin: '0 0 12px', paddingLeft: 18, color: '#2B313B' }}>
+              <li>{repLang === 'en' ? 'Modularized integrations and report layout (6 h)' : 'Modularización de integraciones y diseño de reportes (6 h)'}</li>
+              <li>{repLang === 'en' ? 'Added automated tests and QA verification (4 h)' : 'Pruebas automatizadas y verificación QA (4 h)'}</li>
+            </ul>
+            <div style={{ borderLeft: `3px solid ${accentValid ? accent : '#7C7CF0'}`, background: '#F7F8FA', padding: '6px 10px', borderRadius: '0 5px 5px 0', color: '#3D4450', fontSize: previewFontSize - 0.8 }}>
+              {repLang === 'en' ? 'All milestones verified with estimated hours per task.' : 'Todos los hitos verificados con estimación real por tarea.'}
+            </div>
+            {showFooter && (
+              <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#7C8492', borderTop: '1px solid #E3E6EB', paddingTop: 7, marginTop: 16 }}>
+                <span className="trunc">{previewTitle}</span>
+                <span>Spec2Ship</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+// ── 4b. Configurar integraciones (agrupado por conector) ────────────────────
+
+function ConfigureIntegrationsSection({ goTab }) {
+  const { en, L } = useT()
+  const { settings: s } = useSettings()
+  const { data: bc, reload: reloadBc } = useData('/api/basecamp/status', ['settings'])
+  const { data: ints } = useData('/api/integrations', ['integration'])
+  const toast = useToast()
 
   const [rules, setRules] = useState([])
   const [exclude, setExclude] = useState([])
@@ -547,12 +707,6 @@ function ReportBasecampSection() {
   const [savedBc, flashBc] = useFlashSuccess()
 
   useEffect(() => {
-    setHours(String(rep.hours ?? 160))
-    setRepLang(rep.language ?? defaultRepLang)
-    setTitle(rep.title ?? defaultRepTitle)
-  }, [rep.hours, rep.language, rep.title, defaultRepLang, defaultRepTitle])
-
-  useEffect(() => {
     if (!bc) return
     setRules((bc.rules ?? []).map((r) => ({ match: [...(r.match ?? [])], group: r.group ?? '' })))
     setExclude([...(bc.exclude ?? [])])
@@ -564,25 +718,6 @@ function ReportBasecampSection() {
     const map = bc.sprint_todosets ?? {}
     setSprints(Object.entries(map).map(([name, id]) => ({ name, id: String(id) })))
   }, [bc, s.basecamp?.user_agent])
-
-  const numHours = Number(hours)
-  const hoursInvalid = !hours.trim() || Number.isNaN(numHours) || numHours < 1 || numHours > 744
-
-  const previewTitle = useMemo(() => {
-    const now = new Date()
-    const m = repLang === 'en' ? `${MESES_EN[now.getMonth()]} ${now.getFullYear()}` : `${MESES_ES[now.getMonth()]} ${now.getFullYear()}`
-    return (title || defaultRepTitle).replace(/\{mes\}/gi, m)
-  }, [title, repLang, defaultRepTitle])
-
-  const saveReport = async () => {
-    if (hoursInvalid || !title.trim()) return
-    setSavingRep(true)
-    try {
-      await update({ report: { hours: Math.round(numHours), language: repLang, title: title.trim() } })
-      flashRep()
-      toast(L('Plantilla del reporte guardada', 'Report template saved'))
-    } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) } finally { setSavingRep(false) }
-  }
 
   const saveBasecamp = async () => {
     setSavingBc(true)
@@ -598,7 +733,7 @@ function ReportBasecampSection() {
       if (userAgent.trim()) body.user_agent = userAgent.trim()
       await api.patch('/api/basecamp/config', body)
       flashBc()
-      toast(L('Reglas de Basecamp guardadas', 'Basecamp rules saved'), L(`${cleanRules.length} reglas · ${exclude.length} exclusiones`, `${cleanRules.length} rules · ${exclude.length} exclusions`))
+      toast(L('Configuración de Basecamp guardada', 'Basecamp settings saved'), L(`${cleanRules.length} reglas · ${exclude.length} exclusiones`, `${cleanRules.length} rules · ${exclude.length} exclusions`))
       reloadBc()
     } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) } finally { setSavingBc(false) }
   }
@@ -615,44 +750,16 @@ function ReportBasecampSection() {
     return { group: null, excluded: false }
   }
 
+  const otherConnectors = (ints?.integrations ?? []).filter((i) => i.provider !== 'basecamp')
+
   return (
     <>
       <Card>
-        <CardHead title={L('Plantilla del reporte mensual', 'Monthly report template')} sub={L('Se usa en la acción monthly-report y al redactar el reporte mensual.', 'Used by monthly-report and when publishing to Basecamp.')}
-          right={<Btn primary type="button" disabled={hoursInvalid || !title.trim()} loading={savingRep} success={savedRep} onClick={saveReport} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar', 'Save')}</Btn>} />
-        <div style={{ padding: 18, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 18, alignItems: 'start' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Horas del mes', 'Monthly hours')}</span>
-              <input type="number" min={1} max={744} value={hours} onChange={(e) => setHours(e.target.value)}
-                style={{ ...inputStyle, maxWidth: 140, borderColor: hoursInvalid ? '#F05252' : 'var(--line)' }} />
-              {hoursInvalid && <span style={{ fontSize: 11.5, color: '#F05252' }}>{L('Debe estar entre 1 y 744 horas.', 'Must be between 1 and 744 hours.')}</span>}
-            </label>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Idioma del reporte', 'Report language')}</span>
-              <div style={{ alignSelf: 'flex-start' }}>
-                <Seg label={L('Idioma del reporte', 'Report language')} value={repLang} options={[['es', 'Español'], ['en', 'English']]} onChange={setRepLang} />
-              </div>
-            </div>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Título', 'Title')}</span>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} style={inputStyle} />
-              <span style={{ fontSize: 11.5, color: 'var(--muted)' }}><span className="mono">{'{mes}'}</span> {L('se sustituye por el mes del reporte.', 'is replaced by the report month.')}</span>
-            </label>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{L('Vista previa del título', 'Title preview')}</span>
-            <div className="paper" style={{ padding: '16px 18px', borderRadius: 8, background: '#FFFFFF', border: '1px solid var(--line)', boxShadow: '0 4px 16px rgba(0,0,0,.18)' }}>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#14171C' }}>{previewTitle}</div>
-              <div className="mono" style={{ fontSize: 11, color: '#555C68', marginTop: 6 }}>{hoursInvalid ? '—' : `${Math.round(numHours)} ${L('h estimadas', 'h planned')}`} · {repLang === 'en' ? 'English' : 'Español'}</div>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      <Card>
-        <CardHead title={L('Publicación en Basecamp', 'Basecamp publishing')} sub={L('Cada sección del reporte va al grupo cuya regla coincide con su título.', 'Each report section maps to the Basecamp group whose rule matches its heading.')}
-          right={<Btn primary type="button" loading={savingBc} success={savedBc} onClick={saveBasecamp} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar reglas', 'Save rules')}</Btn>} />
+        <CardHead
+          title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><IntegrationLogo provider="basecamp" size={20} />Basecamp</span>}
+          sub={L('Reglas de publicación, destino y sprints para publicar tareas en Basecamp.', 'Publishing rules, destination, and sprints for publishing tasks to Basecamp.')}
+          right={<Btn primary type="button" loading={savingBc} success={savedBc} onClick={saveBasecamp} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar reglas', 'Save rules')}</Btn>}
+        />
         <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ fontWeight: 600, fontSize: 13 }}>{L('Qué sección va a qué grupo', 'Section-to-group mapping')}</div>
@@ -749,6 +856,27 @@ function ReportBasecampSection() {
           </div>
         </div>
       </Card>
+
+      {otherConnectors.length > 0 && (
+        <Card>
+          <CardHead
+            title={L('Otros conectores', 'Other connectors')}
+            sub={L('Gestiona credenciales y conexiones activas desde Integraciones.', 'Manage credentials and active connections from Integrations.')}
+            right={<button type="button" className="hv" onClick={() => goTab('integrations')} style={{ padding: '6px 11px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{L('Abrir Integraciones', 'Open Integrations')}</button>}
+          />
+          {otherConnectors.map((item) => (
+            <CardRow
+              key={item.id}
+              title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><IntegrationLogo provider={item.provider || item.id} size={18} />{item.name}</span>}
+              sub={item.url || (item.configured ? L('Conectado', 'Connected') : L('Sin configurar', 'Not configured'))}
+            >
+              <span className="mono" style={{ fontSize: 11, color: item.configured ? '#2FB67C' : 'var(--muted)' }}>
+                {item.configured ? L('Activo', 'Active') : L('Pendiente', 'Pending')}
+              </span>
+            </CardRow>
+          ))}
+        </Card>
+      )}
     </>
   )
 }

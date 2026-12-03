@@ -181,7 +181,7 @@ def monthly_report(body: MonthlyReportIn):
         out: list[dict[str, Any]] = []
         for p in projects:
             done = rows(conn.execute(
-                "SELECT id, code, title, description, completed_at FROM tasks WHERE project_id=? AND parent_id IS NULL"
+                "SELECT id, code, title, description, estimated_hours, completed_at FROM tasks WHERE project_id=? AND parent_id IS NULL"
                 " AND deleted_at IS NULL AND status='done' AND completed_at>=? AND completed_at<? ORDER BY completed_at", (p["id"], start, end)))
             commits = []
             if (Path(p["path"]) / ".git").exists():
@@ -190,16 +190,14 @@ def monthly_report(body: MonthlyReportIn):
                                       capture_output=True, text=True, timeout=20)
                 commits = [dict(zip(("date", "subject"), line.split("\t", 1)))
                            for line in proc.stdout.splitlines() if "\t" in line]
+            est_hours = round(sum(float(t.get("estimated_hours") or 0) for t in done), 1)
             out.append({"project_id": p["id"], "project": p["name"], "tasks_done": done, "commits": commits,
-                        "active_days": len({c["date"] for c in commits})})
-    total_days = sum(int(x["active_days"]) for x in out) or 1
-    for x in out:
-        x["suggested_hours"] = round(_report_cfg()["hours"] * int(x["active_days"]) / total_days)
+                        "active_days": len({c["date"] for c in commits}), "suggested_hours": est_hours})
     out_file = PROJECTS_DIR / f"report-{body.month}.json"
     out_file.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
     art = _monthly_artifact(body.month, out)
     return {"month": body.month, "projects": out, "saved_to": str(out_file), "artifact": art["path"],
-            "note": "Horas sugeridas por días con actividad; son estimadas y ajustables."}
+            "note": "Horas calculadas a partir del tiempo estimado de cada tarea completada."}
 
 
 def _report_cfg() -> dict:
@@ -217,13 +215,14 @@ def _monthly_artifact(month: str, data: list[dict]) -> dict:
     label = f"{MESES[int(m) - 1]} {y}"
     rc = _report_cfg()
     title = rc["title"].replace("{mes}", label)
+    total_hours = round(sum(float(p.get("suggested_hours") or 0) for p in data), 1)
     lines = [f"# {title}", "",
              "> [!NOTE]", "> Materia prima generada desde Acciones: tareas cerradas y commits del mes por proyecto. "
-             f"Las horas son estimadas (reparto de {rc['hours']} h por días con actividad) y se pueden ajustar.", "",
-             "## Resumen", "", "| Proyecto | Tareas cerradas | Commits | Días con actividad | Horas sugeridas |",
+             f"Total estimado según las tareas completadas: {total_hours:g} h.", "",
+             "## Resumen", "", "| Proyecto | Tareas cerradas | Commits | Días con actividad | Horas estimadas |",
              "| --- | --- | --- | --- | --- |"]
     for p in data:
-        lines.append(f"| {p['project']} | {len(p['tasks_done'])} | {len(p['commits'])} | {p['active_days']} | {p['suggested_hours']} h |")
+        lines.append(f"| {p['project']} | {len(p['tasks_done'])} | {len(p['commits'])} | {p['active_days']} | {p['suggested_hours']:g} h |")
     for p in data:
         if not (p["tasks_done"] or p["commits"]):
             continue

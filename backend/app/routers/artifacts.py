@@ -270,9 +270,11 @@ def export_artifact(project_id: str, name: str, body: ExportIn):
     dest = _unique(DOWNLOADS / f"{_slug(m['title'])}.{body.format}")
     proj = _projects().get(project_id, {}).get("name", "General")
     meta_line = f"{proj} · {m['type']} · actualizado {m['updated'][:10]}"
+    from .. import settings as _settings
+    design = _settings.load().get("report")
     try:
         if body.format == "pdf":
-            export.to_pdf(m["content"], m["title"], dest, meta_line)
+            export.to_pdf(m["content"], m["title"], dest, meta_line, design=design)
         elif body.format == "docx":
             export.to_docx(m["content"], m["title"], dest, meta_line)
         else:

@@ -102,10 +102,45 @@ h1, h2, h3 { page-break-after: avoid; }
 """
 
 
-def to_html_document(md: str, title: str, meta_line: str = "") -> str:
-    head = f'<header class="meta"><span>{htmlmod.escape(meta_line)}</span><span>Spec2Ship AI Assistant</span></header>' if meta_line else ""
-    return (f'<!doctype html><html lang="es"><head><meta charset="utf-8"><title>{htmlmod.escape(title)}</title>'
-            f"<style>{PRINT_CSS}</style></head><body>{head}{to_html_body(md)}</body></html>")
+_FONT_STACKS = {
+    "sans": 'Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif',
+    "serif": 'Georgia, "Times New Roman", "Iowan Old Style", serif',
+    "mono": '"JetBrains Mono", Menlo, Consolas, monospace',
+}
+_DENSITY_STYLE = {
+    "compact": ("9.5pt", "1.42"),
+    "normal": ("10.5pt", "1.6"),
+    "airy": ("11.2pt", "1.78"),
+}
+
+
+def to_html_document(md: str, title: str, meta_line: str = "", design: dict | None = None) -> str:
+    d = design or {}
+    accent = d.get("accent") or "#5B5BD6"
+    font_css = _FONT_STACKS.get(d.get("font") or "sans", _FONT_STACKS["sans"])
+    size_css, lh_css = _DENSITY_STYLE.get(d.get("density") or "normal", _DENSITY_STYLE["normal"])
+    show_header = d.get("show_header", True)
+    show_footer = d.get("show_footer", True)
+    lang = "en" if d.get("language") == "en" else "es"
+
+    overrides = (
+        f"body {{ font-family: {font_css}; font-size: {size_css}; line-height: {lh_css}; }}\n"
+        f"a {{ color: {accent}; }}\n"
+        f"h2 {{ border-bottom-color: {accent}44; }}\n"
+        f"blockquote {{ border-left-color: {accent}; }}\n"
+        "footer.doc-foot { margin-top: 28px; padding-top: 8px; border-top: 1px solid #E3E6EB; "
+        'font: 8pt "JetBrains Mono", Menlo, monospace; color: #7C8492; display: flex; justify-content: space-between; }\n'
+    )
+    head = (
+        f'<header class="meta"><span>{htmlmod.escape(meta_line)}</span><span>Spec2Ship</span></header>'
+        if (meta_line and show_header) else ""
+    )
+    foot = (
+        f'<footer class="doc-foot"><span>{htmlmod.escape(title)}</span><span>Spec2Ship</span></footer>'
+        if show_footer else ""
+    )
+    return (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{htmlmod.escape(title)}</title>'
+            f"<style>{PRINT_CSS}\n{overrides}</style></head><body>{head}{to_html_body(md)}{foot}</body></html>")
 
 
 # ---------------------------------------------------------------- PDF
@@ -143,13 +178,13 @@ def find_chrome() -> str | None:
     return None
 
 
-def to_pdf(md: str, title: str, dest: Path, meta_line: str = "") -> Path:
+def to_pdf(md: str, title: str, dest: Path, meta_line: str = "", design: dict | None = None) -> Path:
     chrome = find_chrome()
     if not chrome:
         raise RuntimeError("No se encontró Chrome/Chromium para generar el PDF")
     with tempfile.TemporaryDirectory(prefix="orch-pdf-") as tmp:
         src = Path(tmp) / "doc.html"
-        src.write_text(to_html_document(md, title, meta_line), encoding="utf-8")
+        src.write_text(to_html_document(md, title, meta_line, design=design), encoding="utf-8")
         out = Path(tmp) / "out.pdf"
         cmd = [chrome, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--no-first-run",
                f"--user-data-dir={tmp}/profile", f"--print-to-pdf={out}", src.as_uri()]

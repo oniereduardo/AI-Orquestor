@@ -76,12 +76,13 @@ def test_github_and_hosting(client, root, monkeypatch):
 
 
 def test_report_template(client, root):
-    client.patch("/api/settings", json={"report": {"hours": 120, "title": "Informe de {mes}"}})
+    client.patch("/api/settings", json={"report": {"title": "Informe de {mes}", "accent": "#2FB67C", "font": "serif", "density": "airy"}})
     r = client.post("/api/actions/monthly-report", json={"month": "2026-11"}).json()
-    assert sum(p["suggested_hours"] for p in r["projects"]) in (0, 120, 119, 121)
+    assert isinstance(r["projects"], list)
     art = client.get("/api/artifacts/general/reporte-mensual-2026-11.md").json()
-    assert art["title"] == "Informe de noviembre 2026" and "120 h" in art["content"]
-    assert client.get("/api/settings").json()["report"]["language"] == "es"
+    assert art["title"] == "Informe de noviembre 2026"
+    rep = client.get("/api/settings").json()["report"]
+    assert rep["language"] == "es" and rep["accent"] == "#2FB67C" and rep["font"] == "serif" and "hours" not in rep
 
 
 def test_custom_action_project_modes(client):

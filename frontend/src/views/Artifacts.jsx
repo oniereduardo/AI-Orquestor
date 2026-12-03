@@ -7,7 +7,7 @@ import { buildMonthlyDraftPrompt } from '../lib/monthlyPrompt'
 import Icon from '../components/Icons'
 import { Btn } from '../components/Form'
 import Markdown from '../components/Markdown'
-import { CopyBtn, CountUp, ErrorLine } from '../components/Shared'
+import { CopyBtn, CountUp, ErrorLine, IntegrationLogo } from '../components/Shared'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import ArtifactEditor from '../components/ArtifactEditor'
 import BasecampModal from '../components/BasecampModal'
@@ -44,6 +44,11 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
   const { lang, en, L } = useT()
   const toast = useToast()
   const { data, error } = useData('/api/artifacts', ['artifact'])
+  const { data: intsData } = useData('/api/integrations', ['integration'])
+  const publishIntegrations = useMemo(
+    () => (intsData?.integrations ?? []).filter((i) => i.configured && (i.capabilities?.includes('publish') || ['basecamp', 'jira', 'linear'].includes(i.provider || i.id))),
+    [intsData],
+  )
   const [q, setQ] = useState('')
   const [kind, setKind] = useState('all')
   const [busy, setBusy] = useState(null)
@@ -162,7 +167,7 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
 
       {showPreview && <div className="resizable-col" style={{ flex: 'none', width: panel.width, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--card)', minHeight: 0, position: 'relative' }}>
         <ResizeHandle panel={panel} label={L('Cambiar el ancho de la vista previa', 'Resize preview panel')} />
-        {sel ? <Preview key={sel.path} a={sel} p={projOf(sel.project_id)} agents={configuredAgents} go={go} toast={toast} exportArt={exportArt} isBusy={isBusy} onEdit={() => setEditor({ artifact: sel })} onDelete={() => remove(sel)} onBasecamp={() => setBc(sel)} onClose={closePreview} /> : (
+        {sel ? <Preview key={sel.path} a={sel} p={projOf(sel.project_id)} agents={configuredAgents} publishers={publishIntegrations} go={go} toast={toast} exportArt={exportArt} isBusy={isBusy} onEdit={() => setEditor({ artifact: sel })} onDelete={() => remove(sel)} onPublish={(pub) => { if ((pub.provider || pub.id) === 'basecamp') setBc(sel); else toast(L(`Publicación en ${pub.name}`, `Publishing to ${pub.name}`), L('usa el conector configurado', 'using configured connector')) }} onClose={closePreview} /> : (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 32, background: 'var(--elev)', textAlign: 'center' }}>
             <DocIcon kind="document" size={48} />
             <span style={{ fontWeight: 500 }}>{L('Sin vista previa', 'No preview')}</span>
@@ -175,11 +180,12 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
   )
 }
 
-function Preview({ a, p, agents = [], go, toast, exportArt, isBusy, onEdit, onDelete, onBasecamp, onClose }) {
+function Preview({ a, p, agents = [], publishers = [], go, toast, exportArt, isBusy, onEdit, onDelete, onPublish, onClose }) {
   const { lang, en, L } = useT()
   const { data: full } = useData(`/api/artifacts/${a.project_id}/${encodeURIComponent(a.name)}`, ['artifact.updated'])
   const [asking, setAsking] = useState(false)
   const [draftOpen, setDraftOpen] = useState(false)
+  const [pubOpen, setPubOpen] = useState(false)
   const agentNames = agents.map((x) => x.name).filter(Boolean)
   const k = kindOf(a.type, en)
   const content = full?.content ?? ''
@@ -243,7 +249,31 @@ function Preview({ a, p, agents = [], go, toast, exportArt, isBusy, onEdit, onDe
               )}
             </div>
           )}
-          {a.type === 'monthly' && <button className="hv" onClick={onBasecamp} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 7, border: '1px solid var(--line)' }}><Icon name="send" size={13} />{L('Publicar en Basecamp', 'Publish to Basecamp')}</button>}
+          {a.type === 'monthly' && (
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="hv"
+                disabled={!publishers.length}
+                onClick={() => (publishers.length === 1 ? onPublish(publishers[0]) : setPubOpen((o) => !o))}
+                title={!publishers.length ? L('Configura una integración de publicación en Ajustes › Integraciones', 'Configure a publishing integration in Settings › Integrations') : undefined}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 7, border: '1px solid var(--line)', opacity: publishers.length ? 1 : 0.45, cursor: publishers.length ? 'pointer' : 'not-allowed' }}
+              >
+                <Icon name="send" size={13} />{L('Publicar', 'Publish')}{publishers.length > 1 && <Icon name="chevron" size={12} stroke={2} />}
+              </button>
+              {pubOpen && publishers.length > 1 && (
+                <div className="menu-pop glass" data-state="open" style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, minWidth: 210, padding: 5, borderRadius: 10, zIndex: 40, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontSize: 10.5, color: 'var(--muted)', padding: '4px 8px', textTransform: 'uppercase', letterSpacing: '.04em' }}>{L('Publicar en', 'Publish to')}</span>
+                  {publishers.map((pub) => (
+                    <button key={pub.id} type="button" className="hv" onClick={() => { setPubOpen(false); onPublish(pub) }} style={{ width: '100%', padding: '7px 10px', borderRadius: 6, textAlign: 'left', fontSize: 12.5, color: 'var(--fg)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <IntegrationLogo provider={pub.provider || pub.id} size={16} />
+                      <span>{pub.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <CopyBtn onClick={() => { try { navigator.clipboard.writeText(full?.raw ?? content) } catch { /* */ } toast(L('Contenido copiado', 'Content copied'), a.title) }} label={L('Copiar texto', 'Copy text')} icon={<DocIcon kind="markdown" size={14} />} style={{ padding: '7px 11px', borderRadius: 7, color: 'var(--muted)' }} />
           <button className="hv" onClick={onDelete} aria-label={L('Eliminar artefacto', 'Delete artifact')} title={L('Eliminar', 'Delete')} style={{ marginLeft: 'auto', padding: '7px 9px', borderRadius: 7, color: '#F05252' }}><Icon name="trash" size={14} /></button>
         </div>
