@@ -211,6 +211,19 @@ TEMPLATES = [
     ("No se pudo ejecutar '{}': {}", "Could not run '{0}': {1}"),
     ("Origen no válido: {}", "Invalid source: {0}"),
     ("Esta acción pertenece al proyecto '{}'", "This action belongs to project '{0}'"),
+    # Perfiles declarativos de agentes y proveedores plug-and-play
+    ("El id «{}» está reservado", "Id “{0}” is reserved"),
+    ("El perfil integrado «{}» no se puede eliminar", "Built-in profile “{0}” cannot be deleted"),
+    ("Perfil inválido: se requiere id (a-z, 0-9, -, _) y name", "Invalid profile: id (a-z, 0-9, -, _) and name are required"),
+    ("Perfil «{}» no encontrado", "Profile “{0}” not found"),
+    ("Tipo de entrega no reconocido: {}", "Unrecognized delivery type: {0}"),
+    ("Error al consultar {}: {}", "Error querying {0}: {1}"),
+    ("Error al publicar en {}: {}", "Error publishing to {0}: {1}"),
+    ("{} no está configurado", "{0} is not configured"),
+    ("El proveedor «{}» no soporta importar elementos", "Provider “{0}” does not support importing items"),
+    ("El proveedor «{}» no soporta publicación directa desde este endpoint", "Provider “{0}” does not support direct publishing from this endpoint"),
+    ("Indica un Team ID de Linear para publicar", "Provide a Linear Team ID to publish"),
+    ("Indica una clave de proyecto Jira (project_key) para publicar", "Provide a Jira project key (project_key) to publish"),
 ]
 
 _COMPILED = [(re.compile("^" + "(.+?)".join(re.escape(p) for p in es.split("{}")) + "$", re.S), en) for es, en in TEMPLATES]

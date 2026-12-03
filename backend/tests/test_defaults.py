@@ -26,7 +26,12 @@ def _private_terms() -> list[str]:
 def test_seed_creates_missing_and_never_overwrites(tmp_path, monkeypatch):
     monkeypatch.setattr(defaults, "ORCH_ROOT", tmp_path)
     created = defaults.seed()
-    assert set(created) == {"core-rules/", "skills/", "ORCHESTRATOR.md", "mcps/mcps.json", "templates/flutter-clean/", "templates/spring-boot-modulo/"}
+    assert set(created) == {
+        "core-rules/", "skills/", "ORCHESTRATOR.md", "mcps/mcps.json",
+        "templates/flutter-clean/", "templates/spring-boot-modulo/",
+        "templates/react-vite-feature/", "templates/python-fastapi-module/",
+        "templates/node-express-module/", "templates/go-clean-package/",
+    }
     assert (tmp_path / "core-rules" / "00-orchestrator-protocol.md").exists()
     assert len([d for d in (tmp_path / "skills").iterdir() if d.is_dir()]) == 11
     (tmp_path / "ORCHESTRATOR.md").write_text("mío")
