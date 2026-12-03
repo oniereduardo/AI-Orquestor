@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, qs } from '../lib/api'
 import { useData, useLive, useToast } from '../lib/live'
-import { COLUMNS, STATUS, ago, home, tint } from '../lib/util'
+import { COLUMNS, STATUS, ago, tint } from '../lib/util'
 import { statusLabel, useT } from '../lib/i18n'
 import Icon from '../components/Icons'
 import { CountUp, ErrorLine } from '../components/Shared'
@@ -146,7 +146,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
                 <span style={{ width: 30, height: 30, borderRadius: 8, display: 'grid', placeItems: 'center', background: tint(meta.color, 0.16), color: meta.color, flex: 'none' }}><Icon name="hex" size={15} stroke={2} /></span>
                 <span style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
                   <span style={{ fontWeight: 600, fontSize: 14 }}>{p.name}</span>
-                  <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }} title={p.path}>{p.stack || '—'} · {home(p.path)}</span>
+                  <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }}>{p.stack || '—'}</span>
                 </span>
                 <button className="hv" onClick={() => go('tasks', null, p.id)} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, whiteSpace: 'nowrap' }}>{L('Ver tablero', 'Open board')}</button>
               </div>
