@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api, setBaseUrl } from '../lib/api'
 import { useData, useLive, useToast } from '../lib/live'
 import { useSettings } from '../lib/settings'
-import { ago, home } from '../lib/util'
+import { ago } from '../lib/util'
 import { useT } from '../lib/i18n'
 import { useFlashSuccess } from '../lib/motion'
 import AnalyzersSection from '../components/AnalyzersSection'
@@ -15,7 +15,7 @@ import { AgentModal, HookPreviewModal } from '../components/AgentModals'
 import { Btn, Seg, inputStyle } from '../components/Form'
 import {
   AUTO_DELIVERY_TYPES, AgentAvatar, Card, CardHead, CardRow, ChipInput,
-  DELIVERY_FILE_LABEL, DeliveryBadge, IntegrationItem, StackBadges, Switch,
+  DeliveryBadge, IntegrationItem, StackBadges, Switch,
 } from '../components/Shared'
 
 const LOCAL_URL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
@@ -747,14 +747,14 @@ function SystemSection() {
       ok: enabling ? L('Activar', 'Turn on') : L('Desactivar', 'Turn off'),
       title: enabling ? L('¿Arrancar el orquestador al iniciar sesión?', 'Start the orchestrator when you log in?') : L('¿Dejar de arrancarlo al iniciar sesión?', 'Stop starting it when you log in?'),
       detail: enabling
-        ? L(`Se crea este archivo en tu carpeta de usuario: ${home(auto.file)}. Surte efecto la próxima vez que inicies sesión.`, `This file is created in your user folder: ${home(auto.file)}. It takes effect the next time you log in.`)
-        : L(`Se borra ${home(auto.file)}. El orquestador sigue abierto ahora; solo deja de arrancar solo.`, `${home(auto.file)} is deleted. The orchestrator keeps running now; it just will not start by itself.`),
+        ? L('El orquestador se iniciará automáticamente en segundo plano la próxima vez que inicies sesión.', 'The orchestrator will start automatically in the background the next time you log in.')
+        : L('El orquestador sigue abierto ahora; solo dejará de arrancar automáticamente al iniciar sesión.', 'The orchestrator keeps running now; it will just stop starting automatically at login.'),
       prefix: 'POST', command: '/api/system/autostart',
     })
     if (!ok) return
     try {
       await api.post('/api/system/autostart', { enabled: enabling, confirm: true })
-      toast(enabling ? L('Arranque automático activado', 'Start at login turned on') : L('Arranque automático desactivado', 'Start at login turned off'), home(auto.file))
+      toast(enabling ? L('Arranque automático activado', 'Start at login turned on') : L('Arranque automático desactivado', 'Start at login turned off'))
       reloadAuto()
     } catch (e) { toast(L('No se pudo cambiar', 'Could not update'), e.message, true) }
   }
@@ -801,22 +801,20 @@ function SystemSection() {
       </Card>
 
       <Card>
-        <CardHead title={L('Entrega automática por agente', 'Automatic delivery per agent')} sub={L('Antes de tocar un archivo se guarda una copia .orch-bak.', 'A .orch-bak backup is saved before modifying any file.')} />
+        <CardHead title={L('Entrega automática por agente', 'Automatic delivery per agent')} sub={L('Antes de aplicar cualquier cambio se guarda una copia de seguridad.', 'A backup is saved before applying any change.')} />
         <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto' }}>
-          <div style={{ minWidth: 680 }}>
-            <div className="mono" style={{ display: 'grid', gridTemplateColumns: '140px 100px minmax(170px, 1fr) 105px 210px', gap: 12, padding: '9px 18px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
-              <span>{L('Agente', 'Agent')}</span><span>{L('Entrega', 'Delivery')}</span><span>{L('Archivo', 'File')}</span><span>{L('Estado', 'Status')}</span><span />
+          <div style={{ minWidth: 540 }}>
+            <div className="mono" style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 1fr) 120px 115px 220px', gap: 12, padding: '9px 18px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
+              <span>{L('Agente', 'Agent')}</span><span>{L('Entrega', 'Delivery')}</span><span>{L('Estado', 'Status')}</span><span />
             </div>
             {!data && <div style={{ padding: 18 }}><div className="skel" style={{ height: 90 }} /></div>}
             {data && !(data.agents ?? []).length && <div style={{ padding: 18, color: 'var(--muted)', fontSize: 12.5 }}>{L('No hay agentes configurados.', 'No agents configured.')}</div>}
             {(data?.agents ?? []).map((a, i, arr) => {
               const isAuto = AUTO_DELIVERY_TYPES.has(a.delivery)
-              const fileLabel = isAuto ? (DELIVERY_FILE_LABEL[a.delivery] ?? home(a.files?.[0] ?? '')) : '—'
               return (
-                <div key={a.name} style={{ display: 'grid', gridTemplateColumns: '140px 100px minmax(170px, 1fr) 105px 210px', gap: 12, padding: '11px 18px', alignItems: 'center', borderBottom: i === arr.length - 1 ? 0 : '1px solid var(--line)' }}>
+                <div key={a.name} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 1fr) 120px 115px 220px', gap: 12, padding: '11px 18px', alignItems: 'center', borderBottom: i === arr.length - 1 ? 0 : '1px solid var(--line)' }}>
                   <span style={{ fontWeight: 500 }}>{a.name}</span>
                   <span style={{ fontSize: 12, color: 'var(--muted)' }}>{isAuto ? L('Automático', 'Automatic') : a.delivery === 'none' ? L('Sin buzón', 'No inbox') : 'Manual'}</span>
-                  <span className="mono trunc" style={{ fontSize: 11.5, color: 'var(--muted)' }} title={fileLabel}>{fileLabel}</span>
                   <span className="mono" style={{ fontSize: 11, color: !isAuto ? 'var(--muted)' : a.installed ? '#2FB67C' : '#D29922' }}>
                     {!isAuto ? '—' : a.installed ? L('Instalada', 'Installed') : L('No instalada', 'Not installed')}
                   </span>
@@ -840,18 +838,17 @@ function SystemSection() {
 
       <Card>
         <CardHead title={L('Indicaciones del orquestador por agente', 'Orchestrator instructions per agent')}
-          sub={L('Un bloque en el archivo global de instrucciones de cada agente que le dice dónde están las reglas y cómo informar. El resto del archivo no se toca y antes se guarda una copia .orch-bak.',
-            'A block in each agent\'s global instructions file telling it where the rules are and how to report. The rest of the file is not touched and a .orch-bak backup is saved first.')} />
+          sub={L('Bloque de instrucciones globales de cada agente con las reglas y cómo informar. El resto de su configuración no se toca y antes se guarda una copia de seguridad.',
+            'Global instructions block for each agent with the rules and how to report. The rest of its configuration is untouched and a backup is saved first.')} />
         <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto' }}>
-          <div style={{ minWidth: 620 }}>
+          <div style={{ minWidth: 480 }}>
             {(data?.agents ?? []).map((a, i, arr) => {
               const st = a.instructions
               const label = { installed: L('Añadidas', 'Added'), manual: L('Escritas a mano', 'Written by hand'), missing: L('Sin añadir', 'Not added'), unsupported: '—' }[st] ?? '—'
               const color = st === 'installed' || st === 'manual' ? '#2FB67C' : st === 'missing' ? '#D29922' : 'var(--muted)'
               return (
-                <div key={a.name} style={{ display: 'grid', gridTemplateColumns: '140px minmax(170px, 1fr) 120px 190px', gap: 12, padding: '11px 18px', alignItems: 'center', borderBottom: i === arr.length - 1 ? 0 : '1px solid var(--line)' }}>
+                <div key={a.name} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 1fr) 140px 190px', gap: 12, padding: '11px 18px', alignItems: 'center', borderBottom: i === arr.length - 1 ? 0 : '1px solid var(--line)' }}>
                   <span style={{ fontWeight: 500 }}>{a.name}</span>
-                  <span className="mono trunc" style={{ fontSize: 11.5, color: 'var(--muted)' }} title={a.instructions_file || ''}>{a.instructions_file ? home(a.instructions_file) : L('Añádelas a mano', 'Add them by hand')}</span>
                   <span className="mono" style={{ fontSize: 11, color }}>{label}</span>
                   <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                     {st === 'installed' && (
