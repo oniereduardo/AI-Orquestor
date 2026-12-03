@@ -77,15 +77,25 @@ def _projects_by_connection() -> dict[str, list[dict]]:
     return out
 
 
+GIT_OPT_DEFAULTS = {
+    "default_branch": "",
+    "auto_link_commits": True,
+    "publish_issues": False,
+    "default_repo": "",
+}
+
+
 def _public_git(conn: dict, used: dict | None = None) -> dict:
     meta, cat = gc.PROVIDERS[conn["provider"]], CATALOG[conn["provider"]]
     configured, last = gc.configured(conn), _last_test.get(conn["id"])
     where = secrets.where(conn["token_key"])
+    opts = {**GIT_OPT_DEFAULTS, **((settings.load().get("git_options") or {}).get(conn["id"]) or {})}
     return {"id": conn["id"], "provider": conn["provider"], "name": conn["name"], "desc": cat["desc"],
             "primary": conn["primary"], "url": conn["url"], "host": conn["host"], "url_example": meta["url_example"],
             "status": "off" if not configured else ("error" if last and not last["ok"] else "ok"),
             "configured": configured, "fields": ["name", "url", "token"], "store": secrets.store(), "last_test": last,
             "capabilities": list(cat.get("capabilities", ["git"])),
+            "options": opts,
             "keys": [{"field": "token", "key": conn["token_key"], "where": where,
                       "entry": f"{secrets.SERVICE} › {conn['token_key']}" if where == "keyring" else None}],
             "projects": (used or {}).get(conn["id"], [])}
@@ -150,6 +160,7 @@ class IntegrationIn(BaseModel):
     client_id: Optional[str] = Field(None, max_length=300)
     client_secret: Optional[str] = Field(None, max_length=300)
     refresh_token: Optional[str] = Field(None, max_length=1000)
+    options: Optional[dict] = None
 
 
 def _get(iid: str) -> dict:
@@ -172,6 +183,15 @@ def save_integration(iid: str, body: IntegrationIn):
         conn = gc.update(iid, url=data.get("url"), name=data.get("name"))
         if "token" in data:
             secrets.put(conn["token_key"], data["token"])
+        if "options" in data and isinstance(data["options"], dict):
+            all_opts = dict(settings.load().get("git_options") or {})
+            clean_opts = {
+                **GIT_OPT_DEFAULTS,
+                **(all_opts.get(iid) or {}),
+                **{k: v for k, v in data["options"].items() if k in GIT_OPT_DEFAULTS},
+            }
+            all_opts[iid] = clean_opts
+            settings.update({"git_options": all_opts})
         _last_test.pop(iid, None)
         publish("integration.updated", {"id": iid})
         return _public(iid)

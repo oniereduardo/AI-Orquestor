@@ -86,7 +86,8 @@ def status():
     c = _cfg()
     sprints, _ = _known_sprints()
     return {"engine": "builtin", "account_ok": bool(c.get("account_id")), "keychain_ok": _keychain_ok(),
-            "project_id": c["project_id"], "todoset_id": c["todoset_id"], "lista_id": c["lista_id"],
+            "project_id": c["project_id"], "vault_id": c.get("vault_id"), "todoset_id": c["todoset_id"], "lista_id": c["lista_id"],
+            "projects_config": c.get("projects_config") or {},
             "rules": c.get("rules", []), "exclude": c.get("exclude", []), "account_id": c.get("account_id"), "sprint_todosets": c.get("sprint_todosets") or {}, "sprints": sprints}
 
 
@@ -95,10 +96,19 @@ class GroupRule(BaseModel):
     group: str = Field(..., min_length=1, max_length=120)
 
 
+class ProjectBasecampCfg(BaseModel):
+    project_id: Optional[int] = None
+    vault_id: Optional[int] = None
+    lista_id: Optional[int] = None
+    todoset_id: Optional[int] = None
+
+
 class ConfigIn(BaseModel):
     project_id: Optional[int] = None
+    vault_id: Optional[int] = None
     todoset_id: Optional[int] = None
     lista_id: Optional[int] = None
+    projects_config: Optional[dict[str, ProjectBasecampCfg]] = None
     sprint: Optional[str] = None
     sprint_todosets: Optional[dict[str, int]] = None
     account_id: Optional[int] = None

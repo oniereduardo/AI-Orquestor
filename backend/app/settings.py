@@ -29,9 +29,13 @@ DEFAULTS: dict[str, Any] = {
     "gitlab_token": "",             # secreto: nunca sale por la API ni por los eventos
     # Conexiones git adicionales [{"id", "provider": gitlab|github, "name", "url"}] (services/git_connections.py)
     "git_connections": [],
+    # Opciones de comportamiento por conexión git {conn_id: {default_branch, auto_link_commits, publish_issues, default_repo}}
+    "git_options": {},
     "notifications": {"enabled": False, "questions": True, "reviews": True, "tests": True, "done": False},
-    "basecamp": {"project_id": None,
+    "basecamp": {"project_id": None, "vault_id": None,
                  "todoset_id": None, "lista_id": None, "sprint_todosets": {},
+                 # projects_config: {<spec2ship_project_id>: {"project_id": int, "vault_id": int, "lista_id": int, "todoset_id": int}}
+                 "projects_config": {},
                  # rules: [{"match": ["palabra", …], "group": "Grupo en Basecamp"}]; exclude: secciones que no se publican
                  "rules": [], "exclude": [], "account_id": None, "user_agent": ""},
     "jira": {"url": "", "email": "", "project_key": ""},

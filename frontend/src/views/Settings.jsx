@@ -110,7 +110,7 @@ export default function Settings({ allProjects, setCrumb, openOnboarding, theme,
           {tab === 'general' && <GeneralSection allProjects={allProjects} openOnboarding={openOnboarding} theme={theme} setTheme={setTheme} />}
           {tab === 'agents' && <AgentsSection />}
           {tab === 'integrations' && <IntegrationsSection />}
-          {tab === 'configure-integrations' && <ConfigureIntegrationsSection goTab={pickTab} />}
+          {tab === 'configure-integrations' && <ConfigureIntegrationsSection goTab={pickTab} allProjects={allProjects} />}
           {tab === 'report-design' && <ReportDesignSection />}
           {tab === 'analyzers' && <AnalyzersSection />}
           {tab === 'system' && <SystemSection />}
@@ -485,7 +485,7 @@ function IntegrationsSection() {
       ))}
 
       <Card>
-        <CardHead title={L('Integraciones', 'Integrations')} sub={L(`Conecta GitLab, GitHub o Basecamp. Las claves se guardan en ${storeTxt}.`, `Connect GitLab, GitHub, or Basecamp. Keys are stored in ${storeTxt}.`)} />
+        <CardHead title={L('Integraciones', 'Integrations')} sub={L(`Conecta tus herramientas aquí; las claves se guardan en ${storeTxt}. Edita las opciones de las integraciones activas en Configurar integraciones.`, `Connect your tools here; keys are stored in ${storeTxt}. Edit active integration settings in Configure integrations.`)} />
         {!data && <div style={{ padding: 18 }}><div className="skel" style={{ height: 140 }} /></div>}
         {list.map((item, i) => (
           <IntegrationItem
@@ -494,6 +494,7 @@ function IntegrationsSection() {
             variant="row"
             last={i === list.length - 1}
             testing={testing === item.id}
+            hideEditWhenConfigured
             onConfigure={setModal}
             onTest={testOne}
             onRemove={removeOne}
@@ -701,24 +702,248 @@ function ReportDesignSection() {
   )
 }
 
-// ── 4b. Configurar integraciones (agrupado por conector) ────────────────────
+// ── 4b. Configurar integraciones (tarjetas colapsables por conexión activa) ──
 
-function ConfigureIntegrationsSection({ goTab }) {
+function CollapsibleIntegrationCard({ item, defaultOpen = false, sub, right, children }) {
+  const { L } = useT()
+  const [open, setOpen] = useState(defaultOpen)
+  const ok = item.status !== 'error'
+  return (
+    <Card>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '13px 18px', borderBottom: open ? '1px solid var(--line)' : 0 }}>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 11, textAlign: 'left', background: 'transparent' }}
+        >
+          <IntegrationLogo item={item} size={22} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 600, fontSize: 14 }}>{item.name}</span>
+              <span className="mono" style={{ fontSize: 10.5, padding: '1px 7px', borderRadius: 999, background: ok ? 'rgba(47,182,124,.14)' : 'rgba(240,82,82,.14)', color: ok ? '#2FB67C' : '#F05252' }}>
+                {ok ? L('Conectada', 'Connected') : L('Con error', 'Error')}
+              </span>
+            </div>
+            {sub && <div className="trunc" style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{sub}</div>}
+          </div>
+          <Icon name="chevron" size={15} stroke={2} style={{ color: 'var(--muted)', transform: open ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform .18s ease', flex: 'none' }} />
+        </button>
+        {open && right && <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>{right}</div>}
+      </div>
+      {open && <div style={{ padding: 18 }}>{children}</div>}
+    </Card>
+  )
+}
+
+function ConfigureIntegrationsSection({ goTab, allProjects = [] }) {
+  const { L } = useT()
+  const { data: ints, reload: reloadInts } = useData('/api/integrations', ['integration'])
+  const toast = useToast()
+  const confirm = useConfirm()
+
+  const configuredList = (ints?.integrations ?? []).filter((i) => i.configured)
+
+  const testOne = async (item) => {
+    try {
+      const r = await api.post(`/api/integrations/${item.id}/test`, {})
+      toast(r.last_test?.ok ? L(`${item.name} conectada`, `${item.name} connected`) : L(`${item.name} con error`, `${item.name} error`), r.last_test?.detail, !r.last_test?.ok)
+      reloadInts()
+    } catch (e) { toast(L('No se pudo probar', 'Test failed'), e.message, true) }
+  }
+
+  const removeOne = async (item) => {
+    const ok = await confirm({
+      always: true, danger: true, ok: L('Quitar integración', 'Remove integration'),
+      title: L(`¿Quitar ${item.name}?`, `Remove ${item.name}?`),
+      detail: L('Las claves se borrarán de este equipo.', 'Keys will be deleted from this machine.'),
+      prefix: 'DELETE', command: `/api/integrations/${item.id}`,
+    })
+    if (!ok) return
+    try {
+      await api.del(`/api/integrations/${item.id}`)
+      toast(L(`${item.name} quitada`, `${item.name} removed`), L('claves eliminadas de este equipo', 'keys deleted from this machine'))
+      reloadInts()
+    } catch (e) { toast(L('No se pudo quitar', 'Could not remove'), e.message, true) }
+  }
+
+  if (!ints) {
+    return <Card><div style={{ padding: 18 }}><div className="skel" style={{ height: 140 }} /></div></Card>
+  }
+
+  if (configuredList.length === 0) {
+    return (
+      <Card>
+        <div style={{ padding: '44px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center' }}>
+          <span style={{ width: 46, height: 46, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--muted)' }}>
+            <Icon name="plug" size={20} />
+          </span>
+          <div style={{ fontWeight: 600, fontSize: 15 }}>
+            {L('No hay integraciones configuradas', 'No integrations configured')}
+          </div>
+          <p style={{ margin: 0, maxWidth: 440, fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.55 }}>
+            {L(
+              'Conecta primero una integración en Ajustes › Integraciones para editar aquí sus credenciales, parámetros y reglas.',
+              'Connect an integration first in Settings › Integrations to edit its credentials, parameters, and rules here.',
+            )}
+          </p>
+          <Btn primary type="button" onClick={() => goTab('integrations')} style={{ marginTop: 4, padding: '7px 14px', fontSize: 12.5 }}>
+            <Icon name="plug" size={13} />{L('Ir a Integraciones', 'Go to Integrations')}
+          </Btn>
+        </div>
+      </Card>
+    )
+  }
+
+  return (
+    <>
+      {configuredList.map((item, idx) => {
+        const provider = item.provider || item.id
+        if (provider === 'gitlab' || provider === 'github') {
+          return <GitConnectionConfigCard key={item.id} item={item} defaultOpen={idx === 0} onSaved={reloadInts} onTest={testOne} onRemove={removeOne} />
+        }
+        if (provider === 'basecamp') {
+          return <BasecampConfigCard key={item.id} item={item} allProjects={allProjects} defaultOpen={idx === 0} onSaved={reloadInts} onTest={testOne} onRemove={removeOne} />
+        }
+        return <ProviderConfigCard key={item.id} item={item} defaultOpen={idx === 0} onSaved={reloadInts} onTest={testOne} onRemove={removeOne} />
+      })}
+    </>
+  )
+}
+
+function GitConnectionConfigCard({ item, defaultOpen, onSaved, onTest, onRemove }) {
+  const { L } = useT()
+  const toast = useToast()
+  const [name, setName] = useState(item.name ?? '')
+  const [url, setUrl] = useState(item.url ?? '')
+  const [token, setToken] = useState('')
+  const [defaultBranch, setDefaultBranch] = useState(item.options?.default_branch ?? '')
+  const [defaultRepo, setDefaultRepo] = useState(item.options?.default_repo ?? '')
+  const [autoLink, setAutoLink] = useState(item.options?.auto_link_commits ?? true)
+  const [publishIssues, setPublishIssues] = useState(item.options?.publish_issues ?? false)
+  const [saving, setSaving] = useState(false)
+  const [saved, flash] = useFlashSuccess()
+
+  useEffect(() => {
+    setName(item.name ?? '')
+    setUrl(item.url ?? '')
+    setDefaultBranch(item.options?.default_branch ?? '')
+    setDefaultRepo(item.options?.default_repo ?? '')
+    setAutoLink(item.options?.auto_link_commits ?? true)
+    setPublishIssues(item.options?.publish_issues ?? false)
+  }, [item.name, item.url, item.options?.default_branch, item.options?.default_repo, item.options?.auto_link_commits, item.options?.publish_issues])
+
+  const save = async () => {
+    if (!url.trim().startsWith('https://')) {
+      toast(L('URL inválida', 'Invalid URL'), L('La dirección debe empezar por https://', 'URL must start with https://'), true)
+      return
+    }
+    setSaving(true)
+    try {
+      const body = {
+        url: url.trim().replace(/\/$/, ''),
+        options: {
+          default_branch: defaultBranch.trim(),
+          default_repo: defaultRepo.trim(),
+          auto_link_commits: autoLink,
+          publish_issues: publishIssues,
+        },
+      }
+      if (!item.primary && name.trim()) body.name = name.trim()
+      if (token.trim()) body.token = token.trim()
+      await api.put(`/api/integrations/${item.id}`, body)
+      setToken('')
+      flash()
+      toast(L(`Configuración de ${item.name} guardada`, `${item.name} settings saved`))
+      onSaved?.()
+    } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) } finally { setSaving(false) }
+  }
+
+  return (
+    <CollapsibleIntegrationCard
+      item={item}
+      defaultOpen={defaultOpen}
+      sub={item.url}
+      right={
+        <>
+          <button type="button" className="hv" onClick={() => onTest(item)} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{L('Probar', 'Test')}</button>
+          <Btn primary type="button" loading={saving} success={saved} onClick={save} style={{ padding: '5px 12px', fontSize: 12 }}>{L('Guardar', 'Save')}</Btn>
+        </>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Nombre de la conexión', 'Connection name')}</span>
+            <input value={name} disabled={item.primary} onChange={(e) => setName(e.target.value)} style={{ ...inputStyle, opacity: item.primary ? 0.65 : 1 }} />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Dirección del servidor', 'Server URL')}</span>
+            <input className="mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={item.url_example} style={inputStyle} />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Token de acceso', 'Access token')}</span>
+            <input className="mono" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={L('•••••••• (dejar vacío para mantener)', '•••••••• (leave blank to keep)')} style={inputStyle} />
+          </label>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+          <span style={{ fontWeight: 600, fontSize: 13 }}>{L('Opciones de comportamiento', 'Behavior options')}</span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Rama por defecto (opcional)', 'Default branch (optional)')}</span>
+              <input className="mono" value={defaultBranch} onChange={(e) => setDefaultBranch(e.target.value)} placeholder="main" style={inputStyle} />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Repositorio por defecto (opcional)', 'Default repository (optional)')}</span>
+              <input className="mono" value={defaultRepo} onChange={(e) => setDefaultRepo(e.target.value)} placeholder="org/repo" style={inputStyle} />
+            </label>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <span style={{ fontSize: 12.5 }}>{L('Enlazar commits automáticamente con códigos de tarea', 'Automatically link commits to task codes')}</span>
+            <Switch on={autoLink} onToggle={() => setAutoLink((v) => !v)} label={L('Enlazar commits', 'Link commits')} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <span style={{ fontSize: 12.5 }}>{L('Permitir publicar reportes como issues', 'Allow publishing reports as issues')}</span>
+            <Switch on={publishIssues} onToggle={() => setPublishIssues((v) => !v)} label={L('Publicar como issues', 'Publish as issues')} />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 10, borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+            {(item.projects ?? []).length > 0
+              ? `${L('Usada por', 'Used by')}: ${item.projects.map((p) => p.name).join(', ')}`
+              : L('Sin proyectos asociados aún', 'No projects linked yet')}
+          </span>
+          <button type="button" className="hv" onClick={() => onRemove(item)} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>
+            {item.primary ? L('Quitar credenciales', 'Remove credentials') : L('Eliminar conexión', 'Delete connection')}
+          </button>
+        </div>
+      </div>
+    </CollapsibleIntegrationCard>
+  )
+}
+
+function BasecampConfigCard({ item, allProjects = [], defaultOpen, onSaved, onTest, onRemove }) {
   const { en, L } = useT()
   const { settings: s } = useSettings()
   const { data: bc, reload: reloadBc } = useData('/api/basecamp/status', ['settings'])
-  const { data: ints, reload: reloadInts } = useData('/api/integrations', ['integration'])
   const toast = useToast()
 
   const [rules, setRules] = useState([])
   const [exclude, setExclude] = useState([])
   const [projectId, setProjectId] = useState('')
+  const [vaultId, setVaultId] = useState('')
   const [listaId, setListaId] = useState('')
   const [defaultTodoset, setDefaultTodoset] = useState('')
   const [sprints, setSprints] = useState([])
+  const [projMappings, setProjMappings] = useState([])
   const [showAdv, setShowAdv] = useState(false)
   const [accountId, setAccountId] = useState('')
   const [userAgent, setUserAgent] = useState('')
+  const [clientId, setClientId] = useState('')
+  const [clientSecret, setClientSecret] = useState('')
+  const [refreshToken, setRefreshToken] = useState('')
   const [savingBc, setSavingBc] = useState(false)
   const [savedBc, flashBc] = useFlashSuccess()
 
@@ -727,12 +952,21 @@ function ConfigureIntegrationsSection({ goTab }) {
     setRules((bc.rules ?? []).map((r) => ({ match: [...(r.match ?? [])], group: r.group ?? '' })))
     setExclude([...(bc.exclude ?? [])])
     setProjectId(bc.project_id ? String(bc.project_id) : '')
+    setVaultId(bc.vault_id ? String(bc.vault_id) : '')
     setListaId(bc.lista_id ? String(bc.lista_id) : '')
     setDefaultTodoset(bc.todoset_id ? String(bc.todoset_id) : '')
     setAccountId(bc.account_id ? String(bc.account_id) : '')
     setUserAgent(s.basecamp?.user_agent ?? '')
     const map = bc.sprint_todosets ?? {}
     setSprints(Object.entries(map).map(([name, id]) => ({ name, id: String(id) })))
+    const pmap = bc.projects_config ?? {}
+    setProjMappings(Object.entries(pmap).map(([pid, cfg]) => ({
+      project: pid,
+      project_id: cfg?.project_id ? String(cfg.project_id) : '',
+      vault_id: cfg?.vault_id ? String(cfg.vault_id) : '',
+      lista_id: cfg?.lista_id ? String(cfg.lista_id) : '',
+      todoset_id: cfg?.todoset_id ? String(cfg.todoset_id) : '',
+    })))
   }, [bc, s.basecamp?.user_agent])
 
   const saveBasecamp = async () => {
@@ -741,16 +975,39 @@ function ConfigureIntegrationsSection({ goTab }) {
       const cleanRules = rules.map((r) => ({ match: r.match.filter(Boolean), group: r.group.trim() })).filter((r) => r.match.length && r.group)
       const sprintMap = {}
       sprints.forEach((sp) => { if (sp.name.trim() && /^\d+$/.test(sp.id.trim())) sprintMap[sp.name.trim()] = Number(sp.id.trim()) })
-      const body = { rules: cleanRules, exclude: exclude.filter(Boolean), sprint_todosets: sprintMap }
+      const projectsCfg = {}
+      projMappings.forEach((pm) => {
+        if (!pm.project.trim()) return
+        const entry = {}
+        if (/^\d+$/.test(pm.project_id.trim())) entry.project_id = Number(pm.project_id.trim())
+        if (/^\d+$/.test(pm.vault_id.trim())) entry.vault_id = Number(pm.vault_id.trim())
+        if (/^\d+$/.test(pm.lista_id.trim())) entry.lista_id = Number(pm.lista_id.trim())
+        if (/^\d+$/.test(pm.todoset_id.trim())) entry.todoset_id = Number(pm.todoset_id.trim())
+        if (Object.keys(entry).length) projectsCfg[pm.project.trim()] = entry
+      })
+      const body = { rules: cleanRules, exclude: exclude.filter(Boolean), sprint_todosets: sprintMap, projects_config: projectsCfg }
       if (/^\d+$/.test(projectId.trim())) body.project_id = Number(projectId.trim())
+      if (/^\d+$/.test(vaultId.trim())) body.vault_id = Number(vaultId.trim())
       if (/^\d+$/.test(listaId.trim())) body.lista_id = Number(listaId.trim())
       if (/^\d+$/.test(defaultTodoset.trim())) body.todoset_id = Number(defaultTodoset.trim())
       if (/^\d+$/.test(accountId.trim())) body.account_id = Number(accountId.trim())
       if (userAgent.trim()) body.user_agent = userAgent.trim()
       await api.patch('/api/basecamp/config', body)
+
+      if (clientId.trim() || clientSecret.trim() || refreshToken.trim()) {
+        const credBody = {}
+        if (/^\d+$/.test(accountId.trim())) credBody.account_id = Number(accountId.trim())
+        if (clientId.trim()) credBody.client_id = clientId.trim()
+        if (clientSecret.trim()) credBody.client_secret = clientSecret.trim()
+        if (refreshToken.trim()) credBody.refresh_token = refreshToken.trim()
+        await api.put('/api/integrations/basecamp', credBody)
+        setClientId(''); setClientSecret(''); setRefreshToken('')
+      }
+
       flashBc()
-      toast(L('Configuración de Basecamp guardada', 'Basecamp settings saved'), L(`${cleanRules.length} reglas · ${exclude.length} exclusiones`, `${cleanRules.length} rules · ${exclude.length} exclusions`))
+      toast(L('Configuración de Basecamp guardada', 'Basecamp settings saved'))
       reloadBc()
+      onSaved?.()
     } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) } finally { setSavingBc(false) }
   }
 
@@ -766,152 +1023,166 @@ function ConfigureIntegrationsSection({ goTab }) {
     return { group: null, excluded: false }
   }
 
-  const configuredList = (ints?.integrations ?? []).filter((i) => i.configured)
-  const basecampItem = configuredList.find((i) => (i.provider || i.id) === 'basecamp')
-  const jiraItem = configuredList.find((i) => (i.provider || i.id) === 'jira')
-  const linearItem = configuredList.find((i) => (i.provider || i.id) === 'linear')
-  const bitbucketItem = configuredList.find((i) => (i.provider || i.id) === 'bitbucket')
-  const hasAnyConfigurable = !!(basecampItem || jiraItem || linearItem || bitbucketItem)
-
-  if (ints && !hasAnyConfigurable) {
-    return (
-      <Card>
-        <div style={{ padding: '44px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center' }}>
-          <span style={{ width: 46, height: 46, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--muted)' }}>
-            <Icon name="plug" size={20} />
-          </span>
-          <div style={{ fontWeight: 600, fontSize: 15 }}>
-            {L('No hay integraciones configurables activas', 'No configurable integrations active')}
-          </div>
-          <p style={{ margin: 0, maxWidth: 440, fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.55 }}>
-            {L(
-              'Conecta primero una integración con reglas o parámetros configurables (Basecamp, Jira, Linear o Bitbucket) para ajustar sus formularios aquí.',
-              'Connect an integration with configurable rules or parameters first (Basecamp, Jira, Linear, or Bitbucket) to adjust its settings here.',
-            )}
-          </p>
-          <Btn primary type="button" onClick={() => goTab('integrations')} style={{ marginTop: 4, padding: '7px 14px', fontSize: 12.5 }}>
-            <Icon name="plug" size={13} />{L('Ir a Integraciones', 'Go to Integrations')}
-          </Btn>
-        </div>
-      </Card>
-    )
-  }
-
   return (
-    <>
-      {basecampItem && (
-      <Card>
-        <CardHead
-          title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><IntegrationLogo item="basecamp" size={20} />Basecamp</span>}
-          sub={L('Reglas de publicación, destino y sprints para publicar tareas en Basecamp.', 'Publishing rules, destination, and sprints for publishing tasks to Basecamp.')}
-          right={<Btn primary type="button" loading={savingBc} success={savedBc} onClick={saveBasecamp} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar reglas', 'Save rules')}</Btn>}
-        />
-        <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontWeight: 600, fontSize: 13 }}>{L('Qué sección va a qué grupo', 'Section-to-group mapping')}</div>
-            <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 220px 32px', gap: 8, fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.04em', textTransform: 'uppercase' }}>
-              <span>{L('Si el título contiene…', 'If heading contains…')}</span><span>{L('Grupo de Basecamp', 'Basecamp group')}</span><span />
-            </div>
-            {rules.map((r, i) => (
-              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 220px 32px', gap: 8, alignItems: 'start' }}>
-                <ChipInput chips={r.match} onChange={(m) => setRules((list) => list.map((x, k) => (k === i ? { ...x, match: m } : x)))} />
-                <input value={r.group} onChange={(e) => setRules((list) => list.map((x, k) => (k === i ? { ...x, group: e.target.value } : x)))} placeholder={L('Nombre del grupo', 'Group name')} style={{ ...inputStyle, padding: '6px 9px', fontSize: 12.5 }} />
-                <button type="button" className="hv" aria-label={L('Quitar regla', 'Remove rule')} onClick={() => setRules((list) => list.filter((_, k) => k !== i))} style={{ width: 32, height: 34, borderRadius: 7, border: '1px solid rgba(240,82,82,.35)', color: '#F05252', display: 'grid', placeItems: 'center' }}>×</button>
-              </div>
-            ))}
-            <button type="button" className="hv" onClick={() => setRules((l) => [...l, { match: [], group: '' }])} style={{ alignSelf: 'flex-start', padding: '5px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
-              {L('+ Añadir regla', '+ Add rule')}
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontWeight: 600, fontSize: 13 }}>{L('No publicar secciones que contengan…', 'Skip sections containing…')}</span>
-            <ChipInput chips={exclude} onChange={setExclude} placeholder={L('Añadir palabra excluida + Enter', 'Add excluded word + Enter')} danger />
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-            <span style={{ fontWeight: 600, fontSize: 13 }}>{L('Destino', 'Destination')}</span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Proyecto (ID)', 'Project (ID)')}</span>
-                <input className="mono" value={projectId} onChange={(e) => setProjectId(e.target.value)} placeholder="41029384" style={inputStyle} />
-              </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Lista (ID, opcional)', 'List (ID, optional)')}</span>
-                <input className="mono" value={listaId} onChange={(e) => setListaId(e.target.value)} placeholder={L('opcional', 'optional')} style={inputStyle} />
-                <span style={{ fontSize: 11, color: 'var(--muted)' }}>{L('Si la indicas, cada regla crea un grupo dentro de esa lista.', 'If set, each rule creates a group inside this list.')}</span>
-              </label>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 160px 124px 32px', gap: 8, fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.04em', textTransform: 'uppercase' }}>
-              <span>Sprint</span><span>{L('ID del sprint (todoset)', 'Sprint ID (todoset)')}</span><span /><span />
-            </div>
-            {sprints.map((sp, i) => {
-              const isDef = defaultTodoset && sp.id && defaultTodoset === sp.id
-              return (
-                <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 160px 124px 32px', gap: 8, alignItems: 'center' }}>
-                  <input value={sp.name} onChange={(e) => setSprints((l) => l.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} placeholder="Sprint 48" style={{ ...inputStyle, padding: '6px 9px', fontSize: 12.5 }} />
-                  <input className="mono" value={sp.id} onChange={(e) => setSprints((l) => l.map((x, k) => (k === i ? { ...x, id: e.target.value } : x)))} placeholder="7745120" style={{ ...inputStyle, padding: '6px 9px', fontSize: 12 }} />
-                  <button type="button" className="hv" onClick={() => sp.id && setDefaultTodoset(sp.id)}
-                    style={{ padding: '5px 8px', borderRadius: 6, border: `1px solid ${isDef ? 'var(--acc)' : 'var(--line)'}`, background: isDef ? 'rgba(124,124,240,.14)' : 'transparent', color: isDef ? 'var(--acc)' : 'var(--muted)', fontSize: 11.5 }}>
-                    {isDef ? L('Por defecto', 'Default') : L('Usar por defecto', 'Set default')}
-                  </button>
-                  <button type="button" className="hv" aria-label={L('Quitar sprint', 'Remove sprint')} onClick={() => setSprints((l) => l.filter((_, k) => k !== i))} style={{ width: 32, height: 32, borderRadius: 7, border: '1px solid var(--line)', color: 'var(--muted)', display: 'grid', placeItems: 'center' }}>×</button>
-                </div>
-              )
-            })}
-            <button type="button" className="hv" onClick={() => setSprints((l) => [...l, { name: '', id: '' }])} style={{ alignSelf: 'flex-start', padding: '5px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
-              {L('+ Añadir sprint', '+ Add sprint')}
-            </button>
-          </div>
-
-          <div>
-            <button type="button" className="hv" onClick={() => setShowAdv((v) => !v)} style={{ padding: '4px 8px', borderRadius: 6, fontSize: 12, color: 'var(--muted)' }}>
-              {showAdv ? '▾' : '▸'} {L('Avanzado', 'Advanced')}
-            </button>
-            {showAdv && (
-              <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, padding: 12, borderRadius: 9, background: 'var(--bg)', border: '1px solid var(--line)' }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <span style={{ fontSize: 12, fontWeight: 500 }}>Account ID</span>
-                  <input className="mono" value={accountId} onChange={(e) => setAccountId(e.target.value)} style={inputStyle} />
-                </label>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <span style={{ fontSize: 12, fontWeight: 500 }}>User-Agent</span>
-                  <input className="mono" value={userAgent} onChange={(e) => setUserAgent(e.target.value)} placeholder="App (email@domain)" style={inputStyle} />
-                </label>
-              </div>
-            )}
-          </div>
-
-          <div style={{ padding: '11px 13px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--muted)' }}>{L('Con estas reglas, las secciones del reporte se clasificarían así:', 'With these rules, report sections would map like this:')}</span>
-            {sampleSections.map((sec) => {
-              const res = classify(sec)
-              return (
-                <div key={sec} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
-                  <span>{sec}</span>
-                  <span style={{ color: 'var(--muted)' }}>→</span>
-                  {res.excluded ? <span className="mono" style={{ color: '#F05252' }}>{L('no se publica (excluida)', 'skipped (excluded)')}</span>
-                    : res.group ? <span className="mono" style={{ color: '#2FB67C' }}>{res.group}</span>
-                      : <span className="mono" style={{ color: 'var(--muted)' }}>{L('sin regla (desmarcada)', 'unmatched (unchecked)')}</span>}
-                </div>
-              )
-            })}
+    <CollapsibleIntegrationCard
+      item={item}
+      defaultOpen={defaultOpen}
+      sub={L('Project ID, Vault ID (carpeta de documentación), configuración por proyecto y reglas de publicación.', 'Project ID, Vault ID (documentation folder), per-project mapping, and publishing rules.')}
+      right={
+        <>
+          <button type="button" className="hv" onClick={() => onTest(item)} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{L('Probar', 'Test')}</button>
+          <Btn primary type="button" loading={savingBc} success={savedBc} onClick={saveBasecamp} style={{ padding: '5px 12px', fontSize: 12 }}>{L('Guardar', 'Save')}</Btn>
+        </>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <span style={{ fontWeight: 600, fontSize: 13 }}>{L('Destino por defecto', 'Default destination')}</span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>Project ID</span>
+              <input className="mono" value={projectId} onChange={(e) => setProjectId(e.target.value)} placeholder="41029384" style={inputStyle} />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Vault ID (carpeta Docs & Files)', 'Vault ID (Docs & Files folder)')}</span>
+              <input className="mono" value={vaultId} onChange={(e) => setVaultId(e.target.value)} placeholder="77459012" style={inputStyle} />
+              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{L('Carpeta donde subir documentación y reportes.', 'Folder to upload documentation and reports.')}</span>
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Lista ID (opcional)', 'List ID (optional)')}</span>
+              <input className="mono" value={listaId} onChange={(e) => setListaId(e.target.value)} placeholder={L('opcional', 'optional')} style={inputStyle} />
+            </label>
           </div>
         </div>
-      </Card>
-      )}
 
-      {jiraItem && <ProviderConfigCard item={jiraItem} onSaved={reloadInts} />}
-      {linearItem && <ProviderConfigCard item={linearItem} onSaved={reloadInts} />}
-      {bitbucketItem && <ProviderConfigCard item={bitbucketItem} onSaved={reloadInts} />}
-    </>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+          <div style={{ fontWeight: 600, fontSize: 13 }}>{L('Configuración por proyecto', 'Per-project configuration')}</div>
+          <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{L('Asigna un Project ID y un Vault ID (carpeta) específico a cada proyecto registrado.', 'Assign a specific Project ID and Vault ID (folder) to each registered project.')}</span>
+          {projMappings.length > 0 && (
+            <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 120px 120px 110px 32px', gap: 8, fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.04em', textTransform: 'uppercase' }}>
+              <span>{L('Proyecto', 'Project')}</span><span>Project ID</span><span>Vault ID</span><span>Lista ID</span><span />
+            </div>
+          )}
+          {projMappings.map((pm, i) => (
+            <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 120px 120px 110px 32px', gap: 8, alignItems: 'center' }}>
+              <select value={pm.project} onChange={(e) => setProjMappings((l) => l.map((x, k) => (k === i ? { ...x, project: e.target.value } : x)))} style={{ ...inputStyle, padding: '6px 8px', fontSize: 12 }}>
+                <option value="">{L('Elegir proyecto…', 'Select project…')}</option>
+                {allProjects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {pm.project && !allProjects.some((p) => p.id === pm.project) && <option value={pm.project}>{pm.project}</option>}
+              </select>
+              <input className="mono" value={pm.project_id} onChange={(e) => setProjMappings((l) => l.map((x, k) => (k === i ? { ...x, project_id: e.target.value } : x)))} placeholder="Project ID" style={{ ...inputStyle, padding: '6px 8px', fontSize: 12 }} />
+              <input className="mono" value={pm.vault_id} onChange={(e) => setProjMappings((l) => l.map((x, k) => (k === i ? { ...x, vault_id: e.target.value } : x)))} placeholder="Vault ID" style={{ ...inputStyle, padding: '6px 8px', fontSize: 12 }} />
+              <input className="mono" value={pm.lista_id} onChange={(e) => setProjMappings((l) => l.map((x, k) => (k === i ? { ...x, lista_id: e.target.value } : x)))} placeholder={L('opcional', 'optional')} style={{ ...inputStyle, padding: '6px 8px', fontSize: 12 }} />
+              <button type="button" className="hv" aria-label={L('Quitar proyecto', 'Remove project')} onClick={() => setProjMappings((l) => l.filter((_, k) => k !== i))} style={{ width: 32, height: 32, borderRadius: 7, border: '1px solid var(--line)', color: 'var(--muted)', display: 'grid', placeItems: 'center' }}>×</button>
+            </div>
+          ))}
+          <button type="button" className="hv" onClick={() => setProjMappings((l) => [...l, { project: '', project_id: '', vault_id: '', lista_id: '', todoset_id: '' }])} style={{ alignSelf: 'flex-start', padding: '5px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+            {L('+ Añadir proyecto', '+ Add project')}
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+          <div style={{ fontWeight: 600, fontSize: 13 }}>{L('Qué sección va a qué grupo', 'Section-to-group mapping')}</div>
+          <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 220px 32px', gap: 8, fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.04em', textTransform: 'uppercase' }}>
+            <span>{L('Si el título contiene…', 'If heading contains…')}</span><span>{L('Grupo de Basecamp', 'Basecamp group')}</span><span />
+          </div>
+          {rules.map((r, i) => (
+            <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 220px 32px', gap: 8, alignItems: 'start' }}>
+              <ChipInput chips={r.match} onChange={(m) => setRules((list) => list.map((x, k) => (k === i ? { ...x, match: m } : x)))} />
+              <input value={r.group} onChange={(e) => setRules((list) => list.map((x, k) => (k === i ? { ...x, group: e.target.value } : x)))} placeholder={L('Nombre del grupo', 'Group name')} style={{ ...inputStyle, padding: '6px 9px', fontSize: 12.5 }} />
+              <button type="button" className="hv" aria-label={L('Quitar regla', 'Remove rule')} onClick={() => setRules((list) => list.filter((_, k) => k !== i))} style={{ width: 32, height: 34, borderRadius: 7, border: '1px solid rgba(240,82,82,.35)', color: '#F05252', display: 'grid', placeItems: 'center' }}>×</button>
+            </div>
+          ))}
+          <button type="button" className="hv" onClick={() => setRules((l) => [...l, { match: [], group: '' }])} style={{ alignSelf: 'flex-start', padding: '5px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+            {L('+ Añadir regla', '+ Add rule')}
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={{ fontWeight: 600, fontSize: 13 }}>{L('No publicar secciones que contengan…', 'Skip sections containing…')}</span>
+          <ChipInput chips={exclude} onChange={setExclude} placeholder={L('Añadir palabra excluida + Enter', 'Add excluded word + Enter')} danger />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="mono" style={{ display: 'grid', gridTemplateColumns: '1fr 160px 124px 32px', gap: 8, fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.04em', textTransform: 'uppercase' }}>
+            <span>Sprint</span><span>{L('ID del sprint (todoset)', 'Sprint ID (todoset)')}</span><span /><span />
+          </div>
+          {sprints.map((sp, i) => {
+            const isDef = defaultTodoset && sp.id && defaultTodoset === sp.id
+            return (
+              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 160px 124px 32px', gap: 8, alignItems: 'center' }}>
+                <input value={sp.name} onChange={(e) => setSprints((l) => l.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} placeholder="Sprint 48" style={{ ...inputStyle, padding: '6px 9px', fontSize: 12.5 }} />
+                <input className="mono" value={sp.id} onChange={(e) => setSprints((l) => l.map((x, k) => (k === i ? { ...x, id: e.target.value } : x)))} placeholder="7745120" style={{ ...inputStyle, padding: '6px 9px', fontSize: 12 }} />
+                <button type="button" className="hv" onClick={() => sp.id && setDefaultTodoset(sp.id)}
+                  style={{ padding: '5px 8px', borderRadius: 6, border: `1px solid ${isDef ? 'var(--acc)' : 'var(--line)'}`, background: isDef ? 'rgba(124,124,240,.14)' : 'transparent', color: isDef ? 'var(--acc)' : 'var(--muted)', fontSize: 11.5 }}>
+                  {isDef ? L('Por defecto', 'Default') : L('Usar por defecto', 'Set default')}
+                </button>
+                <button type="button" className="hv" aria-label={L('Quitar sprint', 'Remove sprint')} onClick={() => setSprints((l) => l.filter((_, k) => k !== i))} style={{ width: 32, height: 32, borderRadius: 7, border: '1px solid var(--line)', color: 'var(--muted)', display: 'grid', placeItems: 'center' }}>×</button>
+              </div>
+            )
+          })}
+          <button type="button" className="hv" onClick={() => setSprints((l) => [...l, { name: '', id: '' }])} style={{ alignSelf: 'flex-start', padding: '5px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+            {L('+ Añadir sprint', '+ Add sprint')}
+          </button>
+        </div>
+
+        <div>
+          <button type="button" className="hv" onClick={() => setShowAdv((v) => !v)} style={{ padding: '4px 8px', borderRadius: 6, fontSize: 12, color: 'var(--muted)' }}>
+            {showAdv ? '▾' : '▸'} {L('Credenciales y avanzado', 'Credentials & advanced')}
+          </button>
+          {showAdv && (
+            <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, padding: 12, borderRadius: 9, background: 'var(--bg)', border: '1px solid var(--line)' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <span style={{ fontSize: 12, fontWeight: 500 }}>Account ID</span>
+                <input className="mono" value={accountId} onChange={(e) => setAccountId(e.target.value)} style={inputStyle} />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <span style={{ fontSize: 12, fontWeight: 500 }}>User-Agent</span>
+                <input className="mono" value={userAgent} onChange={(e) => setUserAgent(e.target.value)} placeholder="App (email@domain)" style={inputStyle} />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <span style={{ fontSize: 12, fontWeight: 500 }}>Client ID</span>
+                <input className="mono" type="password" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="••••••••" style={inputStyle} />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <span style={{ fontSize: 12, fontWeight: 500 }}>Client Secret</span>
+                <input className="mono" type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} placeholder="••••••••" style={inputStyle} />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <span style={{ fontSize: 12, fontWeight: 500 }}>Refresh Token</span>
+                <input className="mono" type="password" value={refreshToken} onChange={(e) => setRefreshToken(e.target.value)} placeholder="••••••••" style={inputStyle} />
+              </label>
+            </div>
+          )}
+        </div>
+
+        <div style={{ padding: '11px 13px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--muted)' }}>{L('Con estas reglas, las secciones del reporte se clasificarían así:', 'With these rules, report sections would map like this:')}</span>
+          {sampleSections.map((sec) => {
+            const res = classify(sec)
+            return (
+              <div key={sec} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                <span>{sec}</span>
+                <span style={{ color: 'var(--muted)' }}>→</span>
+                {res.excluded ? <span className="mono" style={{ color: '#F05252' }}>{L('no se publica (excluida)', 'skipped (excluded)')}</span>
+                  : res.group ? <span className="mono" style={{ color: '#2FB67C' }}>{res.group}</span>
+                    : <span className="mono" style={{ color: 'var(--muted)' }}>{L('sin regla (desmarcada)', 'unmatched (unchecked)')}</span>}
+              </div>
+            )
+          })}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 8, borderTop: '1px solid var(--line)' }}>
+          <button type="button" className="hv" onClick={() => onRemove(item)} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>
+            {L('Quitar integración', 'Remove integration')}
+          </button>
+        </div>
+      </div>
+    </CollapsibleIntegrationCard>
   )
 }
 
-function ProviderConfigCard({ item, onSaved }) {
+function ProviderConfigCard({ item, defaultOpen, onSaved, onTest, onRemove }) {
   const { L } = useT()
   const toast = useToast()
   const provider = item.provider || item.id
@@ -919,6 +1190,7 @@ function ProviderConfigCard({ item, onSaved }) {
   const [email, setEmail] = useState(item.email ?? '')
   const [projectKey, setProjectKey] = useState(item.project_key ?? '')
   const [teamId, setTeamId] = useState(item.team_id ?? '')
+  const [token, setToken] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, flash] = useFlashSuccess()
 
@@ -938,7 +1210,9 @@ function ProviderConfigCard({ item, onSaved }) {
       if (fields.includes('email')) body.email = email.trim()
       if (fields.includes('project_key')) body.project_key = projectKey.trim()
       if (fields.includes('team_id')) body.team_id = teamId.trim()
+      if (token.trim()) body.token = token.trim()
       await api.put(`/api/integrations/${item.id}`, body)
+      setToken('')
       flash()
       toast(L(`Configuración de ${item.name} guardada`, `${item.name} settings saved`))
       onSaved?.()
@@ -950,47 +1224,55 @@ function ProviderConfigCard({ item, onSaved }) {
   }
 
   return (
-    <Card>
-      <CardHead
-        title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><IntegrationLogo item={item} size={20} />{item.name}</span>}
-        sub={
-          provider === 'jira'
-            ? L('Proyecto por defecto y servidor para importar y publicar incidencias en Jira.', 'Default project and server for importing and publishing Jira issues.')
-            : provider === 'linear'
-              ? L('Equipo por defecto para publicar e importar incidencias en Linear.', 'Default team for publishing and importing Linear issues.')
-              : L('Dirección de API y usuario para Bitbucket.', 'API URL and username for Bitbucket.')
-        }
-        right={<Btn primary type="button" loading={saving} success={saved} onClick={save} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar', 'Save')}</Btn>}
-      />
-      <div style={{ padding: 18, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
-        {fields.includes('url') && (
+    <CollapsibleIntegrationCard
+      item={item}
+      defaultOpen={defaultOpen}
+      sub={item.url || item.desc}
+      right={
+        <>
+          <button type="button" className="hv" onClick={() => onTest(item)} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{L('Probar', 'Test')}</button>
+          <Btn primary type="button" loading={saving} success={saved} onClick={save} style={{ padding: '5px 12px', fontSize: 12 }}>{L('Guardar', 'Save')}</Btn>
+        </>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+          {fields.includes('url') && (
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Dirección del servidor', 'Server URL')}</span>
+              <input className="mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={item.url_example} style={inputStyle} />
+            </label>
+          )}
+          {fields.includes('email') && (
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>{provider === 'bitbucket' ? L('Usuario', 'Username') : L('Correo electrónico', 'Email')}</span>
+              <input className="mono" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
+            </label>
+          )}
+          {fields.includes('project_key') && (
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Clave de proyecto por defecto', 'Default project key')}</span>
+              <input className="mono" value={projectKey} onChange={(e) => setProjectKey(e.target.value)} placeholder="ENG" style={inputStyle} />
+            </label>
+          )}
+          {fields.includes('team_id') && (
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>Team ID</span>
+              <input className="mono" value={teamId} onChange={(e) => setTeamId(e.target.value)} placeholder="team_..." style={inputStyle} />
+            </label>
+          )}
           <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Dirección del servidor', 'Server URL')}</span>
-            <input className="mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={item.url_example} style={inputStyle} />
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{provider === 'slack' ? L('URL del Webhook', 'Webhook URL') : L('Token de acceso', 'Access token')}</span>
+            <input className="mono" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={L('•••••••• (dejar vacío para mantener)', '•••••••• (leave blank to keep)')} style={inputStyle} />
           </label>
-        )}
-        {fields.includes('email') && (
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <span style={{ fontSize: 12, fontWeight: 500 }}>{provider === 'bitbucket' ? L('Usuario', 'Username') : L('Correo electrónico', 'Email')}</span>
-            <input className="mono" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
-          </label>
-        )}
-        {fields.includes('project_key') && (
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Clave de proyecto por defecto', 'Default project key')}</span>
-            <input className="mono" value={projectKey} onChange={(e) => setProjectKey(e.target.value)} placeholder="ENG" style={inputStyle} />
-            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{L('Se usa al consultar JQL y publicar tareas nuevas.', 'Used when querying JQL and publishing new tasks.')}</span>
-          </label>
-        )}
-        {fields.includes('team_id') && (
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <span style={{ fontSize: 12, fontWeight: 500 }}>Team ID</span>
-            <input className="mono" value={teamId} onChange={(e) => setTeamId(e.target.value)} placeholder="team_..." style={inputStyle} />
-            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{L('Destino por defecto al crear incidencias en Linear.', 'Default destination when creating Linear issues.')}</span>
-          </label>
-        )}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 8, borderTop: '1px solid var(--line)' }}>
+          <button type="button" className="hv" onClick={() => onRemove(item)} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>
+            {L('Quitar integración', 'Remove integration')}
+          </button>
+        </div>
       </div>
-    </Card>
+    </CollapsibleIntegrationCard>
   )
 }
 

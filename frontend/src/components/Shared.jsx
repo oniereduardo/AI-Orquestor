@@ -452,7 +452,7 @@ export function IntegrationStatusPill({ status }) {
   )
 }
 
-export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, onRemove, testing, last }) {
+export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, onRemove, testing, last, hideEditWhenConfigured = false }) {
   const { en, L } = useT()
   const b = INT_BRAND[item.provider ?? item.id] ?? { letter: item.name.slice(0, 2).toUpperCase(), color: '#8B93A1' }
   const desc = en && b.descEn ? b.descEn : item.desc
@@ -520,10 +520,12 @@ export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, on
                 {testing ? L('Probando…', 'Testing…') : item.status === 'error' ? L('Reintentar', 'Retry') : L('Probar', 'Test')}
               </button>
             )}
-            <button type="button" className={item.configured ? 'hv' : 'btnp'} onClick={() => onConfigure(item)}
-              style={{ padding: '6px 11px', borderRadius: 7, border: item.configured ? '1px solid var(--line)' : 0, background: item.configured ? 'transparent' : 'var(--acc)', color: item.configured ? 'var(--fg)' : 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
-              {item.configured ? L('Editar', 'Edit') : L('Configurar', 'Configure')}
-            </button>
+            {(!item.configured || !hideEditWhenConfigured) && (
+              <button type="button" className={item.configured ? 'hv' : 'btnp'} onClick={() => onConfigure(item)}
+                style={{ padding: '6px 11px', borderRadius: 7, border: item.configured ? '1px solid var(--line)' : 0, background: item.configured ? 'transparent' : 'var(--acc)', color: item.configured ? 'var(--fg)' : 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
+                {item.configured ? L('Editar', 'Edit') : L('Configurar', 'Configure')}
+              </button>
+            )}
             {item.configured && onRemove && (
               <button type="button" className="hv" onClick={() => onRemove(item)} style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>
                 {L('Quitar', 'Remove')}
