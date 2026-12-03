@@ -22,7 +22,7 @@ const LOCAL_URL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
 
 const TABS = [
   ['general', 'General', 'General', 'gear'],
-  ['agents', 'Agentes', 'Agents', 'robot'],
+  ['agents', 'Conectar agente', 'Connect agent', 'robot'],
   ['configure-agents', 'Configurar agentes', 'Configure agents', 'code'],
   ['integrations', 'Integraciones', 'Integrations', 'plug'],
   ['configure-integrations', 'Configurar integraciones', 'Configure integrations', 'code'],
@@ -472,12 +472,12 @@ function ConfigureAgentsSection({ goTab }) {
           </div>
           <p style={{ margin: 0, maxWidth: 440, fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.55 }}>
             {L(
-              'Añade primero un agente en Ajustes › Agentes para editar aquí su rol, entrega automática, indicaciones y perfil declarativo.',
-              'Add an agent first in Settings › Agents to edit its role, automatic delivery, instructions, and declarative profile here.',
+              'Añade primero un agente en Ajustes › Conectar agente para editar aquí su rol, entrega automática, indicaciones y perfil declarativo.',
+              'Add an agent first in Settings › Connect agent to edit its role, automatic delivery, instructions, and declarative profile here.',
             )}
           </p>
           <Btn primary type="button" onClick={() => goTab('agents')} style={{ marginTop: 4, padding: '7px 14px', fontSize: 12.5 }}>
-            <Icon name="robot" size={13} />{L('Ir a Agentes', 'Go to Agents')}
+            <Icon name="robot" size={13} />{L('Ir a Conectar agente', 'Go to Connect agent')}
           </Btn>
         </div>
       </Card>
