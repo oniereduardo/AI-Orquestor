@@ -155,6 +155,218 @@ def list_mcps():
             "registry_file": str(MCPS_REGISTRY)}
 
 
+_AGENT_MCP_PATHS: dict[str, list[Path]] = {
+    "antigravity": [
+        Path.home() / ".gemini" / "antigravity" / "mcp_config.json",
+        Path.home() / ".gemini" / "config" / "mcp_config.json",
+    ],
+    "claude": [
+        Path.home() / ".claude.json",
+        Path.home() / ".claude" / "settings.json",
+    ],
+    "opencode": [
+        Path.home() / ".config" / "opencode" / "opencode.json",
+    ],
+    "cursor": [
+        Path.home() / ".cursor" / "mcp.json",
+    ],
+    "windsurf": [
+        Path.home() / ".codeium" / "windsurf" / "mcp_config.json",
+    ],
+    "gemini": [
+        Path.home() / ".gemini" / "settings.json",
+    ],
+    "codex": [
+        Path.home() / ".codex" / "mcp.json",
+    ],
+    "copilot": [
+        Path.home() / ".copilot" / "mcp-config.json",
+    ],
+}
+
+
+def _slug_mcp(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-") or "mcp"
+
+
+def _agent_family(agent_name: str, delivery: str = "") -> str:
+    d = (delivery or "").lower()
+    n = (agent_name or "").lower()
+    for fam in ("antigravity", "claude", "opencode", "cursor", "windsurf", "gemini", "codex", "copilot"):
+        if fam in d or fam in n:
+            return fam
+    return ""
+
+
+def _parse_mcp_file(f: Path) -> list[dict]:
+    """Extrae servidores MCP de un archivo JSON de configuración de agente (con key_path para secret_source)."""
+    if not f.is_file():
+        return []
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    out: list[dict] = []
+    for root_key in ("mcpServers", "mcp"):
+        servers = data.get(root_key)
+        if not isinstance(servers, dict):
+            continue
+        for name, cfg in servers.items():
+            if not isinstance(cfg, dict):
+                continue
+            raw_cmd = cfg.get("command")
+            args = list(cfg.get("args") or [])
+            cmd = ""
+            if isinstance(raw_cmd, list) and raw_cmd:
+                cmd = str(raw_cmd[0])
+                args = [str(x) for x in raw_cmd[1:]] + [str(x) for x in args]
+            elif isinstance(raw_cmd, str):
+                cmd = raw_cmd.strip()
+                args = [str(x) for x in args]
+            url = str(cfg.get("serverUrl") or cfg.get("url") or "").strip()
+            if cmd:
+                stype = "stdio"
+            elif url:
+                stype = "http"
+            else:
+                continue
+            has_secrets = bool(cfg.get("headers") or cfg.get("env"))
+            out.append({
+                "id": _slug_mcp(name),
+                "name": str(name),
+                "type": stype,
+                "command": cmd or None,
+                "args": args,
+                "url": url or None,
+                "has_secrets": has_secrets,
+                "_config_file": str(f),
+                "_key_path": [root_key, str(name)],
+            })
+    return out
+
+
+def _scan_configured_agents_mcps(reg: dict) -> list[dict]:
+    from .. import settings as _settings
+    configured = _settings.load().get("agents") or []
+    existing_ids = {s.get("id") for s in reg.get("servers", [])}
+    existing_urls = {s.get("url") for s in reg.get("servers", []) if s.get("url")}
+    existing_cmds = {
+        (s.get("command"), tuple(s.get("args") or []))
+        for s in reg.get("servers", [])
+        if s.get("type") == "stdio" and s.get("command")
+    }
+    results: list[dict] = []
+    for ag in configured:
+        ag_name = str(ag.get("name") or "").strip()
+        if not ag_name:
+            continue
+        fam = _agent_family(ag_name, str(ag.get("delivery") or ""))
+        paths = _AGENT_MCP_PATHS.get(fam, [])
+        seen_names: set[str] = set()
+        found: list[dict] = []
+        config_found = False
+        for p in paths:
+            if p.is_file():
+                config_found = True
+            for item in _parse_mcp_file(p):
+                if item["name"] in seen_names:
+                    continue
+                seen_names.add(item["name"])
+                already = (
+                    item["id"] in existing_ids
+                    or (item["url"] and item["url"] in existing_urls)
+                    or (item["command"] and (item["command"], tuple(item["args"])) in existing_cmds)
+                )
+                found.append({**item, "already_registered": bool(already)})
+        results.append({
+            "name": ag_name,
+            "family": fam,
+            "color": ag.get("color") or "#7C7CF0",
+            "delivery": ag.get("delivery") or "manual",
+            "config_found": config_found,
+            "servers": found,
+        })
+    return results
+
+
+@router.get("/agent-sources")
+def list_agent_mcp_sources():
+    """Lista los agentes configurados y los MCPs detectados en la configuración local de cada uno."""
+    reg = _load_registry()
+    agents = _scan_configured_agents_mcps(reg)
+    # Limpiar claves internas (_config_file, _key_path) antes de devolver a la UI
+    public_agents = []
+    for ag in agents:
+        public_agents.append({
+            **ag,
+            "servers": [{k: v for k, v in s.items() if not k.startswith("_")} for s in ag["servers"]],
+        })
+    return {"agents": public_agents}
+
+
+class ImportAgentMcpsIn(BaseModel):
+    agent: str
+    names: list[str] = []
+    overwrite: bool = False
+
+
+@router.post("/import-from-agent", status_code=201)
+def import_mcps_from_agent(body: ImportAgentMcpsIn):
+    """Importa al registro del orquestador los MCPs seleccionados de un agente configurado (sin copiar secretos)."""
+    reg = _load_registry()
+    agents = _scan_configured_agents_mcps(reg)
+    target = next((a for a in agents if a["name"].lower() == body.agent.strip().lower()), None)
+    if not target:
+        raise HTTPException(404, "El agente indicado no está configurado")
+    wanted = set(body.names) if body.names else {s["name"] for s in target["servers"]}
+    chosen = [s for s in target["servers"] if s["name"] in wanted]
+    if not chosen:
+        raise HTTPException(400, "Selecciona al menos un servidor MCP para importar")
+
+    _backup(reg)
+    servers = reg.setdefault("servers", [])
+    by_id = {s["id"]: i for i, s in enumerate(servers)}
+    imported: list[str] = []
+    skipped: list[str] = []
+
+    for item in chosen:
+        sid = item["id"]
+        if sid in by_id and not body.overwrite:
+            skipped.append(item["name"])
+            continue
+        entry: dict[str, Any] = {
+            "id": sid,
+            "name": item["name"],
+            "description": f"Importado desde {target['name']}",
+            "type": item["type"],
+            "enabled": True,
+            "clients": [target["name"]],
+            "tags": ["imported", _slug_mcp(target["name"])],
+        }
+        if item["type"] == "stdio":
+            entry["command"] = item["command"]
+            entry["args"] = item["args"]
+        else:
+            entry["url"] = item["url"]
+        if item["has_secrets"]:
+            entry["secret_source"] = {
+                "file": item["_config_file"],
+                "key_path": item["_key_path"],
+            }
+        if sid in by_id:
+            servers[by_id[sid]] = entry
+        else:
+            by_id[sid] = len(servers)
+            servers.append(entry)
+        imported.append(item["name"])
+
+    _save_registry(reg)
+    publish("mcp.updated", {"imported": imported, "agent": target["name"]})
+    return {"imported": imported, "skipped": skipped, "agent": target["name"]}
+
+
 def _find(mcp_id: str) -> tuple[dict, dict]:
     reg = _load_registry()
     for s in reg.get("servers", []):

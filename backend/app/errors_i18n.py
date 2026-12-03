@@ -28,6 +28,8 @@ EXACT = {
     "Basecamp no respondió en 3 minutos": "Basecamp did not respond within 3 minutes",
     "Cambiar el arranque automático exige confirmación explícita": "Changing start at login requires explicit confirmation",
     "El artefacto no está en la papelera": "The artifact is not in the trash",
+    "El agente indicado no está configurado": "The selected agent is not configured",
+    "Selecciona al menos un servidor MCP para importar": "Select at least one MCP server to import",
     "El comando debe ser un único ejecutable (los argumentos van aparte)":
         "The command must be a single executable (arguments go separately)",
     "El comando debe ser un único ejecutable (los argumentos van aparte, sin ; | & $ …)":

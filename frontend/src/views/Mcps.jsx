@@ -7,6 +7,7 @@ import Icon, { PlayIcon } from '../components/Icons'
 import { Btn, GlassTabs } from '../components/Form'
 import { ErrorLine, IntegrationLogo, ResultConsole } from '../components/Shared'
 import McpForm from '../components/McpForm'
+import ImportAgentMcpsModal from '../components/ImportAgentMcpsModal'
 import InfoNote from '../components/InfoNote'
 import { OpenApiForm, OpenApiPanel, sourceOf } from '../components/OpenApi'
 import ModuleTemplates from '../components/ModuleTemplates'
@@ -46,6 +47,7 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
   const toast = useToast()
   const confirm = useConfirm()
   const [form, setForm] = useState(null)
+  const [importOpen, setImportOpen] = useState(false)
   const remove = async (s) => {
     const ok = await confirm({
       always: true, danger: true, ok: L('Eliminar', 'Remove'),
@@ -112,9 +114,13 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
           ]}
         />
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)' }}>● {activeN} {L('activos', 'active')} · ○ {servers.length - activeN} {L('inactivos', 'inactive')}</span>
+        <button type="button" className="hv" onClick={() => setImportOpen(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+          <Icon name="plug" size={13} stroke={2} />{L('Importar desde agente', 'Import from agent')}
+        </button>
         <button className="btnp" onClick={() => setForm({})} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12.5 }}><Icon name="plus" size={13} stroke={2.2} />{L('Nuevo conector', 'New connector')}</button>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 20px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {importOpen && <ImportAgentMcpsModal onClose={() => setImportOpen(false)} />}
         {form && (form.openapi || isContract(form.server ?? {}))
           ? <OpenApiForm server={form.server} projects={projects} agents={configuredAgents.map((a) => a.name)} onClose={() => setForm(null)} />
           : form && <McpForm server={form.server} onClose={() => setForm(null)} onOpenApi={() => setForm({ openapi: true })} />}
