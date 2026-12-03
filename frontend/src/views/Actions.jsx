@@ -12,7 +12,7 @@ import { CustomActionModal, ImportExportModal, PresetsModal, RunActionModal, Sha
 
 export { CustomActionModal, ImportExportModal, PresetsModal, RunActionModal, ShareToRepoModal }
 
-const GRID = '72px minmax(260px, 1.8fr) minmax(150px, .9fr) 132px 112px'
+const GRID = 'minmax(260px, 1.8fr) minmax(150px, .9fr) 132px 112px'
 
 // [id, titleEs, titleEn, método, descEs, descEn, params, external, endpoint, bodyFn]
 const BUILTIN_ACTIONS = [
@@ -204,19 +204,17 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
       <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
         <div style={{ minWidth: 860 }}>
           <div className="mono" style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '9px 16px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
-            <span>{L('Método', 'Method')}</span><span>{L('Acción integrada', 'Built-in action')}</span><span>{L('Parámetros', 'Parameters')}</span><span>{L('Último resultado', 'Last result')}</span><span />
+            <span>{L('Acción integrada', 'Built-in action')}</span><span>{L('Parámetros', 'Parameters')}</span><span>{L('Último resultado', 'Last result')}</span><span />
           </div>
           {BUILTIN_ACTIONS.map((a, idx) => {
             const [id, titleEs, titleEn, method, descEs, descEn, paramsDef, isExt, endpoint] = a
             const title = en ? titleEn : titleEs
-            const isGet = method === 'GET'
             const r = results[id]
             const isRunning = running === id
             const params = paramsDef.map((x) => (x === 'PROJECT' ? proj?.short ?? (project || '—') : x === 'MONTH' ? month : x))
             return (
               <div key={id} style={{ borderBottom: idx === BUILTIN_ACTIONS.length - 1 ? 0 : '1px solid var(--line)' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '12px 16px', alignItems: 'center' }}>
-                  <span className="mono" style={{ fontSize: 10.5, padding: '3px 8px', borderRadius: 5, width: 'fit-content', background: isGet ? 'rgba(76,141,255,.12)' : 'rgba(124,124,240,.12)', color: isGet ? '#4C8DFF' : '#A5A5F5', border: `1px solid ${isGet ? 'rgba(76,141,255,.3)' : 'rgba(124,124,240,.3)'}` }}>{method}</span>
                   <button type="button" onClick={() => setOpen(open === id ? null : id)} aria-expanded={open === id} style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, textAlign: 'left' }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontWeight: 600, fontSize: 13 }}>{title}</span>
