@@ -75,12 +75,7 @@ export default function ProjectInfoModal({ project, onClose, onUpdated }) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return images;
-    return images.filter(
-      (img) =>
-        img.name.toLowerCase().includes(q) ||
-        img.folder.toLowerCase().includes(q) ||
-        img.rel_path.toLowerCase().includes(q),
-    );
+    return images.filter((img) => img.name.toLowerCase().includes(q));
   }, [images, query]);
 
   const counts = info?.task_counts ?? {};
@@ -496,7 +491,7 @@ export default function ProjectInfoModal({ project, onClose, onUpdated }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={L("Filtrar imágenes por nombre o carpeta…", "Filter images by name or folder…")}
+            placeholder={L("Filtrar imágenes por nombre…", "Filter images by name…")}
             style={inputStyle}
           />
         )}
@@ -545,7 +540,7 @@ export default function ProjectInfoModal({ project, onClose, onUpdated }) {
                   key={img.rel_path}
                   type="button"
                   onClick={() => setActiveRel(active ? "" : img.rel_path)}
-                  title={img.rel_path}
+                  title={img.name}
                   className="hv"
                   style={{
                     display: "flex",
@@ -604,11 +599,6 @@ export default function ProjectInfoModal({ project, onClose, onUpdated }) {
                   <span className="trunc" style={{ fontSize: 11.5, fontWeight: 500, maxWidth: "100%" }}>
                     {img.name}
                   </span>
-                  {img.folder && (
-                    <span className="mono trunc" style={{ fontSize: 9.5, color: "var(--muted)", maxWidth: "100%" }}>
-                      {img.folder}
-                    </span>
-                  )}
                 </button>
               );
             })}
