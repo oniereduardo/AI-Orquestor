@@ -22,6 +22,7 @@ class ReportPatch(BaseModel):
     show_header: Optional[bool] = None
     show_footer: Optional[bool] = None
     logo_position: Optional[Literal["left", "center", "right", "none"]] = None
+    logo_size: Optional[int] = Field(None, ge=16, le=120)
 
 
 class SettingsPatch(BaseModel):

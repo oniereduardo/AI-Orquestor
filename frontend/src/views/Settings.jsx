@@ -2649,6 +2649,7 @@ function ReportDesignSection() {
   const [showHeader, setShowHeader] = useState(rep.show_header ?? true);
   const [showFooter, setShowFooter] = useState(rep.show_footer ?? true);
   const [logoPos, setLogoPos] = useState(rep.logo_position ?? "left");
+  const [logoSize, setLogoSize] = useState(Number(rep.logo_size ?? 40));
   const [savingRep, setSavingRep] = useState(false);
   const [savedRep, flashRep] = useFlashSuccess();
 
@@ -2662,6 +2663,7 @@ function ReportDesignSection() {
     setShowHeader(rep.show_header ?? true);
     setShowFooter(rep.show_footer ?? true);
     setLogoPos(rep.logo_position ?? "left");
+    setLogoSize(Number(rep.logo_size ?? 40));
   }, [
     rep.language,
     rep.title,
@@ -2671,6 +2673,7 @@ function ReportDesignSection() {
     rep.show_header,
     rep.show_footer,
     rep.logo_position,
+    rep.logo_size,
     defaultRepLang,
   ]);
 
@@ -2713,6 +2716,7 @@ function ReportDesignSection() {
           show_header: showHeader,
           show_footer: showFooter,
           logo_position: logoPos,
+          logo_size: logoSize,
         },
       });
       flashRep();
@@ -2943,6 +2947,50 @@ function ReportDesignSection() {
                 />
               </div>
             </div>
+            {logoPos !== "none" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 2 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ fontSize: 12, fontWeight: 500 }}>
+                    {L("Tamaño del isotipo", "Logo size")}
+                  </span>
+                  <span className="mono" style={{ fontSize: 11.5, color: "var(--muted)" }}>
+                    {logoSize} px
+                  </span>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input
+                    type="range"
+                    min={16}
+                    max={120}
+                    step={2}
+                    value={logoSize}
+                    onChange={(e) => setLogoSize(Number(e.target.value))}
+                    aria-label={L("Tamaño del isotipo", "Logo size")}
+                    style={{ flex: 1, accentColor: "var(--acc)" }}
+                  />
+                  <div style={{ display: "inline-flex", gap: 4 }}>
+                    {[28, 40, 56, 72].map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        className="hv mono"
+                        onClick={() => setLogoSize(sz)}
+                        style={{
+                          padding: "3px 6px",
+                          borderRadius: 5,
+                          fontSize: 10.5,
+                          border: `1px solid ${logoSize === sz ? "var(--acc)" : "var(--line)"}`,
+                          background: logoSize === sz ? "var(--acc-soft)" : "var(--bg)",
+                          color: logoSize === sz ? "var(--fg)" : "var(--muted)",
+                        }}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -2998,7 +3046,7 @@ function ReportDesignSection() {
                   marginBottom: 10,
                 }}
               >
-                <Isotype size={30} />
+                <Isotype size={Math.max(16, Math.min(96, Math.round(logoSize * 0.8)))} />
               </div>
             )}
             <div

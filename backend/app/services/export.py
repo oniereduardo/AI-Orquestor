@@ -122,6 +122,10 @@ def to_html_document(md: str, title: str, meta_line: str = "", design: dict | No
     show_header = d.get("show_header", True)
     show_footer = d.get("show_footer", True)
     logo_pos = d.get("logo_position") or "left"
+    try:
+        logo_size = max(16, min(120, int(d.get("logo_size") or 40)))
+    except (TypeError, ValueError):
+        logo_size = 40
     lang = "en" if d.get("language") == "en" else "es"
 
     overrides = (
@@ -133,7 +137,7 @@ def to_html_document(md: str, title: str, meta_line: str = "", design: dict | No
         ".doc-logo.pos-left { justify-content: flex-start; }\n"
         ".doc-logo.pos-center { justify-content: center; }\n"
         ".doc-logo.pos-right { justify-content: flex-end; }\n"
-        ".doc-logo img { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; }\n"
+        f".doc-logo img {{ height: {logo_size}px; width: auto; max-width: {logo_size * 3}px; object-fit: contain; border-radius: 8px; }}\n"
         "footer.doc-foot { margin-top: 28px; padding-top: 8px; border-top: 1px solid #E3E6EB; "
         'font: 8pt "JetBrains Mono", Menlo, monospace; color: #7C8492; display: flex; justify-content: space-between; }\n'
     )

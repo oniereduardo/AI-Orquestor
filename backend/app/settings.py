@@ -51,6 +51,7 @@ DEFAULTS: dict[str, Any] = {
         "show_header": True,
         "show_footer": True,
         "logo_position": "left",
+        "logo_size": 40,
     },
     # [{"name", "role", "color", "delivery": claude-hook|antigravity-hook|opencode-plugin|manual|none}]
     "agents": [],

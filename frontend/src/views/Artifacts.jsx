@@ -192,6 +192,7 @@ function Preview({ a, p, agents = [], publishers = [], go, toast, exportArt, isB
   const { lang, en, L } = useT()
   const { settings } = useSettings()
   const logoPos = settings?.report?.logo_position ?? 'left'
+  const logoSize = Number(settings?.report?.logo_size ?? 40)
   const { data: full } = useData(`/api/artifacts/${a.project_id}/${encodeURIComponent(a.name)}`, ['artifact.updated'])
   const [asking, setAsking] = useState(false)
   const [draftOpen, setDraftOpen] = useState(false)
@@ -295,7 +296,7 @@ function Preview({ a, p, agents = [], publishers = [], go, toast, exportArt, isB
           </div>
           {logoPos !== 'none' && p.id !== 'general' && (
             <div style={{ display: 'flex', justifyContent: logoPos === 'center' ? 'center' : logoPos === 'right' ? 'flex-end' : 'flex-start', marginBottom: 14 }}>
-              <ProjectIcon project={p} size={34} variant="report" />
+              <ProjectIcon project={p} size={logoSize} variant="report" />
             </div>
           )}
           {full ? <Markdown source={content} onCopy={() => toast(L('Bloque copiado', 'Snippet copied'), L('portapapeles', 'clipboard'))} />
