@@ -211,7 +211,10 @@ def dashboard(projects: Optional[str] = None):
             "integrations": sum(1 for e in edges if pid in (e["pa"], e["pb"])),
             "current": ({"id": cur[0]["id"], "code": cur[0]["code"], "title": cur[0]["title"], "status": cur[0]["status"],
                          "subtasks": subs.get(cur[0]["id"], (0, 0))} if cur else None),
-            "last_activity": max(filter(None, [last_act.get(pid), max((t["updated_at"] for t in pt), default=None)]), default=None),
+            "last_activity": max(
+                (x for x in (last_act.get(pid), max((t["updated_at"] for t in pt if t["updated_at"]), default=None)) if x is not None),
+                default=None,
+            ),
             "docs": docs, "artifacts": arts,
         })
 
