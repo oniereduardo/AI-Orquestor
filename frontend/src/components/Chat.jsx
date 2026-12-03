@@ -1,9 +1,27 @@
-import { useEffect, useRef, useState } from "react";
-import { ago } from "../lib/util";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ago, tint } from "../lib/util";
 import { useData, useToast } from "../lib/live";
 import { useT } from "../lib/i18n";
 import { Btn } from "./Form";
+import Icon from "./Icons";
 import { AgentLogo } from "./Shared";
+
+const ARTIFACT_LINE_RE = /^\[(?:Artefacto adjunto|Attached artifact):\s*(.+?)\s*\|\s*([^\s|]+)\s*(?:\|\s*(.+?))?\]$/;
+
+function parseMessageBody(body = "") {
+  const lines = String(body || "").split("\n");
+  const textLines = [];
+  const attachments = [];
+  for (const line of lines) {
+    const m = line.trim().match(ARTIFACT_LINE_RE);
+    if (m) {
+      attachments.push({ title: m[1].trim(), ref: m[2].trim(), path: (m[3] || "").trim() });
+    } else {
+      textLines.push(line);
+    }
+  }
+  return { text: textLines.join("\n").trim(), attachments };
+}
 
 export const KIND = {
   changes: { label: "Cambios pedidos", en: "Changes requested", c: "#D29922" },
@@ -201,16 +219,80 @@ export default function Chat({
   submitLabel,
   placeholder,
   showTask = false,
+  projectId = null,
+  onOpenArtifact = null,
 }) {
   const { lang, en, L } = useT();
   const [text, setText] = useState("");
   const [to, setTo] = useState(defaultRecipient);
   const [busy, setBusy] = useState(false);
+  const [attachments, setAttachments] = useState([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [artQuery, setArtQuery] = useState("");
+  const pickerRef = useRef(null);
+  const { data: allArtifacts } = useData("/api/artifacts", ["artifact"]);
   const end = useRef(null);
   const listRef = useRef(null);
   useEffect(() => {
     setTo(defaultRecipient);
   }, [defaultRecipient]);
+
+  useEffect(() => {
+    if (!pickerOpen) return undefined;
+    const onDown = (e) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target)) {
+        setPickerOpen(false);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setPickerOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [pickerOpen]);
+
+  const artifactOptions = useMemo(() => {
+    const list = Array.isArray(allArtifacts) ? [...allArtifacts] : [];
+    const q = artQuery.trim().toLowerCase();
+    const filtered = q
+      ? list.filter((a) =>
+          `${a.title || ""} ${a.name || ""} ${a.project_id || ""} ${a.type || ""}`
+            .toLowerCase()
+            .includes(q),
+        )
+      : list;
+    // Prioriza los artefactos del proyecto actual, luego generales, luego el resto
+    filtered.sort((a, b) => {
+      const rank = (x) =>
+        projectId && x.project_id === projectId ? 0 : x.project_id === "general" ? 1 : 2;
+      const d = rank(a) - rank(b);
+      if (d !== 0) return d;
+      return String(b.updated || "").localeCompare(String(a.updated || ""));
+    });
+    return filtered;
+  }, [allArtifacts, artQuery, projectId]);
+
+  const toggleAttachment = (art) => {
+    const ref = `${art.project_id}/${art.name}`;
+    setAttachments((prev) =>
+      prev.some((x) => x.ref === ref)
+        ? prev.filter((x) => x.ref !== ref)
+        : [
+            ...prev,
+            {
+              ref,
+              title: art.title || art.name,
+              path: art.path || "",
+              type: art.type || "doc",
+              project_id: art.project_id,
+            },
+          ],
+    );
+  };
   // Pegado al final: mientras no subas a leer algo anterior, el chat muestra siempre el último mensaje,
   // también cuando el panel cambia de ancho o el contenido crece después de pintarse.
   const stick = useRef(true);
@@ -237,12 +319,18 @@ export default function Chat({
   }, [messages?.length, fill, defaultRecipient]);
 
   const send = async () => {
-    if (!text.trim() || busy) return;
+    if ((!text.trim() && attachments.length === 0) || busy) return;
     setBusy(true);
     stick.current = true; // al enviar, ve a tu mensaje y a la respuesta
     try {
-      await onSend(text.trim(), to);
+      const attLines = attachments.map(
+        (a) => `[Artefacto adjunto: ${a.title} | ${a.ref}${a.path ? ` | ${a.path}` : ""}]`,
+      );
+      const body = [text.trim(), ...attLines].filter(Boolean).join("\n");
+      await onSend(body, to);
       setText("");
+      setAttachments([]);
+      setPickerOpen(false);
     } finally {
       setBusy(false);
     }
@@ -404,21 +492,59 @@ export default function Chat({
                   </span>
                 )}
               </div>
-              <div
-                style={{
-                  padding: "8px 11px",
-                  borderRadius: mine
-                    ? "10px 2px 10px 10px"
-                    : "2px 10px 10px 10px",
-                  background: mine ? "rgba(124,124,240,.14)" : "var(--elev)",
-                  border: "1px solid var(--line)",
-                  whiteSpace: "pre-wrap",
-                  lineHeight: 1.5,
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {m.body}
-              </div>
+              {(() => {
+                const parsed = parseMessageBody(m.body);
+                return (
+                  <div
+                    style={{
+                      padding: "8px 11px",
+                      borderRadius: mine
+                        ? "10px 2px 10px 10px"
+                        : "2px 10px 10px 10px",
+                      background: mine ? "rgba(124,124,240,.14)" : "var(--elev)",
+                      border: "1px solid var(--line)",
+                      whiteSpace: "pre-wrap",
+                      lineHeight: 1.5,
+                      overflowWrap: "anywhere",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: parsed.attachments.length ? 8 : 0,
+                    }}
+                  >
+                    {parsed.text && <span>{parsed.text}</span>}
+                    {parsed.attachments.length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {parsed.attachments.map((att) => (
+                          <button
+                            key={att.ref}
+                            type="button"
+                            className="hv"
+                            onClick={() => onOpenArtifact?.(att.ref)}
+                            disabled={!onOpenArtifact}
+                            title={L("Abrir artefacto", "Open artifact")}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 6,
+                              padding: "4px 9px",
+                              borderRadius: 7,
+                              border: `1px solid ${tint("#7C7CF0", 0.4)}`,
+                              background: "var(--card)",
+                              fontSize: 11.5,
+                              color: "var(--fg)",
+                              cursor: onOpenArtifact ? "pointer" : "default",
+                              maxWidth: "100%",
+                            }}
+                          >
+                            <Icon name="doc" size={12} stroke={2} style={{ color: "var(--acc)", flex: "none" }} />
+                            <span className="trunc" style={{ fontWeight: 500 }}>{att.title}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         );
@@ -449,9 +575,47 @@ export default function Chat({
           border: "1px solid var(--line)",
           borderRadius: 9,
           background: "var(--bg)",
-          overflow: "hidden",
+          position: "relative",
         }}
       >
+        {attachments.length > 0 && (
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 6,
+              padding: "8px 10px 2px",
+            }}
+          >
+            {attachments.map((att) => (
+              <span
+                key={att.ref}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "3px 8px",
+                  borderRadius: 99,
+                  background: "var(--acc-soft)",
+                  border: `1px solid ${tint("#7C7CF0", 0.4)}`,
+                  fontSize: 11.5,
+                  maxWidth: 260,
+                }}
+              >
+                <Icon name="doc" size={11} stroke={2} style={{ color: "var(--acc)", flex: "none" }} />
+                <span className="trunc">{att.title}</span>
+                <button
+                  type="button"
+                  onClick={() => setAttachments((prev) => prev.filter((x) => x.ref !== att.ref))}
+                  aria-label={L("Quitar adjunto", "Remove attachment")}
+                  style={{ display: "grid", placeItems: "center", color: "var(--muted)", marginLeft: 2 }}
+                >
+                  <Icon name="close" size={11} stroke={2.2} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
         <label className="sr-only" htmlFor={`chat-${defaultRecipient}`}>
           {L("Mensaje", "Message")}
         </label>
@@ -486,6 +650,8 @@ export default function Chat({
             padding: "6px 8px",
             borderTop: "1px solid var(--line)",
             background: "var(--elev)",
+            borderBottomLeftRadius: 8,
+            borderBottomRightRadius: 8,
           }}
         >
           {recipients && (
@@ -519,6 +685,111 @@ export default function Chat({
               </select>
             </label>
           )}
+
+          {/* Selector flotante para adjuntar artefactos */}
+          <div ref={pickerRef} style={{ position: "relative" }}>
+            <button
+              type="button"
+              className="hv"
+              onClick={() => setPickerOpen((o) => !o)}
+              title={L("Adjuntar artefacto al mensaje", "Attach artifact to message")}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                padding: "4px 8px",
+                borderRadius: 6,
+                border: `1px solid ${pickerOpen || attachments.length ? "var(--acc)" : "var(--line)"}`,
+                background: pickerOpen || attachments.length ? "var(--acc-soft)" : "var(--card)",
+                fontSize: 11.5,
+                color: pickerOpen || attachments.length ? "var(--fg)" : "var(--muted)",
+              }}
+            >
+              <Icon name="doc" size={12} stroke={2} />
+              <span>{L("Adjuntar artefacto", "Attach artifact")}</span>
+              {attachments.length > 0 && (
+                <span className="mono" style={{ fontSize: 10.5, fontWeight: 600, color: "var(--acc)" }}>
+                  {attachments.length}
+                </span>
+              )}
+            </button>
+
+            {pickerOpen && (
+              <div
+                className="glass-strong fade"
+                style={{
+                  position: "absolute",
+                  bottom: "calc(100% + 8px)",
+                  left: 0,
+                  width: 310,
+                  maxWidth: "calc(100vw - 48px)",
+                  borderRadius: 11,
+                  border: "1px solid var(--line)",
+                  boxShadow: "0 18px 42px rgba(0,0,0,.38)",
+                  padding: 8,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 7,
+                  zIndex: 40,
+                }}
+              >
+                <input
+                  value={artQuery}
+                  onChange={(e) => setArtQuery(e.target.value)}
+                  placeholder={L("Buscar artefacto…", "Search artifact…")}
+                  style={{
+                    width: "100%",
+                    padding: "6px 8px",
+                    borderRadius: 7,
+                    border: "1px solid var(--line)",
+                    background: "var(--bg)",
+                    fontSize: 12,
+                    outline: "none",
+                  }}
+                />
+                <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 220, overflowY: "auto" }}>
+                  {artifactOptions.length === 0 ? (
+                    <span style={{ fontSize: 11.5, color: "var(--muted)", padding: "12px 6px", textAlign: "center" }}>
+                      {L("No hay artefactos disponibles.", "No artifacts available.")}
+                    </span>
+                  ) : (
+                    artifactOptions.map((art) => {
+                      const ref = `${art.project_id}/${art.name}`;
+                      const active = attachments.some((x) => x.ref === ref);
+                      return (
+                        <button
+                          key={ref}
+                          type="button"
+                          className="hv"
+                          onClick={() => toggleAttachment(art)}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 8,
+                            padding: "6px 8px",
+                            borderRadius: 7,
+                            border: `1px solid ${active ? "var(--acc)" : "transparent"}`,
+                            background: active ? "var(--acc-soft)" : "transparent",
+                            textAlign: "left",
+                            minWidth: 0,
+                          }}
+                        >
+                          <Icon name={active ? "check" : "doc"} size={13} stroke={2} style={{ color: active ? "var(--acc)" : "var(--muted)", flex: "none" }} />
+                          <span style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
+                            <span className="trunc" style={{ fontSize: 12, fontWeight: 500 }}>{art.title || art.name}</span>
+                            <span className="mono trunc" style={{ fontSize: 10, color: "var(--muted)" }}>
+                              {art.project_id === "general" ? L("General", "General") : art.project_id} · {art.type || "doc"}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
           <span
             className="mono"
             style={{
@@ -533,7 +804,7 @@ export default function Chat({
             primary
             type="button"
             onClick={send}
-            disabled={!text.trim()}
+            disabled={!text.trim() && attachments.length === 0}
             loading={busy}
             style={{ padding: "5px 12px", borderRadius: 6, fontSize: 12 }}
           >

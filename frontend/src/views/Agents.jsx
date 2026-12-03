@@ -18,7 +18,7 @@ function ageLabel(s, en) {
   return en ? `${Math.round(s / 86400)}d ago` : `hace ${Math.round(s / 86400)} d`
 }
 
-export default function Agents({ byId, go, arg, setCrumb }) {
+export default function Agents({ project = 'all', byId, go, arg, setCrumb }) {
   const { lang, en, L } = useT()
   const { data, error, reload } = useData('/api/agents', ['agent', 'task', 'handoff', 'message', 'log', 'settings'])
   const [chatAgent, setChatAgent] = useState(arg || null)
@@ -147,7 +147,7 @@ export default function Agents({ byId, go, arg, setCrumb }) {
         <aside className="resizable-col slide" aria-label={L(`Chat con ${activeAgent.name}`, `Chat with ${activeAgent.name}`)}
           style={{ flex: 'none', width: panel.width, maxWidth: '100%', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--card)', borderLeft: '1px solid var(--line)', position: 'relative' }}>
           <ResizeHandle panel={panel} label={L('Cambiar el ancho del chat', 'Resize chat panel')} />
-          <AgentChatPane agent={activeAgent} onClose={() => setChatAgent(null)} onInstallHook={() => setHookModal({ name: activeAgent.name, action: 'install' })} />
+          <AgentChatPane agent={activeAgent} project={project} go={go} onClose={() => setChatAgent(null)} onInstallHook={() => setHookModal({ name: activeAgent.name, action: 'install' })} />
         </aside>
       )}
 
@@ -173,7 +173,7 @@ export default function Agents({ byId, go, arg, setCrumb }) {
   )
 }
 
-function AgentChatPane({ agent: a, onClose, onInstallHook }) {
+function AgentChatPane({ agent: a, project = 'all', go, onClose, onInstallHook }) {
   const { lang, en, L } = useT()
   const toast = useToast()
   const { data: conv } = useData(`/api/messages${qs({ agent: a.name })}`, ['message'])
@@ -220,6 +220,8 @@ function AgentChatPane({ agent: a, onClose, onInstallHook }) {
         messages={conv}
         onSend={send}
         defaultRecipient={a.name}
+        projectId={project !== 'all' ? project : null}
+        onOpenArtifact={(ref) => go('artifacts', ref)}
         submitLabel={isNoInbox ? L('Guardar nota', 'Save note') : L('Enviar', 'Send')}
         placeholder={isNoInbox ? L(`Escribe una nota sobre ${a.name}…`, `Write a note about ${a.name}…`) : L(`Escribe a ${a.name}…`, `Message ${a.name}…`)}
         emptyText={isNoInbox ? L(`${a.name} no tiene buzón configurado. Puedes guardar notas locales aquí.`, `${a.name} has no inbox configured. You can save local notes here.`) : L(`Aquí verás tu conversación con ${a.name}: tus instrucciones generales y los mensajes de sus tareas.`, `Your conversation with ${a.name}: general instructions and messages about its tasks.`)}
