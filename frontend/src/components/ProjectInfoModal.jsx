@@ -2,10 +2,33 @@ import { useEffect, useMemo, useState } from "react";
 import { api, baseUrl } from "../lib/api";
 import { useToast } from "../lib/live";
 import { useT } from "../lib/i18n";
-import { tint } from "../lib/util";
+import { PROJECT_PALETTE, tint } from "../lib/util";
 import { Btn, Modal, inputStyle } from "./Form";
 import Icon, { Spinner } from "./Icons";
 import { ProjectIcon, StackBadges } from "./Shared";
+
+const COLOR_SWATCHES = [
+  ...PROJECT_PALETTE,
+  "#4C8DFF",
+  "#F05252",
+  "#D29922",
+  "#A855F7",
+  "#14B8A6",
+  "#F97316",
+  "#EC4899",
+  "#22C55E",
+];
+
+function normalizeHex(raw = "") {
+  const s = String(raw).trim();
+  if (!s) return null;
+  const h = s.startsWith("#") ? s : `#${s}`;
+  if (/^#[0-9a-fA-F]{6}$/.test(h)) return h.toUpperCase();
+  if (/^#[0-9a-fA-F]{3}$/.test(h)) {
+    return `#${h[1]}${h[1]}${h[2]}${h[2]}${h[3]}${h[3]}`.toUpperCase();
+  }
+  return null;
+}
 
 /** Modal con la información de un proyecto y selector de imagen desde las carpetas de imágenes del repo. */
 export default function ProjectInfoModal({ project, onClose, onUpdated }) {
@@ -15,6 +38,8 @@ export default function ProjectInfoModal({ project, onClose, onUpdated }) {
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedRel, setSelectedRel] = useState("");
+  const [colorInput, setColorInput] = useState((project?.color || "#7C7CF0").toUpperCase());
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -22,14 +47,19 @@ export default function ProjectInfoModal({ project, onClose, onUpdated }) {
     let alive = true;
     setLoading(true);
     setSelectedRel("");
+    setPaletteOpen(false);
     setQuery("");
     setInfo(project);
+    setColorInput((project?.color || "#7C7CF0").toUpperCase());
     Promise.all([
       api.get(`/api/projects/${encodeURIComponent(project.id)}`).catch(() => project),
       api.get(`/api/projects/${encodeURIComponent(project.id)}/images`).catch(() => ({ images: [] })),
     ]).then(([projData, imgData]) => {
       if (!alive) return;
-      if (projData) setInfo(projData);
+      if (projData) {
+        setInfo(projData);
+        setColorInput((projData.color || "#7C7CF0").toUpperCase());
+      }
       setImages(Array.isArray(imgData?.images) ? imgData.images : []);
       setLoading(false);
     });
@@ -54,24 +84,50 @@ export default function ProjectInfoModal({ project, onClose, onUpdated }) {
   const doneTasks = Number(counts.done || 0);
   const activeTasks = Math.max(0, totalTasks - doneTasks);
 
-  const applyIcon = async () => {
-    if (!selectedRel) return;
+  const normalizedColor = normalizeHex(colorInput);
+  const currentColor = (info?.color || "#7C7CF0").toUpperCase();
+  const previewColor = normalizedColor || currentColor;
+  const colorChanged = Boolean(normalizedColor && normalizedColor !== currentColor);
+  const colorInvalid = colorInput.trim() !== "" && !normalizedColor;
+  const hasChanges = Boolean(selectedRel) || colorChanged;
+
+  const saveChanges = async () => {
+    if (!hasChanges || colorInvalid) return;
     setSaving(true);
     try {
-      const r = await api.put(`/api/projects/${encodeURIComponent(info.id)}/icon`, {
-        rel_path: selectedRel,
-      });
-      setInfo((cur) => ({
-        ...cur,
-        has_icon: r.has_icon,
-        icon_version: r.icon_version,
-        custom_icon: r.custom_icon,
-      }));
-      setSelectedRel("");
-      toast(L("Imagen del proyecto actualizada", "Project image updated"), info.name);
+      let nextInfo = info;
+      if (colorChanged) {
+        const updated = await api.patch(`/api/projects/${encodeURIComponent(info.id)}`, {
+          color: normalizedColor,
+        });
+        nextInfo = { ...nextInfo, ...updated, color: normalizedColor };
+        setColorInput(normalizedColor);
+      }
+      if (selectedRel) {
+        const r = await api.put(`/api/projects/${encodeURIComponent(info.id)}/icon`, {
+          rel_path: selectedRel,
+        });
+        nextInfo = {
+          ...nextInfo,
+          has_icon: r.has_icon,
+          icon_version: r.icon_version,
+          custom_icon: r.custom_icon,
+        };
+        setSelectedRel("");
+      }
+      setInfo(nextInfo);
+      setPaletteOpen(false);
+      toast(
+        colorChanged && selectedRel
+          ? L("Proyecto actualizado", "Project updated")
+          : colorChanged
+            ? L("Color del proyecto actualizado", "Project color updated")
+            : L("Imagen del proyecto actualizada", "Project image updated"),
+        info.name,
+      );
       onUpdated?.();
     } catch (e) {
-      toast(L("No se pudo actualizar la imagen", "Could not update image"), e.message, true);
+      toast(L("No se pudieron guardar los cambios", "Could not save changes"), e.message, true);
     } finally {
       setSaving(false);
     }
@@ -123,8 +179,8 @@ export default function ProjectInfoModal({ project, onClose, onUpdated }) {
           )}
           <span style={{ flex: 1 }} />
           <Btn onClick={onClose}>{L("Cerrar", "Close")}</Btn>
-          <Btn primary onClick={applyIcon} disabled={!selectedRel || saving}>
-            {saving ? L("Guardando…", "Saving…") : L("Guardar imagen", "Save image")}
+          <Btn primary onClick={saveChanges} disabled={!hasChanges || colorInvalid || saving}>
+            {saving ? L("Guardando…", "Saving…") : L("Guardar cambios", "Save changes")}
           </Btn>
         </>
       }
@@ -141,7 +197,7 @@ export default function ProjectInfoModal({ project, onClose, onUpdated }) {
           background: "var(--bg)",
         }}
       >
-        <ProjectIcon project={info} size={52} />
+        <ProjectIcon project={{ ...info, color: previewColor }} size={52} />
         <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <span style={{ fontWeight: 600, fontSize: 15 }}>{info?.name}</span>
@@ -151,8 +207,8 @@ export default function ProjectInfoModal({ project, onClose, onUpdated }) {
                 fontSize: 10.5,
                 padding: "2px 7px",
                 borderRadius: 99,
-                background: tint(info?.color || "#7C7CF0", 0.16),
-                color: info?.color || "#7C7CF0",
+                background: tint(previewColor, 0.16),
+                color: previewColor,
               }}
             >
               {info?.id}
@@ -186,20 +242,132 @@ export default function ProjectInfoModal({ project, onClose, onUpdated }) {
         </div>
         <div style={infoItemStyle}>
           <span style={{ fontSize: 11, color: "var(--muted)" }}>{L("Color", "Color")}</span>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5 }}>
-            <span
+          <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+            <button
+              type="button"
+              onClick={() => setPaletteOpen((o) => !o)}
+              aria-label={L("Abrir paleta de colores", "Open color palette")}
+              title={L("Elegir color de la paleta", "Pick color from palette")}
               style={{
-                width: 12,
-                height: 12,
+                width: 22,
+                height: 22,
                 borderRadius: "50%",
-                background: info?.color || "#7C7CF0",
+                background: previewColor,
+                border: `2px solid ${paletteOpen ? "var(--fg)" : "var(--line)"}`,
+                boxShadow: paletteOpen ? `0 0 0 2px ${tint(previewColor, 0.35)}` : "none",
+                cursor: "pointer",
                 flex: "none",
               }}
             />
-            <span className="mono">{info?.color || "—"}</span>
-          </span>
+            <input
+              className="mono"
+              value={colorInput}
+              onChange={(e) => setColorInput(e.target.value)}
+              onBlur={() => {
+                const norm = normalizeHex(colorInput);
+                if (norm) setColorInput(norm);
+              }}
+              placeholder="#7C7CF0"
+              aria-label={L("Código hexadecimal del color", "Hex color code")}
+              style={{
+                width: "100%",
+                minWidth: 0,
+                padding: "3px 7px",
+                borderRadius: 6,
+                border: `1px solid ${colorInvalid ? "#F05252" : "var(--line)"}`,
+                background: "var(--elev)",
+                color: "var(--fg)",
+                fontSize: 12,
+                outline: "none",
+              }}
+            />
+          </div>
+          {colorInvalid && (
+            <span style={{ fontSize: 10.5, color: "#F05252" }}>
+              {L("Usa formato #RRGGBB", "Use #RRGGBB format")}
+            </span>
+          )}
         </div>
       </div>
+
+      {paletteOpen && (
+        <div
+          style={{
+            padding: "10px 12px",
+            borderRadius: 10,
+            border: "1px solid var(--line)",
+            background: "var(--bg)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <span style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 500 }}>
+              {L("Paleta de colores", "Color palette")}
+            </span>
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                fontSize: 11.5,
+                color: "var(--muted)",
+                cursor: "pointer",
+              }}
+            >
+              <span>{L("Personalizado", "Custom")}</span>
+              <input
+                type="color"
+                value={previewColor}
+                onChange={(e) => setColorInput(e.target.value.toUpperCase())}
+                aria-label={L("Selector de color personalizado", "Custom color picker")}
+                style={{
+                  width: 24,
+                  height: 20,
+                  padding: 0,
+                  border: "1px solid var(--line)",
+                  borderRadius: 4,
+                  background: "transparent",
+                  cursor: "pointer",
+                }}
+              />
+            </label>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+            {COLOR_SWATCHES.map((c) => {
+              const active = previewColor.toUpperCase() === c.toUpperCase();
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    setColorInput(c.toUpperCase());
+                    setPaletteOpen(false);
+                  }}
+                  title={c}
+                  aria-label={c}
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: "50%",
+                    background: c,
+                    border: active ? "2px solid var(--fg)" : "1px solid rgba(255,255,255,.18)",
+                    boxShadow: active ? `0 0 0 2px ${tint(c, 0.35)}` : "none",
+                    cursor: "pointer",
+                    display: "grid",
+                    placeItems: "center",
+                    color: "#fff",
+                    flex: "none",
+                  }}
+                >
+                  {active && <Icon name="check" size={11} stroke={2.8} />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Selector de imagen desde el repositorio del proyecto */}
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
