@@ -14,14 +14,18 @@ export { CustomActionModal, ImportExportModal, PresetsModal, RunActionModal, Sha
 
 const GRID = '72px minmax(260px, 1.8fr) minmax(150px, .9fr) 132px 112px'
 
-// [id, método, descEs, descEn, params, external, endpoint, bodyFn]
+// [id, titleEs, titleEn, método, descEs, descEn, params, external, endpoint, bodyFn]
 const BUILTIN_ACTIONS = [
-  ['workflow-status', 'GET', 'Tareas activas por proyecto y agente, y último relevo', 'Active tasks by project and agent, plus latest handoff', [], false, '/api/actions/workflow-status'],
-  ['project-map', 'POST', 'Regenera el mapa de arquitectura del proyecto en el orquestador', 'Regenerates the project architecture map inside the orchestrator', ['PROJECT'], false, '/api/actions/project-map', (c) => ({ project_id: c.project })],
-  ['monthly-report', 'POST', 'Reúne tareas cerradas y commits del mes para el reporte', 'Collects closed tasks and commits for the monthly report', ['MONTH'], false, '/api/actions/monthly-report', (c) => ({ month: c.month })],
-  ['graph-sync', 'POST', 'Regenera los módulos y dependencias de la red desde el código', 'Rebuilds use-case network modules and dependencies from code', ['PROJECT'], false, '/api/graph/sync', (c) => ({ project_id: c.project })],
-  ['selftest', 'POST', 'Ejecuta las pruebas automáticas del orquestador sobre una copia temporal (no toca tus datos)', 'Runs automated orchestrator tests on a temporary copy (untouched real data)', [], false, '/api/actions/selftest'],
+  ['workflow-status', 'Estado del flujo', 'Workflow status', 'GET', 'Tareas activas por proyecto y agente, y último relevo', 'Active tasks by project and agent, plus latest handoff', [], false, '/api/actions/workflow-status'],
+  ['project-map', 'Mapa del proyecto', 'Project map', 'POST', 'Regenera el mapa de arquitectura del proyecto en el orquestador', 'Regenerates the project architecture map inside the orchestrator', ['PROJECT'], false, '/api/actions/project-map', (c) => ({ project_id: c.project })],
+  ['monthly-report', 'Reporte mensual', 'Monthly report', 'POST', 'Reúne tareas cerradas y commits del mes para el reporte', 'Collects closed tasks and commits for the monthly report', ['MONTH'], false, '/api/actions/monthly-report', (c) => ({ month: c.month })],
+  ['graph-sync', 'Sincronizar red', 'Sync network', 'POST', 'Regenera los módulos y dependencias de la red desde el código', 'Rebuilds use-case network modules and dependencies from code', ['PROJECT'], false, '/api/graph/sync', (c) => ({ project_id: c.project })],
 ]
+
+function humanActionName(name = '') {
+  const s = String(name).replace(/[-_]+/g, ' ').trim()
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''
+}
 
 function parseArtifactArg(pathStr) {
   if (!pathStr) return ''
@@ -64,14 +68,15 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
 
   const runBuiltin = async (a) => {
     if (running || customRunning) return
-    const [id, method, descEs, descEn, params, isExt, endpoint, bodyFn] = a
+    const [id, titleEs, titleEn, method, descEs, descEn, params, isExt, endpoint, bodyFn] = a
+    const title = en ? titleEn : titleEs
     const desc = en ? descEn : descEs
     setOpen(id)
-    if (isExt && !confirmExt) { toast(L('Confirma la llamada a la red externa', 'Confirm external network call'), id, true); return }
-    if (params.includes('PROJECT') && !project) { toast(L('Elige un proyecto antes de ejecutar', 'Select a project first'), id, true); return }
+    if (isExt && !confirmExt) { toast(L('Confirma la llamada a la red externa', 'Confirm external network call'), title, true); return }
+    if (params.includes('PROJECT') && !project) { toast(L('Elige un proyecto antes de ejecutar', 'Select a project first'), title, true); return }
     const body = bodyFn?.({ project, month })
     const ok = method === 'GET' || await confirm({
-      title: L(`Ejecutar ${id}`, `Run ${id}`), detail: desc, prefix: method,
+      title: L(`Ejecutar ${title}`, `Run ${title}`), detail: desc, prefix: method,
       command: `${endpoint}${body ? '  ' + JSON.stringify(body) : ''}`,
       warning: isExt ? L('Se conecta a un servicio externo.', 'Connects to an external service.') : null,
       danger: isExt,
@@ -83,10 +88,10 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
       const data = method === 'GET' ? await api.get(endpoint) : await api.post(endpoint, body)
       const artPath = data?.artifact?.path ?? data?.artifact ?? null
       setResults((r) => ({ ...r, [id]: { ok: true, exit_code: 0, ...data, artifact: artPath, at: new Date().toISOString(), duration_ms: Math.round(performance.now() - started) } }))
-      toast(L(`${id} completada`, `${id} completed`), `${method} ${endpoint} · 200`)
+      toast(L(`${title} completada`, `${title} completed`), `${method} ${endpoint} · 200`)
     } catch (e) {
       setResults((r) => ({ ...r, [id]: { ok: false, exit_code: 1, stderr: e.message, at: new Date().toISOString(), duration_ms: Math.round(performance.now() - started) } }))
-      toast(L(`${id} falló`, `${id} failed`), e.message, true)
+      toast(L(`${title} falló`, `${title} failed`), e.message, true)
     } finally { setRunning(null); setConfirmExt(false) }
   }
 
@@ -202,7 +207,8 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
             <span>{L('Método', 'Method')}</span><span>{L('Acción integrada', 'Built-in action')}</span><span>{L('Parámetros', 'Parameters')}</span><span>{L('Último resultado', 'Last result')}</span><span />
           </div>
           {BUILTIN_ACTIONS.map((a, idx) => {
-            const [id, method, descEs, descEn, paramsDef, isExt, endpoint] = a
+            const [id, titleEs, titleEn, method, descEs, descEn, paramsDef, isExt, endpoint] = a
+            const title = en ? titleEn : titleEs
             const isGet = method === 'GET'
             const r = results[id]
             const isRunning = running === id
@@ -213,7 +219,7 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
                   <span className="mono" style={{ fontSize: 10.5, padding: '3px 8px', borderRadius: 5, width: 'fit-content', background: isGet ? 'rgba(76,141,255,.12)' : 'rgba(124,124,240,.12)', color: isGet ? '#4C8DFF' : '#A5A5F5', border: `1px solid ${isGet ? 'rgba(76,141,255,.3)' : 'rgba(124,124,240,.3)'}` }}>{method}</span>
                   <button type="button" onClick={() => setOpen(open === id ? null : id)} aria-expanded={open === id} style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, textAlign: 'left' }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className="mono" style={{ fontWeight: 600, fontSize: 12.5 }}>{id}</span>
+                      <span style={{ fontWeight: 600, fontSize: 13 }}>{title}</span>
                       {isExt && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'rgba(229,160,75,.12)', color: '#E5A04B', border: '1px solid rgba(229,160,75,.3)' }}>{L('red externa', 'external network')}</span>}
                     </span>
                     <span className="trunc" style={{ fontSize: 12, color: 'var(--muted)', maxWidth: '100%' }}>{en ? descEn : descEs}</span>
@@ -343,7 +349,7 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', flexWrap: 'wrap' }}>
                 <button type="button" onClick={() => setCustomOpen(customOpen === act.id ? null : act.id)} style={{ flex: '1 1 200px', minWidth: 180, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span className="mono" style={{ fontWeight: 600, fontSize: 12.5 }}>{act.name}</span>
+                    <span style={{ fontWeight: 600, fontSize: 13 }}>{humanActionName(act.name)}</span>
                     <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: isRepo ? 'rgba(47,182,124,.14)' : 'var(--elev)', color: isRepo ? '#2FB67C' : 'var(--muted)' }}>
                       {isRepo ? 'repo' : L('propia', 'local')}
                     </span>
