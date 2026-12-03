@@ -1512,10 +1512,9 @@ html, body { height: 100%; overflow: hidden; }
 .content-scroll { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .content-scroll.fill { overflow: hidden; }            /* vistas con lista + panel de detalle */
 .fill-view { flex: 1; min-height: 0; }
-/* El scroll de un panel no se encadena con lo que tiene detrás al llegar al final. Ojo: un contenedor con
-   overflowX: auto también es contenedor vertical y, con «contain», se traga la rueda aunque no tenga nada que
-   desplazar; los que solo desplazan en horizontal llevan overscrollBehaviorY: 'auto'. */
-.orch, .orch * { overscroll-behavior: contain; }
+/* Solo el contenedor raíz evita el rebote/navegación del navegador; los contenedores anidados usan
+   overscroll-behavior: auto por defecto para encadenar el scroll con la vista padre sin bloquearse. */
+.orch { overscroll-behavior: contain; }
 /* Con un panel o modal abierto, el contenido de fondo queda quieto. */
 html.scroll-lock .content-scroll { overflow: hidden !important; }
 /* Elemento seleccionado (su panel de detalle está abierto). */

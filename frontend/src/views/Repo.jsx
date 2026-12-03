@@ -150,7 +150,7 @@ export default function Repo({ project, projects, byId, go, setCrumb }) {
           <div style={card}>
             <H n={r?.changes.length}>{L('Cambios sin commitear', 'Uncommitted changes')}</H>
             {!r ? <div className="skel" style={{ height: 60 }} /> : r.changes.length ? (
-              <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 260, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 260, overflowY: 'auto' }}>
                 {r.changes.map((c) => (
                   <span key={c.path} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0' }} title={`${c.code} ${c.path}`}>
                     <span className="mono" style={{ width: 16, height: 16, borderRadius: 4, display: 'grid', placeItems: 'center', fontSize: 10, fontWeight: 600, background: tint(CHANGE[c.kind][1], 0.16), color: CHANGE[c.kind][1], flex: 'none' }}>{CHANGE[c.kind][0]}</span>
