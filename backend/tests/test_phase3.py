@@ -9,8 +9,9 @@ from app.routers import integrations, repo
 
 def test_integrations_lifecycle(client):
     items = {i["id"]: i for i in client.get("/api/integrations").json()["integrations"]}
-    assert set(items) == {"gitlab", "github", "basecamp", "jira"} and items["jira"]["status"] == "soon"
-    assert client.put("/api/integrations/jira", json={"url": "https://x"}).status_code == 409
+    assert {"gitlab", "github", "basecamp", "jira", "linear", "bitbucket", "slack"}.issubset(set(items)) and items["jira"]["status"] == "off"
+    assert client.put("/api/integrations/jira", json={"url": "https://x"}).status_code == 200
+    assert client.delete("/api/integrations/jira").status_code == 200
     assert client.put("/api/integrations/gitlab", json={"url": "http://inseguro"}).status_code == 400
     r = client.put("/api/integrations/gitlab", json={"url": "https://127.0.0.1:9", "token": "glpat-PRUEBA"})
     assert r.status_code == 200 and "glpat-PRUEBA" not in r.text and r.json()["status"] == "ok"

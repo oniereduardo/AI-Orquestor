@@ -16,19 +16,23 @@ from .. import settings
 from ..events import publish
 from ..db import get_conn
 from ..services import git_connections as gc
+from ..services import providers as pv
 from ..services import secrets
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 
 CATALOG = {
     "gitlab": {"name": "GitLab", "desc": "Ramas, merge requests y pipelines", "url_key": "gitlab_url",
-               "secrets": {"token": "gitlab_token"}, "url_example": "https://gitlab.com"},
+               "secrets": {"token": "gitlab_token"}, "url_example": "https://gitlab.com",
+               "capabilities": ["git", "issues", "publish"]},
     "github": {"name": "GitHub", "desc": "Ramas, pull requests y GitHub Actions", "url_key": "github_url",
-               "secrets": {"token": "github_token"}, "url_example": "https://api.github.com"},
+               "secrets": {"token": "github_token"}, "url_example": "https://api.github.com",
+               "capabilities": ["git", "issues", "publish"]},
     "basecamp": {"name": "Basecamp", "desc": "Publicación del reporte mensual como to-dos",
                  "secrets": {"client_id": "basecamp_client_id", "client_secret": "basecamp_client_secret",
-                             "refresh_token": "basecamp_refresh_token"}},
-    "jira": {"name": "Jira", "desc": "Incidencias y sprints", "soon": True},
+                             "refresh_token": "basecamp_refresh_token"},
+                 "capabilities": ["publish"]},
+    **pv.PROVIDER_SPECS,
 }
 _last_test: dict[str, dict] = {}
 UA = "Spec2Ship AI Assistant (local)"
@@ -52,6 +56,8 @@ def _configured(iid: str) -> bool:
     if iid == "basecamp":
         creds = basecamp_credentials()
         return all(creds.values()) and bool(settings.load().get("basecamp", {}).get("account_id"))
+    if iid in pv.PROVIDER_SPECS:
+        return pv.is_configured(iid)
     return all(secrets.get(v) for v in c["secrets"].values()) and bool(settings.load().get(c["url_key"]))
 
 
@@ -79,6 +85,7 @@ def _public_git(conn: dict, used: dict | None = None) -> dict:
             "primary": conn["primary"], "url": conn["url"], "host": conn["host"], "url_example": meta["url_example"],
             "status": "off" if not configured else ("error" if last and not last["ok"] else "ok"),
             "configured": configured, "fields": ["name", "url", "token"], "store": secrets.store(), "last_test": last,
+            "capabilities": list(cat.get("capabilities", ["git"])),
             "keys": [{"field": "token", "key": conn["token_key"], "where": where,
                       "entry": f"{secrets.SERVICE} › {conn['token_key']}" if where == "keyring" else None}],
             "projects": (used or {}).get(conn["id"], [])}
@@ -91,12 +98,24 @@ def _public(iid: str, used: dict | None = None) -> dict:
     configured = _configured(iid)
     last = _last_test.get(iid)
     status = "soon" if c.get("soon") else ("off" if not configured else ("error" if last and not last["ok"] else "ok"))
-    out = {"id": iid, "name": c["name"], "desc": c["desc"], "status": status, "configured": configured,
-           "fields": [], "store": secrets.store(), "last_test": last}
+    out = {"id": iid, "provider": iid, "name": c["name"], "desc": c["desc"], "status": status, "configured": configured,
+           "fields": list(c.get("fields", [])), "capabilities": list(c.get("capabilities", [])),
+           "store": secrets.store(), "last_test": last}
     if c.get("url_key"):
         out["url"] = cfg.get(c["url_key"], "")
         out["url_example"] = c["url_example"]
         out["fields"] = ["url", "token"]
+    elif iid in pv.PROVIDER_SPECS:
+        pcfg = cfg.get(iid) or {}
+        if "url" in c.get("fields", []):
+            out["url"] = pcfg.get("url", "")
+            out["url_example"] = c.get("url_example", "")
+        if "email" in c.get("fields", []):
+            out["email"] = pcfg.get("email", "")
+        if "project_key" in c.get("fields", []):
+            out["project_key"] = pcfg.get("project_key", "")
+        if "team_id" in c.get("fields", []):
+            out["team_id"] = pcfg.get("team_id", "")
     # Qué claves hay guardadas y dónde (nunca el valor): entrada del llavero = servicio «ai-orchestrator», cuenta = clave.
     out["keys"] = [{"field": f, "key": k, "where": secrets.where(k),
                     "entry": f"{secrets.SERVICE} › {k}" if secrets.where(k) == "keyring" else None}
@@ -124,6 +143,9 @@ class IntegrationIn(BaseModel):
     name: Optional[str] = Field(None, max_length=80)
     url: Optional[str] = Field(None, max_length=300)
     token: Optional[str] = Field(None, max_length=500)
+    email: Optional[str] = Field(None, max_length=200)
+    project_key: Optional[str] = Field(None, max_length=40)
+    team_id: Optional[str] = Field(None, max_length=80)
     account_id: Optional[int] = None
     client_id: Optional[str] = Field(None, max_length=300)
     client_secret: Optional[str] = Field(None, max_length=300)
@@ -153,7 +175,17 @@ def save_integration(iid: str, body: IntegrationIn):
         _last_test.pop(iid, None)
         publish("integration.updated", {"id": iid})
         return _public(iid)
-    if "url" in data:
+    if iid in pv.PROVIDER_SPECS:
+        pcfg = dict(settings.load().get(iid) or {})
+        if "url" in data:
+            if not data["url"].startswith("https://"):
+                raise HTTPException(400, "La dirección debe empezar por https://")
+            pcfg["url"] = data["url"].rstrip("/")
+        for k in ("email", "project_key", "team_id"):
+            if k in data:
+                pcfg[k] = data[k].strip()
+        settings.update({iid: pcfg})
+    elif "url" in data:
         if not data["url"].startswith("https://"):
             raise HTTPException(400, "La dirección debe empezar por https://")
         settings.update({c["url_key"]: data["url"].rstrip("/")})
@@ -234,6 +266,8 @@ def _test(iid: str) -> tuple[bool, str]:
             me = _http(f"https://3.basecampapi.com/{cfg['basecamp']['account_id']}/my/profile.json",
                        {"Authorization": f"Bearer {tok}", "User-Agent": ua})
             return True, f"Conectado como {me.get('name')}"
+        if iid in pv.PROVIDER_SPECS:
+            return pv.test_provider(iid)
     except urllib.error.HTTPError as e:
         return False, {401: "La clave no es válida o caducó", 403: "La clave no tiene permiso suficiente",
                        404: "No se encontró la cuenta o la dirección"}.get(e.code, f"El servicio respondió {e.code}")
@@ -251,3 +285,83 @@ def test_integration(iid: str):
     _last_test[iid] = {"ok": ok, "detail": detail, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     publish("integration.tested", {"id": iid, "ok": ok})
     return _public(iid)
+
+
+@router.get("/{iid}/items")
+def list_provider_items(iid: str, query: str = "", limit: int = 20):
+    """Obtiene incidencias/elementos desde un proveedor compatible (p. ej. Jira o Linear) para planificar tareas."""
+    _get(iid)
+    if not _configured(iid):
+        raise HTTPException(400, f"{CATALOG[iid]['name']} no está configurado")
+    try:
+        items = pv.fetch_items(iid, query=query, limit=limit)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise HTTPException(502, f"Error al consultar {CATALOG[iid]['name']}: {e}")
+    return {"provider": iid, "items": items}
+
+
+class ImportItemIn(BaseModel):
+    external_id: str = ""
+    title: str = Field(..., min_length=1, max_length=240)
+    description: str = ""
+    priority: str = "medium"
+    estimated_hours: Optional[float] = Field(None, ge=0.25, le=500)
+    labels: list[str] = Field(default_factory=list)
+
+
+class ImportBatchIn(BaseModel):
+    project_id: str
+    items: list[ImportItemIn] = Field(..., min_length=1, max_length=50)
+    agent: Optional[str] = None
+
+
+@router.post("/{iid}/import", status_code=201)
+def import_provider_items(iid: str, body: ImportBatchIn):
+    """Importa incidencias de un proveedor externo (Jira, Linear) como tareas planificadas en Spec2Ship."""
+    _get(iid)
+    from .tasks import insert_task
+    from ..schemas import TaskIn
+    created = []
+    with get_conn() as conn:
+        for it in body.items:
+            tags = list(dict.fromkeys([iid] + ([it.external_id] if it.external_id else []) + list(it.labels)))
+            prio = it.priority if it.priority in ("low", "medium", "high", "critical") else "medium"
+            desc = it.description
+            if it.external_id and it.external_id not in desc:
+                desc = f"[{iid.upper()} {it.external_id}]\n\n{desc}".strip()
+            task = insert_task(conn, TaskIn(
+                project_id=body.project_id,
+                title=it.title,
+                description=desc,
+                priority=prio,
+                agent=body.agent or "",
+                tags=tags,
+                estimated_hours=it.estimated_hours or 4.0,
+            ).model_dump())
+            created.append(task)
+    publish("integration.imported", {"id": iid, "project_id": body.project_id, "count": len(created)})
+    return {"provider": iid, "created": created}
+
+
+class PublishIn(BaseModel):
+    title: str = Field(..., min_length=1, max_length=240)
+    body: str = ""
+    target: str = ""
+
+
+@router.post("/{iid}/publish")
+def publish_to_provider(iid: str, body: PublishIn):
+    """Publica un resumen, artefacto o tarea en cualquier integración con capacidad de publicación."""
+    _get(iid)
+    if not _configured(iid):
+        raise HTTPException(400, f"{CATALOG[iid]['name']} no está configurado")
+    try:
+        res = pv.publish_item(iid, title=body.title, body=body.body, target=body.target)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise HTTPException(502, f"Error al publicar en {CATALOG[iid]['name']}: {e}")
+    publish("integration.published", {"id": iid, "title": body.title})
+    return res

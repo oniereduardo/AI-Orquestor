@@ -167,7 +167,14 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
 
       {showPreview && <div className="resizable-col" style={{ flex: 'none', width: panel.width, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--card)', minHeight: 0, position: 'relative' }}>
         <ResizeHandle panel={panel} label={L('Cambiar el ancho de la vista previa', 'Resize preview panel')} />
-        {sel ? <Preview key={sel.path} a={sel} p={projOf(sel.project_id)} agents={configuredAgents} publishers={publishIntegrations} go={go} toast={toast} exportArt={exportArt} isBusy={isBusy} onEdit={() => setEditor({ artifact: sel })} onDelete={() => remove(sel)} onPublish={(pub) => { if ((pub.provider || pub.id) === 'basecamp') setBc(sel); else toast(L(`Publicación en ${pub.name}`, `Publishing to ${pub.name}`), L('usa el conector configurado', 'using configured connector')) }} onClose={closePreview} /> : (
+        {sel ? <Preview key={sel.path} a={sel} p={projOf(sel.project_id)} agents={configuredAgents} publishers={publishIntegrations} go={go} toast={toast} exportArt={exportArt} isBusy={isBusy} onEdit={() => setEditor({ artifact: sel })} onDelete={() => remove(sel)} onPublish={async (pub) => {
+          if ((pub.provider || pub.id) === 'basecamp') { setBc(sel); return }
+          try {
+            const full = await api.get(`/api/artifacts/${sel.project_id}/${encodeURIComponent(sel.name)}`)
+            const res = await api.post(`/api/integrations/${pub.id}/publish`, { title: sel.title, body: full?.content ?? '' })
+            toast(L(`Publicado en ${pub.name}`, `Published to ${pub.name}`), res.id || res.url || L('enviado correctamente', 'sent successfully'))
+          } catch (e) { toast(L(`No se pudo publicar en ${pub.name}`, `Could not publish to ${pub.name}`), e.message, true) }
+        }} onClose={closePreview} /> : (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 32, background: 'var(--elev)', textAlign: 'center' }}>
             <DocIcon kind="document" size={48} />
             <span style={{ fontWeight: 500 }}>{L('Sin vista previa', 'No preview')}</span>

@@ -34,6 +34,10 @@ DEFAULTS: dict[str, Any] = {
                  "todoset_id": None, "lista_id": None, "sprint_todosets": {},
                  # rules: [{"match": ["palabra", …], "group": "Grupo en Basecamp"}]; exclude: secciones que no se publican
                  "rules": [], "exclude": [], "account_id": None, "user_agent": ""},
+    "jira": {"url": "", "email": "", "project_key": ""},
+    "linear": {"team_id": ""},
+    "bitbucket": {"url": "https://api.bitbucket.org/2.0", "email": ""},
+    "slack": {},
     "report": {
         "language": "es",
         "title": "Reporte mensual · {mes}",
@@ -75,7 +79,11 @@ def _migrate(cfg: dict, existed: bool) -> bool:
 
 
 # Secretos: nunca salen por la API ni por los eventos; se guardan en el llavero del sistema (services/secrets.py).
-SECRET_KEYS = {"gitlab_token", "github_token", "basecamp_client_id", "basecamp_client_secret", "basecamp_refresh_token"}
+SECRET_KEYS = {
+    "gitlab_token", "github_token",
+    "basecamp_client_id", "basecamp_client_secret", "basecamp_refresh_token",
+    "jira_token", "linear_token", "bitbucket_token", "slack_webhook_url",
+}
 
 
 def is_secret(key: str) -> bool:

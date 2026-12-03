@@ -19,6 +19,22 @@ const HELP = {
     "Credenciales OAuth de tu aplicación en 37signals Launchpad + ID de cuenta.",
     "OAuth credentials for your 37signals Launchpad app + Account ID.",
   ],
+  jira: [
+    "Dirección de tu sitio Atlassian, correo de la cuenta y API token generado en id.atlassian.com.",
+    "Your Atlassian site URL, account email, and API token from id.atlassian.com.",
+  ],
+  linear: [
+    "Clave API personal de Linear (Settings › API › Personal API keys) y opcionalmente tu Team ID.",
+    "Linear personal API key (Settings › API › Personal API keys) and optional Team ID.",
+  ],
+  bitbucket: [
+    "Dirección de la API de Bitbucket, tu usuario y un App Password con permiso de lectura.",
+    "Bitbucket API URL, username, and an App Password with read access.",
+  ],
+  slack: [
+    "URL de un Incoming Webhook de Slack para enviar avisos y publicar resúmenes.",
+    "A Slack Incoming Webhook URL to send alerts and publish summaries.",
+  ],
 };
 
 /** Modal compartido para configurar, probar y quitar integraciones (GitLab, GitHub, Basecamp).
@@ -38,8 +54,13 @@ export default function ConnectorModal({
   const named = !!item.provider && !item.primary; // las conexiones adicionales llevan nombre propio
   const providerName =
     kind === "github" ? "GitHub" : kind === "gitlab" ? "GitLab" : item.name;
+  const fields = item.fields?.length ? item.fields : (isBc ? ["account_id", "client_id", "client_secret", "refresh_token"] : ["url", "token"]);
+  const hasField = (f) => fields.includes(f);
   const [name, setName] = useState(named ? item.name || "" : "");
   const [url, setUrl] = useState(item.url || item.url_example || "");
+  const [email, setEmail] = useState(item.email || "");
+  const [projectKey, setProjectKey] = useState(item.project_key || "");
+  const [teamId, setTeamId] = useState(item.team_id || "");
   const [token, setToken] = useState("");
   const [accountId, setAccountId] = useState(
     item.account_id ? String(item.account_id) : "",
@@ -69,15 +90,20 @@ export default function ConnectorModal({
           "Ponle un nombre para reconocerla (p. ej. «GitLab de la empresa»)",
           "Give it a name you will recognise (e.g. “Company GitLab”)",
         );
-      const u = url.trim();
-      if (!u)
-        e.url = L("Indica la dirección del servidor", "Enter the server URL");
-      else if (!u.startsWith("https://"))
-        e.url = L(
-          "La dirección debe empezar por https://",
-          "URL must start with https://",
-        );
-      if (!item.configured && !token.trim())
+      if (hasField("url")) {
+        const u = url.trim();
+        if (!u)
+          e.url = L("Indica la dirección del servidor", "Enter the server URL");
+        else if (!u.startsWith("https://"))
+          e.url = L(
+            "La dirección debe empezar por https://",
+            "URL must start with https://",
+          );
+      }
+      if (hasField("email") && !email.trim()) {
+        e.email = L("Introduce tu correo o usuario", "Enter your email or username");
+      }
+      if (hasField("token") && !item.configured && !token.trim())
         e.token = L("Introduce una clave de acceso", "Enter an access token");
     } else {
       if (!accountId.trim() || !/^\d+$/.test(accountId.trim()))
@@ -97,7 +123,11 @@ export default function ConnectorModal({
 
   const buildPayload = () => {
     if (!isBc) {
-      const p = { url: url.trim().replace(/\/$/, "") };
+      const p = {};
+      if (hasField("url")) p.url = url.trim().replace(/\/$/, "");
+      if (hasField("email")) p.email = email.trim();
+      if (hasField("project_key")) p.project_key = projectKey.trim();
+      if (hasField("team_id")) p.team_id = teamId.trim();
       if (token.trim()) p.token = token.trim();
       if (named) p.name = name.trim();
       return p;
@@ -307,24 +337,68 @@ export default function ConnectorModal({
                 />
               </Field>
             )}
+            {hasField("url") && (
+              <Field
+                label={L("Dirección", "Server URL")}
+                error={err.url}
+                hint={L(
+                  `Solo https. Ejemplo: ${item.url_example}`,
+                  `HTTPS only. Example: ${item.url_example}`,
+                )}
+              >
+                <input
+                  className="mono"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder={item.url_example}
+                  style={inputStyle}
+                />
+              </Field>
+            )}
+            {hasField("email") && (
+              <Field
+                label={kind === "bitbucket" ? L("Usuario", "Username") : L("Correo electrónico", "Email")}
+                error={err.email}
+              >
+                <input
+                  className="mono"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={kind === "bitbucket" ? "usuario" : "nombre@empresa.com"}
+                  style={inputStyle}
+                />
+              </Field>
+            )}
+            {hasField("project_key") && (
+              <Field
+                label={L("Clave de proyecto (opcional)", "Project key (optional)")}
+                hint={L("Ej. ENG o APP — se usa por defecto al importar o publicar.", "E.g. ENG or APP — default for importing or publishing.")}
+              >
+                <input
+                  className="mono"
+                  value={projectKey}
+                  onChange={(e) => setProjectKey(e.target.value)}
+                  placeholder="ENG"
+                  style={inputStyle}
+                />
+              </Field>
+            )}
+            {hasField("team_id") && (
+              <Field
+                label={L("Team ID (opcional)", "Team ID (optional)")}
+                hint={L("Necesario para publicar nuevas incidencias en Linear.", "Required to publish new issues to Linear.")}
+              >
+                <input
+                  className="mono"
+                  value={teamId}
+                  onChange={(e) => setTeamId(e.target.value)}
+                  placeholder="team_..."
+                  style={inputStyle}
+                />
+              </Field>
+            )}
             <Field
-              label={L("Dirección", "Server URL")}
-              error={err.url}
-              hint={L(
-                `Solo https. Ejemplo: ${item.url_example}`,
-                `HTTPS only. Example: ${item.url_example}`,
-              )}
-            >
-              <input
-                className="mono"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder={item.url_example}
-                style={inputStyle}
-              />
-            </Field>
-            <Field
-              label={L("Clave de acceso (token)", "Access token")}
+              label={kind === "slack" ? L("URL del Webhook", "Webhook URL") : L("Clave de acceso (token)", "Access token")}
               error={err.token}
               hint={
                 item.configured
