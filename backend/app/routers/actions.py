@@ -1,5 +1,6 @@
 """Acciones nativas del panel: relevos, mapa del proyecto, reporte mensual, avisos y pruebas."""
 import json
+import re
 import subprocess
 import sys
 from collections import defaultdict
@@ -206,21 +207,35 @@ def _report_cfg() -> dict:
 
 
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 
 def _monthly_artifact(month: str, data: list[dict]) -> dict:
     """Materia prima del reporte mensual como artefacto general (la redacción final la hace el agente)."""
     from .artifacts import upsert
     y, m = month.split("-")
-    label = f"{MESES[int(m) - 1]} {y}"
     rc = _report_cfg()
-    title = rc["title"].replace("{mes}", label)
+    is_en = rc.get("language") == "en"
+    label = f"{MONTHS_EN[int(m) - 1]} {y}" if is_en else f"{MESES[int(m) - 1]} {y}"
+    raw_title = (rc.get("title") or "").strip()
+    if is_en and (not raw_title or raw_title.lower().startswith("reporte mensual")):
+        raw_title = re.sub(r"(?i)^reporte mensual", "Monthly report", raw_title) if raw_title else "Monthly report · {mes}"
+    elif not is_en and (not raw_title or raw_title.lower().startswith("monthly report")):
+        raw_title = re.sub(r"(?i)^monthly report", "Reporte mensual", raw_title) if raw_title else "Reporte mensual · {mes}"
+    title = re.sub(r"(?i)\{mes\}", label, raw_title)
     total_hours = round(sum(float(p.get("suggested_hours") or 0) for p in data), 1)
-    lines = [f"# {title}", "",
-             "> [!NOTE]", "> Materia prima generada desde Acciones: tareas cerradas y commits del mes por proyecto. "
-             f"Total estimado según las tareas completadas: {total_hours:g} h.", "",
-             "## Resumen", "", "| Proyecto | Tareas cerradas | Commits | Días con actividad | Horas estimadas |",
-             "| --- | --- | --- | --- | --- |"]
+    if is_en:
+        lines = [f"# {title}", "",
+                 "> [!NOTE]", "> Raw material generated from Actions: completed tasks and commits of the month per project. "
+                 f"Estimated total from completed tasks: {total_hours:g} h.", "",
+                 "## Summary", "", "| Project | Completed tasks | Commits | Active days | Estimated hours |",
+                 "| --- | --- | --- | --- | --- |"]
+    else:
+        lines = [f"# {title}", "",
+                 "> [!NOTE]", "> Materia prima generada desde Acciones: tareas cerradas y commits del mes por proyecto. "
+                 f"Total estimado según las tareas completadas: {total_hours:g} h.", "",
+                 "## Resumen", "", "| Proyecto | Tareas cerradas | Commits | Días con actividad | Horas estimadas |",
+                 "| --- | --- | --- | --- | --- |"]
     for p in data:
         lines.append(f"| {p['project']} | {len(p['tasks_done'])} | {len(p['commits'])} | {p['active_days']} | {p['suggested_hours']:g} h |")
     for p in data:
@@ -228,7 +243,7 @@ def _monthly_artifact(month: str, data: list[dict]) -> dict:
             continue
         lines += ["", f"## {p['project']}", ""]
         if p["tasks_done"]:
-            lines += ["### Tareas cerradas", ""] + [f"- {t['title']}" for t in p["tasks_done"]] + [""]
+            lines += ["### Completed tasks" if is_en else "### Tareas cerradas", ""] + [f"- {t['title']}" for t in p["tasks_done"]] + [""]
         if p["commits"]:
             lines += ["### Commits", ""] + [f"- {c['date']} · {c['subject']}" for c in p["commits"][:80]]
     return upsert("general", f"reporte-mensual-{month}.md", title, "monthly", "\n".join(lines) + "\n",

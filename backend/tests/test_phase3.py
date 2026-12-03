@@ -85,6 +85,13 @@ def test_report_template(client, root):
     rep = client.get("/api/settings").json()["report"]
     assert rep["language"] == "es" and rep["accent"] == "#2FB67C" and rep["font"] == "serif" and "hours" not in rep
 
+    # Switching report language to English translates the default title & month
+    client.patch("/api/settings", json={"report": {"language": "en", "title": "Reporte mensual · {mes}"}})
+    client.post("/api/actions/monthly-report", json={"month": "2026-11"})
+    art_en = client.get("/api/artifacts/general/reporte-mensual-2026-11.md").json()
+    assert art_en["title"] == "Monthly report · November 2026" and "## Summary" in art_en["content"]
+    client.patch("/api/settings", json={"report": {"language": "es", "title": "Reporte mensual · {mes}"}})
+
 
 def test_custom_action_project_modes(client):
     base = {"command": sys.executable, "args": ["-c", "import sys;print(sys.argv[1])", "{PROJECT_ID}"]}

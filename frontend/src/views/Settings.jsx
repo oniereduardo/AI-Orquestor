@@ -530,16 +530,20 @@ const REPORT_FONTS = {
   mono: '"JetBrains Mono", Menlo, monospace',
 }
 
+const DEFAULT_TITLE_ES = 'Reporte mensual · {mes}'
+const DEFAULT_TITLE_EN = 'Monthly report · {mes}'
+
 function ReportDesignSection() {
   const { en, L } = useT()
   const { settings: s, update } = useSettings()
   const toast = useToast()
 
   const defaultRepLang = en ? 'en' : 'es'
-  const defaultRepTitle = en ? 'Monthly report · {mes}' : 'Reporte mensual · {mes}'
   const rep = s.report ?? {}
-  const [repLang, setRepLang] = useState(rep.language ?? defaultRepLang)
-  const [title, setTitle] = useState(rep.title ?? defaultRepTitle)
+  const initialLang = rep.language ?? defaultRepLang
+  const defaultTitleFor = (lg) => (lg === 'en' ? DEFAULT_TITLE_EN : DEFAULT_TITLE_ES)
+  const [repLang, setRepLang] = useState(initialLang)
+  const [title, setTitle] = useState(rep.title ?? defaultTitleFor(initialLang))
   const [accent, setAccent] = useState(rep.accent ?? '#7C7CF0')
   const [font, setFont] = useState(rep.font ?? 'sans')
   const [density, setDensity] = useState(rep.density ?? 'normal')
@@ -549,20 +553,32 @@ function ReportDesignSection() {
   const [savedRep, flashRep] = useFlashSuccess()
 
   useEffect(() => {
-    setRepLang(rep.language ?? defaultRepLang)
-    setTitle(rep.title ?? defaultRepTitle)
+    const lg = rep.language ?? defaultRepLang
+    setRepLang(lg)
+    setTitle(rep.title ?? defaultTitleFor(lg))
     setAccent(rep.accent ?? '#7C7CF0')
     setFont(rep.font ?? 'sans')
     setDensity(rep.density ?? 'normal')
     setShowHeader(rep.show_header ?? true)
     setShowFooter(rep.show_footer ?? true)
-  }, [rep.language, rep.title, rep.accent, rep.font, rep.density, rep.show_header, rep.show_footer, defaultRepLang, defaultRepTitle])
+  }, [rep.language, rep.title, rep.accent, rep.font, rep.density, rep.show_header, rep.show_footer, defaultRepLang])
+
+  const handleLangChange = (nextLang) => {
+    setRepLang(nextLang)
+    setTitle((prev) => {
+      const t = (prev || '').trim()
+      if (!t || t === DEFAULT_TITLE_ES || t === DEFAULT_TITLE_EN) return defaultTitleFor(nextLang)
+      if (nextLang === 'en' && /^reporte mensual/i.test(t)) return t.replace(/^reporte mensual/i, 'Monthly report')
+      if (nextLang === 'es' && /^monthly report/i.test(t)) return t.replace(/^monthly report/i, 'Reporte mensual')
+      return prev
+    })
+  }
 
   const previewTitle = useMemo(() => {
     const now = new Date()
     const m = repLang === 'en' ? `${MESES_EN[now.getMonth()]} ${now.getFullYear()}` : `${MESES_ES[now.getMonth()]} ${now.getFullYear()}`
-    return (title || defaultRepTitle).replace(/\{mes\}/gi, m)
-  }, [title, repLang, defaultRepTitle])
+    return (title || defaultTitleFor(repLang)).replace(/\{mes\}/gi, m)
+  }, [title, repLang])
 
   const accentValid = /^#[0-9a-fA-F]{6}$/.test(accent)
 
@@ -601,7 +617,7 @@ function ReportDesignSection() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Idioma del reporte', 'Report language')}</span>
             <div style={{ alignSelf: 'flex-start' }}>
-              <Seg label={L('Idioma del reporte', 'Report language')} value={repLang} options={[['es', 'Español'], ['en', 'English']]} onChange={setRepLang} />
+              <Seg label={L('Idioma del reporte', 'Report language')} value={repLang} options={[['es', 'Español'], ['en', 'English']]} onChange={handleLangChange} />
             </div>
           </div>
 
@@ -640,11 +656,11 @@ function ReportDesignSection() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6, borderTop: '1px solid var(--line)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <span style={{ fontSize: 12.5 }}>{L('Mostrar cabecera de documento', 'Show document header')}</span>
-              <Switch checked={showHeader} onChange={setShowHeader} label={L('Mostrar cabecera', 'Show header')} />
+              <Switch on={showHeader} onToggle={() => setShowHeader((v) => !v)} label={L('Mostrar cabecera', 'Show header')} />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <span style={{ fontSize: 12.5 }}>{L('Mostrar pie de página', 'Show page footer')}</span>
-              <Switch checked={showFooter} onChange={setShowFooter} label={L('Mostrar pie de página', 'Show footer')} />
+              <Switch on={showFooter} onToggle={() => setShowFooter((v) => !v)} label={L('Mostrar pie de página', 'Show footer')} />
             </div>
           </div>
         </div>
