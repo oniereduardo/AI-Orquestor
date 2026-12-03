@@ -134,24 +134,13 @@ export default function NotificationCenter({ go }) {
     <div ref={wrapRef} style={{ position: 'relative', flex: 'none' }}>
       <button
         type="button"
-        className="hv"
+        className={`notif-btn ${open ? 'is-open' : ''}`.trim()}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={L('Notificaciones', 'Notifications')}
         title={L('Centro de notificaciones', 'Notification center')}
-        style={{
-          position: 'relative',
-          width: 34,
-          height: 34,
-          borderRadius: 999,
-          display: 'grid',
-          placeItems: 'center',
-          border: `1px solid ${open ? 'var(--acc)' : 'var(--line)'}`,
-          background: open ? 'rgba(124,124,240,.14)' : 'var(--card)',
-          color: open ? 'var(--acc)' : 'var(--fg)',
-        }}
       >
-        <Icon name="bell" size={16} stroke={1.9} />
+        <Icon name="bell" size={15} stroke={1.9} />
         {unreadCount > 0 && (
           <span
             className="mono tnum"
