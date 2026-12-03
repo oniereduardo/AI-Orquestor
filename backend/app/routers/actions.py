@@ -311,8 +311,9 @@ def remove_examples():
 @router.post("/notify")
 def notify(body: NotifyIn):
     notify_desktop(body.title, body.message)
-    from ..services import notifications as _notif
-    _notif.create(body.title, body.message, kind="system", level="info")
+    if body.store:
+        from ..services import notifications as _notif
+        _notif.create(body.title, body.message, kind="system", level="info")
     return {"sent": True, "at": now()}
 
 

@@ -249,10 +249,17 @@ def _patch(conn, task_id: int, changes: dict, note: Optional[str] = None, agent:
                 level="success" if after["status"] == "done" else "info", agent=agent or after["agent"],
                 message=f"Estado: {before['status']} → {after['status']}" + (f" — {note}" if note else ""),
                 data={"from": before["status"], "to": after["status"]})
+        from ..services import notifications as _notif
+        who = agent or after["agent"] or "Agente"
+        ref = after["code"] or f"#{task_id}"
+        status_names = {
+            "pending": "Pendiente",
+            "planning": "Planificación",
+            "in_progress": "Implementación",
+            "testing": "Testing / QA",
+            "done": "Completada",
+        }
         if after["status"] == "done":
-            from ..services import notifications as _notif
-            who = agent or after["agent"] or "Agente"
-            ref = after["code"] or f"#{task_id}"
             _notif.create(
                 f"{who} completó {ref}",
                 after["title"],
@@ -262,6 +269,19 @@ def _patch(conn, task_id: int, changes: dict, note: Optional[str] = None, agent:
                 task_id=task_id,
                 link=f"tasks:{task_id}",
                 level="success",
+                conn=conn,
+            )
+        else:
+            st_lbl = status_names.get(after["status"], after["status"])
+            _notif.create(
+                f"{ref} → {st_lbl}",
+                f"{after['title']} ({who})",
+                kind="task_status",
+                agent=who,
+                project_id=after["project_id"],
+                task_id=task_id,
+                link=f"tasks:{task_id}",
+                level="info",
                 conn=conn,
             )
     elif note:

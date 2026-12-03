@@ -31,7 +31,7 @@ DEFAULTS: dict[str, Any] = {
     "git_connections": [],
     # Opciones de comportamiento por conexión git {conn_id: {default_branch, auto_link_commits, publish_issues, default_repo}}
     "git_options": {},
-    "notifications": {"enabled": False, "questions": True, "reviews": True, "tests": True, "done": False},
+    "notifications": {"enabled": False, "questions": True, "reviews": True, "tests": True, "done": True},
     "basecamp": {"project_id": None, "vault_id": None,
                  "todoset_id": None, "lista_id": None, "sprint_todosets": {},
                  # projects_config: {<spec2ship_project_id>: {"project_id": int, "vault_id": int, "lista_id": int, "todoset_id": int}}

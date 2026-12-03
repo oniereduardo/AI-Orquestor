@@ -178,3 +178,4 @@ class MonthlyReportIn(BaseModel):
 class NotifyIn(BaseModel):
     title: str
     message: str
+    store: bool = True
