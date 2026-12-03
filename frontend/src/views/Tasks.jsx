@@ -11,6 +11,7 @@ import Icon from '../components/Icons'
 import Markdown from '../components/Markdown'
 import Chat from '../components/Chat'
 import TaskForm from '../components/TaskForm'
+import TaskGantt from '../components/TaskGantt'
 import { Btn, GlassTabs, inputStyle } from '../components/Form'
 import { CountUp, Empty, ErrorLine, ProjectIcon } from '../components/Shared'
 
@@ -142,6 +143,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
           options={[
             { id: 'kanban', label: 'Kanban', icon: 'kanban' },
             { id: 'list', label: L('Lista', 'List'), icon: 'list' },
+            { id: 'gantt', label: 'Gantt', icon: 'gantt' },
           ]}
         />
         <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>
@@ -288,6 +290,14 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
             ))}
           </div>
         </div>
+      ) : mode === 'gantt' ? (
+        <TaskGantt
+          tasks={tasks}
+          arg={arg}
+          selecting={selecting}
+          selected={selected}
+          onOpen={open}
+        />
       ) : (
         <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
           <div style={{ minWidth: 980 }}>
