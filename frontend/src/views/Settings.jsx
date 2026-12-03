@@ -133,11 +133,35 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
 
   const notif = { enabled: false, questions: true, reviews: true, tests: true, done: false, ...(s.notifications ?? {}) }
   const [perm, setPerm] = useState(() => (typeof Notification === 'undefined' ? 'unsupported' : Notification.permission))
+  const [testingNotif, setTestingNotif] = useState(false)
   const toggleNotif = async () => {
     if (!notif.enabled && perm !== 'granted' && perm !== 'unsupported') {
       const r = await Notification.requestPermission(); setPerm(r)
     }
     save({ notifications: { enabled: !notif.enabled } }, notif.enabled ? L('Avisos desactivados', 'Notifications disabled') : L('Avisos activados', 'Notifications enabled'))
+  }
+  const sendTestNotif = async () => {
+    setTestingNotif(true)
+    const body = L('Así se verán los avisos.', 'This is how notifications will appear.')
+    let browserSent = false
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification('Spec2Ship AI Assistant', { body, tag: `s2s-test-${Date.now()}` })
+        browserSent = true
+      } catch { /* ignorar si el navegador requiere service worker */ }
+    }
+    try {
+      await api.post('/api/actions/notify', { title: 'Spec2Ship AI Assistant', message: body })
+      toast(
+        L('Aviso de prueba enviado', 'Test notification sent'),
+        browserSent ? L('sistema y navegador', 'OS and browser') : L('aviso nativo del sistema', 'native OS notification'),
+      )
+    } catch (e) {
+      if (browserSent) toast(L('Aviso de prueba enviado', 'Test notification sent'), L('solo en el navegador', 'browser only'))
+      else toast(L('No se pudo enviar el aviso', 'Could not send notification'), e.message, true)
+    } finally {
+      setTestingNotif(false)
+    }
   }
 
   const save = async (patch, msg) => {
@@ -274,8 +298,8 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
             <Switch on={notif[k]} locked={!notif.enabled} label={l} onToggle={() => notif.enabled && save({ notifications: { [k]: !notif[k] } })} />
           </CardRow>
         ))}
-        <CardRow title={L('Probar', 'Test')} last sub={L('Envía un aviso de prueba.', 'Send a test notification.')}>
-          <button type="button" className="hv" disabled={perm !== 'granted'} onClick={() => new Notification('Orchestrator', { body: L('Así se verán los avisos.', 'This is how notifications will appear.'), tag: 'orch-test' })} style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{L('Enviar aviso de prueba', 'Send test notification')}</button>
+        <CardRow title={L('Probar', 'Test')} last sub={L('Envía una notificación nativa del sistema (y del navegador si tiene permiso).', 'Sends a native OS notification (and a browser one if permitted).')}>
+          <Btn type="button" loading={testingNotif} onClick={sendTestNotif} style={{ padding: '6px 10px', fontSize: 12 }}>{L('Enviar aviso de prueba', 'Send test notification')}</Btn>
         </CardRow>
       </Card></div>
 
