@@ -650,7 +650,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
             ))}
           </div>
         </div>
-        <div style={{ flex: 1, overflowY: 'auto', borderTop: '1px solid var(--line)', padding: 20 }}>
+        <div style={{ flex: 1, overflowY: tab === 'chat' ? 'hidden' : 'auto', borderTop: '1px solid var(--line)', padding: tab === 'chat' ? 0 : 20, display: tab === 'chat' ? 'flex' : undefined, flexDirection: tab === 'chat' ? 'column' : undefined, minHeight: tab === 'chat' ? 0 : undefined }}>
           {error && <ErrorLine text={error} />}
           {!t && !error && Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ height: 18, marginBottom: 10, width: `${90 - i * 8}%` }} />)}
           {t && tab === 'plan' && <Dependencies t={t} allTasks={allTasks} onOpenTask={onOpenTask} />}
@@ -669,8 +669,11 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
           {t && tab === 'commits' && <CommitsTab data={commitsData} error={commitsError} task={t} onCopy={(h) => { try { navigator.clipboard.writeText(h) } catch { /* */ } toast(L('Código de commit copiado', 'Commit hash copied'), h.slice(0, 7)) }} />}
           {t && tab === 'tests' && <TestsTab last={last} runs={t.tests} task={t} />}
           {t && tab === 'chat' && (
-            <Chat messages={t.messages} onSend={sendMessage} defaultRecipient={t.agent || '*'} projectId={t.project_id} onOpenArtifact={(ref) => go('artifacts', ref)} emptyText={L('Sin mensajes. Lo que escribas aquí le llega al agente elegido.', 'No messages yet. Anything you write here is sent to the selected agent.')}
-                recipients={[...new Set([t.agent, ...agentsList].filter(Boolean))].map((a) => [a, a]).concat([['*', L('Cualquier agente', 'Any agent')]])} />
+            <div style={{ flex: 1, minHeight: 0, height: '100%', display: 'flex', flexDirection: 'column' }}>
+              <Chat fill messages={t.messages} onSend={sendMessage} defaultRecipient={t.agent || '*'} projectId={t.project_id} onOpenArtifact={(ref) => go('artifacts', ref)} emptyText={L('Sin mensajes. Lo que escribas aquí le llega al agente elegido.', 'No messages yet. Anything you write here is sent to the selected agent.')}
+                recipients={[...new Set([t.agent, ...agentsList].filter(Boolean))].map((a) => [a, a]).concat([['*', L('Cualquier agente', 'Any agent')]])}>
+              </Chat>
+            </div>
           )}
           {t && tab === 'activity' && (t.logs.length ? (
             <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>

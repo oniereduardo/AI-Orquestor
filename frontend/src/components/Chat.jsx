@@ -951,7 +951,14 @@ export default function Chat({
     <div
       style={
         fill
-          ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }
+          ? {
+              flex: 1,
+              minHeight: 0,
+              height: "100%",
+              display: "flex",
+              flexDirection: "column",
+              boxSizing: "border-box",
+            }
           : { display: "flex", flexDirection: "column", gap: 12 }
       }
     >
