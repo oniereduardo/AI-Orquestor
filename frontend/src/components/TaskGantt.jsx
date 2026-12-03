@@ -309,8 +309,8 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
         </span>
       </div>
 
-      {/* Contenedor desplazable horizontalmente (soporta Ctrl/Cmd + rueda para zoom) */}
-      <div ref={scrollRef} onWheel={handleWheel} style={{ overflowX: 'auto', overscrollBehaviorY: 'auto' }}>
+      {/* Contenedor desplazable (soporta Ctrl/Cmd + rueda para zoom) */}
+      <div ref={scrollRef} onWheel={handleWheel} style={{ overflow: 'auto', maxHeight: 'calc(100vh - 210px)', overscrollBehavior: 'contain' }}>
         <div style={{ minWidth: leftW + timelineW }}>
           {/* Cabecera fija de fechas */}
           <div style={{ display: 'flex', borderBottom: '1px solid var(--line)', background: 'var(--card)', position: 'sticky', top: 0, zIndex: 4 }}>
