@@ -554,6 +554,7 @@ def create_test_run(task_id: int, body: TestRunIn):
             (task_id, body.suite, body.command, body.status, body.passed, body.failed, body.skipped,
              body.duration_ms, body.output[-20000:], body.agent, now()))
         run = row(conn.execute("SELECT * FROM test_runs WHERE id=?", (cur.lastrowid,)).fetchone())
+        assert run is not None
         add_log(conn, project_id=t["project_id"], task_id=task_id, kind="test", agent=body.agent,
                 level="success" if body.status == "passed" else ("warn" if body.status == "skipped" else "error"),
                 message=f"Tests {body.suite or ''} {body.status}: {body.passed}✓ {body.failed}✗ {body.skipped}⊘".strip(),

@@ -21,6 +21,7 @@ class ReportPatch(BaseModel):
     density: Optional[Literal["compact", "normal", "airy"]] = None
     show_header: Optional[bool] = None
     show_footer: Optional[bool] = None
+    logo_position: Optional[Literal["left", "center", "right", "none"]] = None
 
 
 class SettingsPatch(BaseModel):

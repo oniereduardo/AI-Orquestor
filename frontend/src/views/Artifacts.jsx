@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { useData, useToast } from '../lib/live'
+import { useSettings } from '../lib/settings'
 import { ago, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
 import { buildMonthlyDraftPrompt } from '../lib/monthlyPrompt'
 import Icon from '../components/Icons'
 import { Btn } from '../components/Form'
 import Markdown from '../components/Markdown'
-import { CopyBtn, CountUp, ErrorLine, IntegrationLogo } from '../components/Shared'
+import { CopyBtn, CountUp, ErrorLine, IntegrationLogo, ProjectIcon } from '../components/Shared'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import ArtifactEditor from '../components/ArtifactEditor'
 import BasecampModal from '../components/BasecampModal'
@@ -189,6 +190,8 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
 
 function Preview({ a, p, agents = [], publishers = [], go, toast, exportArt, isBusy, onEdit, onDelete, onPublish, onClose }) {
   const { lang, en, L } = useT()
+  const { settings } = useSettings()
+  const logoPos = settings?.report?.logo_position ?? 'left'
   const { data: full } = useData(`/api/artifacts/${a.project_id}/${encodeURIComponent(a.name)}`, ['artifact.updated'])
   const [asking, setAsking] = useState(false)
   const [draftOpen, setDraftOpen] = useState(false)
@@ -290,6 +293,11 @@ function Preview({ a, p, agents = [], publishers = [], go, toast, exportArt, isB
           <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 9.5, color: '#6A717E', borderBottom: '1px solid #E3E6EB', paddingBottom: 10, marginBottom: 22 }}>
             <span>{p.short} · {k[0]}</span>{a.task && <span className="trunc">{a.task}</span>}
           </div>
+          {logoPos !== 'none' && p.id !== 'general' && (
+            <div style={{ display: 'flex', justifyContent: logoPos === 'center' ? 'center' : logoPos === 'right' ? 'flex-end' : 'flex-start', marginBottom: 14 }}>
+              <ProjectIcon project={p} size={34} />
+            </div>
+          )}
           {full ? <Markdown source={content} onCopy={() => toast(L('Bloque copiado', 'Snippet copied'), L('portapapeles', 'clipboard'))} />
             : Array.from({ length: 8 }).map((_, i) => <div key={i} style={{ height: 12, marginBottom: 12, width: `${95 - (i % 4) * 12}%`, background: '#F1F3F6', borderRadius: 4 }} />)}
         </div>

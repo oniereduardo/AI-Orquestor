@@ -8,6 +8,7 @@ import { useFlashSuccess } from "../lib/motion";
 import AnalyzersSection from "../components/AnalyzersSection";
 import { useConfirm } from "../components/Confirm";
 import { PairBrowser, usePanelSession } from "../components/PairBrowser";
+import { Isotype } from "../components/Brand";
 import Icon, { PlayIcon } from "../components/Icons";
 import InfoNote from "../components/InfoNote";
 import ConnectorModal from "../components/ConnectorModal";
@@ -2610,6 +2611,7 @@ function ReportDesignSection() {
   const [density, setDensity] = useState(rep.density ?? "normal");
   const [showHeader, setShowHeader] = useState(rep.show_header ?? true);
   const [showFooter, setShowFooter] = useState(rep.show_footer ?? true);
+  const [logoPos, setLogoPos] = useState(rep.logo_position ?? "left");
   const [savingRep, setSavingRep] = useState(false);
   const [savedRep, flashRep] = useFlashSuccess();
 
@@ -2622,6 +2624,7 @@ function ReportDesignSection() {
     setDensity(rep.density ?? "normal");
     setShowHeader(rep.show_header ?? true);
     setShowFooter(rep.show_footer ?? true);
+    setLogoPos(rep.logo_position ?? "left");
   }, [
     rep.language,
     rep.title,
@@ -2630,6 +2633,7 @@ function ReportDesignSection() {
     rep.density,
     rep.show_header,
     rep.show_footer,
+    rep.logo_position,
     defaultRepLang,
   ]);
 
@@ -2671,6 +2675,7 @@ function ReportDesignSection() {
           density,
           show_header: showHeader,
           show_footer: showFooter,
+          logo_position: logoPos,
         },
       });
       flashRep();
@@ -2883,6 +2888,24 @@ function ReportDesignSection() {
                 label={L("Mostrar pie de página", "Show footer")}
               />
             </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 4 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>
+                {L("Ubicación del isotipo", "Logo position")}
+              </span>
+              <div style={{ alignSelf: "flex-start" }}>
+                <Seg
+                  label={L("Ubicación del isotipo", "Logo position")}
+                  value={logoPos}
+                  options={[
+                    ["left", L("Izquierda", "Left")],
+                    ["center", L("Centro", "Center")],
+                    ["right", L("Derecha", "Right")],
+                    ["none", L("Ocultar", "Hide")],
+                  ]}
+                  onChange={setLogoPos}
+                />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2923,6 +2946,22 @@ function ReportDesignSection() {
                     : "Proyecto · Reporte mensual"}
                 </span>
                 <span>Spec2Ship</span>
+              </div>
+            )}
+            {logoPos !== "none" && (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent:
+                    logoPos === "center"
+                      ? "center"
+                      : logoPos === "right"
+                        ? "flex-end"
+                        : "flex-start",
+                  marginBottom: 10,
+                }}
+              >
+                <Isotype size={30} />
               </div>
             )}
             <div

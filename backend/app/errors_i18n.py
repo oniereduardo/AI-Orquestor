@@ -225,6 +225,7 @@ TEMPLATES = [
     ("Indica un Team ID de Linear para publicar", "Provide a Linear Team ID to publish"),
     ("Indica una clave de proyecto Jira (project_key) para publicar", "Provide a Jira project key (project_key) to publish"),
     ("Notificación {} no existe", "Notification {0} does not exist"),
+    ("Proyecto '{}' no tiene icono", "Project '{0}' has no icon"),
 ]
 
 _COMPILED = [(re.compile("^" + "(.+?)".join(re.escape(p) for p in es.split("{}")) + "$", re.S), en) for es, en in TEMPLATES]

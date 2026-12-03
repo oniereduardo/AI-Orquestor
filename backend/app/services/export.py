@@ -114,13 +114,14 @@ _DENSITY_STYLE = {
 }
 
 
-def to_html_document(md: str, title: str, meta_line: str = "", design: dict | None = None) -> str:
+def to_html_document(md: str, title: str, meta_line: str = "", design: dict | None = None, logo_data_uri: str = "") -> str:
     d = design or {}
     accent = d.get("accent") or "#5B5BD6"
     font_css = _FONT_STACKS.get(d.get("font") or "sans", _FONT_STACKS["sans"])
     size_css, lh_css = _DENSITY_STYLE.get(d.get("density") or "normal", _DENSITY_STYLE["normal"])
     show_header = d.get("show_header", True)
     show_footer = d.get("show_footer", True)
+    logo_pos = d.get("logo_position") or "left"
     lang = "en" if d.get("language") == "en" else "es"
 
     overrides = (
@@ -128,6 +129,11 @@ def to_html_document(md: str, title: str, meta_line: str = "", design: dict | No
         f"a {{ color: {accent}; }}\n"
         f"h2 {{ border-bottom-color: {accent}44; }}\n"
         f"blockquote {{ border-left-color: {accent}; }}\n"
+        ".doc-logo { display: flex; margin-bottom: 12px; }\n"
+        ".doc-logo.pos-left { justify-content: flex-start; }\n"
+        ".doc-logo.pos-center { justify-content: center; }\n"
+        ".doc-logo.pos-right { justify-content: flex-end; }\n"
+        ".doc-logo img { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; }\n"
         "footer.doc-foot { margin-top: 28px; padding-top: 8px; border-top: 1px solid #E3E6EB; "
         'font: 8pt "JetBrains Mono", Menlo, monospace; color: #7C8492; display: flex; justify-content: space-between; }\n'
     )
@@ -135,12 +141,16 @@ def to_html_document(md: str, title: str, meta_line: str = "", design: dict | No
         f'<header class="meta"><span>{htmlmod.escape(meta_line)}</span><span>Spec2Ship</span></header>'
         if (meta_line and show_header) else ""
     )
+    logo_html = (
+        f'<div class="doc-logo pos-{htmlmod.escape(logo_pos)}"><img src="{logo_data_uri}" alt=""></div>'
+        if (logo_data_uri and logo_pos in ("left", "center", "right")) else ""
+    )
     foot = (
         f'<footer class="doc-foot"><span>{htmlmod.escape(title)}</span><span>Spec2Ship</span></footer>'
         if show_footer else ""
     )
     return (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{htmlmod.escape(title)}</title>'
-            f"<style>{PRINT_CSS}\n{overrides}</style></head><body>{head}{to_html_body(md)}{foot}</body></html>")
+            f"<style>{PRINT_CSS}\n{overrides}</style></head><body>{head}{logo_html}{to_html_body(md)}{foot}</body></html>")
 
 
 # ---------------------------------------------------------------- PDF
@@ -178,13 +188,13 @@ def find_chrome() -> str | None:
     return None
 
 
-def to_pdf(md: str, title: str, dest: Path, meta_line: str = "", design: dict | None = None) -> Path:
+def to_pdf(md: str, title: str, dest: Path, meta_line: str = "", design: dict | None = None, logo_data_uri: str = "") -> Path:
     chrome = find_chrome()
     if not chrome:
         raise RuntimeError("No se encontró Chrome/Chromium para generar el PDF")
     with tempfile.TemporaryDirectory(prefix="orch-pdf-") as tmp:
         src = Path(tmp) / "doc.html"
-        src.write_text(to_html_document(md, title, meta_line, design=design), encoding="utf-8")
+        src.write_text(to_html_document(md, title, meta_line, design=design, logo_data_uri=logo_data_uri), encoding="utf-8")
         out = Path(tmp) / "out.pdf"
         cmd = [chrome, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--no-first-run",
                f"--user-data-dir={tmp}/profile", f"--print-to-pdf={out}", src.as_uri()]

@@ -7,7 +7,7 @@ import { ConfirmProvider } from './components/Confirm'
 import { projectColor, tint } from './lib/util'
 import { useT } from './lib/i18n'
 import { runThemeWave, usePresence } from './lib/motion'
-import { AgentLogo, CountUp, GlassTip, initialsOf } from './components/Shared'
+import { AgentLogo, CountUp, GlassTip, ProjectIcon, initialsOf } from './components/Shared'
 import { Btn } from './components/Form'
 import Icon from './components/Icons'
 import Notifier from './components/Notifier'
@@ -319,7 +319,7 @@ export function Shell() {
       <aside className={`side ${collapsed ? 'collapsed' : ''}`} style={{ flex: collapsed ? '0 0 60px' : '1 1 240px', maxWidth: collapsed ? 60 : 240, minWidth: collapsed ? 60 : 240, display: 'flex', flexDirection: 'column', overflowY: 'auto', zIndex: 20 }}>
         <div ref={projBoxRef} style={{ padding: 12, borderBottom: '1px solid var(--line)', position: 'relative' }}>
           <button className="hv" onClick={() => { if (collapsed) { setCollapsed(false); setProjMenu(true) } else setProjMenu((m) => !m) }} aria-label={t('Seleccionar proyecto')} title={collapsed ? (project === 'all' ? t('Todos los proyectos') : cur.name) : undefined} aria-expanded={projMenu} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--elev)' }}>
-            <Isotype size={26} />
+            {project === 'all' ? <Isotype size={26} /> : <ProjectIcon project={cur} size={26} />}
             <span className="side-label" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, flex: 1 }}>
               <span style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.04em', textTransform: 'uppercase' }}>{t('Proyecto')}</span>
               <span className="trunc" style={{ fontWeight: 600, fontSize: 13, maxWidth: '100%' }}>{project === 'all' ? t('Todos los proyectos') : cur.name}</span>
@@ -338,7 +338,7 @@ export function Shell() {
                   onClick={() => { setProject(o.id); setProjMenu(false) }}
                   style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 6, textAlign: 'left' }}
                 >
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: o.color, flex: 'none' }} />
+                  {o.id === 'all' ? <Isotype size={18} /> : <ProjectIcon project={o} size={18} />}
                   <span style={{ flex: 1 }}>{o.name}</span>
                   <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{o.n} {L('activas', 'active')}</span>
                 </button>

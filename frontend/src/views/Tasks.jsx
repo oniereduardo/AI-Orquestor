@@ -12,11 +12,11 @@ import Markdown from '../components/Markdown'
 import Chat from '../components/Chat'
 import TaskForm from '../components/TaskForm'
 import { Btn, GlassTabs, inputStyle } from '../components/Form'
-import { CountUp, Empty, ErrorLine } from '../components/Shared'
+import { CountUp, Empty, ErrorLine, ProjectIcon } from '../components/Shared'
 
 export { Empty, ErrorLine }
 
-const LIST_COLS = '136px minmax(260px, 1fr) 156px 136px 86px 96px 96px'
+const LIST_COLS = '136px minmax(280px, 1fr) 76px 136px 86px 96px 96px'
 
 function decorate(t, byId) {
   const p = byId[t.project_id] ?? { short: t.project_id, color: '#8B93A1' }
@@ -307,7 +307,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
                     {t.estimated_hours != null && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)', flex: 'none' }}>{t.estimated_hours} h</span>}
                     {t.blocked_by?.length > 0 && <span className="mono" style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, color: '#F05252', border: '1px solid rgba(240,82,82,.35)', flex: 'none' }}>{L('bloqueada por', 'blocked by')} {t.blocked_by.map((d) => d.code || `#${d.id}`).join(', ')}</span>}
                   </span>
-                  <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, minWidth: 0 }}><Dot c={t.p.color} /><span className="trunc">{t.p.short}</span></span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><ProjectIcon project={t.p} size={22} /></span>
                   <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, minWidth: 0 }}><Dot c={STATUS[t.status].color} /><span className="trunc">{statusLabel(t.status, lang)}</span></span>
                   <span style={{ fontSize: 12, color: t.pr.color, whiteSpace: 'nowrap' }}>{priorityLabel(t.priority, lang)}</span>
                   <span className="mono tnum" style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{t.sub} · {t.pct}%</span>

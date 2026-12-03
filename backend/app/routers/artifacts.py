@@ -271,10 +271,20 @@ def export_artifact(project_id: str, name: str, body: ExportIn):
     proj = _projects().get(project_id, {}).get("name", "General")
     meta_line = f"{proj} · {m['type']} · actualizado {m['updated'][:10]}"
     from .. import settings as _settings
+    from .projects import find_project_icon
+    import base64
+    import mimetypes
     design = _settings.load().get("report")
+    proj_obj = _projects().get(project_id, {})
+    icon_file = find_project_icon(project_id, proj_obj.get("path", "")) if project_id != "general" else None
+    logo_data_uri = ""
+    if icon_file and icon_file.is_file():
+        mime = mimetypes.guess_type(str(icon_file))[0] or "image/png"
+        b64 = base64.b64encode(icon_file.read_bytes()).decode("ascii")
+        logo_data_uri = f"data:{mime};base64,{b64}"
     try:
         if body.format == "pdf":
-            export.to_pdf(m["content"], m["title"], dest, meta_line, design=design)
+            export.to_pdf(m["content"], m["title"], dest, meta_line, design=design, logo_data_uri=logo_data_uri)
         elif body.format == "docx":
             export.to_docx(m["content"], m["title"], dest, meta_line)
         else:

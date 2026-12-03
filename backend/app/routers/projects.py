@@ -2,7 +2,9 @@ import json
 import re
 import shutil
 
+from pathlib import Path
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 
 from ..config import PROJECTS_DIR
 from ..db import get_conn, now, row, rows
@@ -43,6 +45,49 @@ def _detect(path: str) -> str:
     return detect(_P(path)) if _P(path).is_dir() else "manual"
 
 
+_ICON_CANDIDATES = (
+    "frontend/public/favicon.svg",
+    "frontend/public/logo.svg",
+    "frontend/public/logo.png",
+    "frontend/public/icon.svg",
+    "frontend/public/icon.png",
+    "public/favicon.svg",
+    "public/logo.svg",
+    "public/logo.png",
+    "public/icon.svg",
+    "public/icon.png",
+    "public/favicon.png",
+    "assets/icon/icon.png",
+    "assets/icons/icon.png",
+    "assets/images/logo.png",
+    "assets/images/app_icon.png",
+    "assets/logo.png",
+    "assets/icon.png",
+    "web/icons/Icon-192.png",
+    "web/favicon.png",
+    "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+    "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+    "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+    "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@3x.png",
+)
+
+
+def find_project_icon(project_id: str, repo_path: str = "") -> Path | None:
+    """Localiza el isotipo/icono representativo de un proyecto (personalizado o detectado en su repo)."""
+    for ext in ("svg", "png", "webp", "jpg", "jpeg"):
+        custom = PROJECTS_DIR / project_id / f"icon.{ext}"
+        if custom.is_file():
+            return custom
+    if repo_path:
+        root = Path(repo_path)
+        if root.is_dir():
+            for rel in _ICON_CANDIDATES:
+                cand = root / rel
+                if cand.is_file():
+                    return cand
+    return None
+
+
 @router.get("")
 def list_projects():
     with get_conn() as conn:
@@ -56,6 +101,7 @@ def list_projects():
             p["task_counts"] = by.get(p["id"], {})
             p["context_dir"] = str(PROJECTS_DIR / p["id"])
             p["detected_analyzer"] = _detect(p["path"])
+            p["has_icon"] = find_project_icon(p["id"], p["path"]) is not None
         return projects
 
 
@@ -77,6 +123,16 @@ def create_project(body: ProjectIn):
     return p
 
 
+@router.get("/{project_id}/icon")
+def get_project_icon(project_id: str):
+    with get_conn() as conn:
+        p = get_project_or_404(conn, project_id)
+    icon = find_project_icon(project_id, p["path"])
+    if not icon:
+        raise HTTPException(404, f"Proyecto '{project_id}' no tiene icono")
+    return FileResponse(icon)
+
+
 @router.get("/{project_id}")
 def get_project(project_id: str):
     with get_conn() as conn:
@@ -86,6 +142,7 @@ def get_project(project_id: str):
             (project_id,))}
         p["context_dir"] = str(PROJECTS_DIR / project_id)
         p["detected_analyzer"] = _detect(p["path"])
+        p["has_icon"] = find_project_icon(p["id"], p["path"]) is not None
         return p
 
 

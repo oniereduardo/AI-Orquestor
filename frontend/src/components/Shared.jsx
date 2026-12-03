@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { baseUrl } from '../lib/api'
 import { jsonToks, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
 import { useCountUp, useFlashSuccess, useReducedMotion, useShake } from '../lib/motion'
+import { Isotype } from './Brand'
 import Icon from './Icons'
 
 // ── Primitivas compartidas (ComponentsNew.dc.html) ──────────────────────────
@@ -181,6 +183,58 @@ export function IntegrationLogo({ item, size = 30, fallback = null }) {
 
 export function initialsOf(name = '') {
   return name.trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || '?'
+}
+
+/** Icono representativo de un proyecto (imagen detectada en el repo, Isotype para Spec2Ship, o monograma con color). */
+export function ProjectIcon({ project, size = 22 }) {
+  const [broken, setBroken] = useState(false)
+  const id = project?.id || ''
+  const name = project?.name || project?.short || id || 'Proyecto'
+  const color = project?.color || '#8B93A1'
+  const radius = Math.max(5, Math.round(size * 0.26))
+
+  useEffect(() => { setBroken(false) }, [id, project?.has_icon])
+
+  if (project?.has_icon && id && !broken) {
+    return (
+      <img
+        src={`${baseUrl()}/api/projects/${encodeURIComponent(id)}/icon`}
+        alt={name}
+        title={name}
+        width={size}
+        height={size}
+        draggable={false}
+        onError={() => setBroken(true)}
+        style={{ width: size, height: size, borderRadius: radius, objectFit: 'contain', display: 'block', flex: 'none' }}
+      />
+    )
+  }
+  if (id === 'spec2ship') {
+    return <span title={name} style={{ display: 'inline-flex', flex: 'none' }}><Isotype size={size} /></span>
+  }
+  return (
+    <span
+      className="mono"
+      title={name}
+      aria-label={name}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius,
+        display: 'grid',
+        placeItems: 'center',
+        background: tint(color, 0.18),
+        border: `1px solid ${tint(color, 0.36)}`,
+        color,
+        fontWeight: 700,
+        fontSize: Math.max(9, Math.round(size * 0.42)),
+        lineHeight: 1,
+        flex: 'none',
+      }}
+    >
+      {initialsOf(name)}
+    </span>
+  )
 }
 
 const SKILL_ACRONYMS = new Set(['ui', 'ux', 'api', 'qa', 'cli', 'mcp', 'di', 'sql', 'css', 'html', 'svg', 'pdf', 'ble', 'nfc', 'ai', 'ios'])
