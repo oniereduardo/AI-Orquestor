@@ -24,8 +24,8 @@ DELIVERY_FILES = _delivery_files()
 
 
 def configured() -> list[dict]:
-    """Agentes configurados, normalizados (roles migrados y `role` derivado)."""
-    return agent_roles.migrate_agents(list(settings.load().get("agents", [])))
+    """Agentes configurados, normalizados (roles migrados y persistidos, `role` derivado)."""
+    return agent_roles.migrate_agents_in_settings()
 
 
 def known_names() -> list[str]:

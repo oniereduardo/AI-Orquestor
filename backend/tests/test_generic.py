@@ -15,8 +15,10 @@ def test_custom_agent_lifecycle(client):
     assert client.post("/api/agents/config", json={"name": "Usuario"}).status_code == 400
     assert client.post("/api/agents/config", json={"name": "X", "color": "rojo"}).status_code == 422
     a = next(x for x in client.get("/api/agents").json()["agents"] if x["name"] == "Cursor")
-    assert a["configured"] and a["role"] == "Frontend" and a["color"] == "#E06C9F" and a["auto_delivery"] is False
-    assert client.put("/api/agents/config/Cursor", json={"role": "UI"}).json()["role"] == "UI"
+    assert a["configured"] and a["roles"] == ["designer"] and a["role"] == "UI/UX" and a["color"] == "#E06C9F" and a["auto_delivery"] is False
+    edited = client.put("/api/agents/config/Cursor", json={"roles": ["designer", "tester"]}).json()
+    assert edited["roles"] == ["designer", "tester"]
+    assert edited["role"] == "UI/UX, Pruebas / QA"
     assert client.delete("/api/agents/config/Cursor").status_code == 200
     assert not any(x["name"] == "Cursor" and x["configured"] for x in client.get("/api/agents").json()["agents"])
 

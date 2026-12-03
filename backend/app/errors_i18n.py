@@ -256,6 +256,13 @@ TEMPLATES = [
     ("No se pudo descargar desde la URL: {}", "Could not download from URL: {0}"),
     ("No se pudo clonar el repositorio: {}", "Could not clone repository: {0}"),
     ("El comando no generó ningún SKILL.md ({})", "The command did not produce any SKILL.md ({0})"),
+    # Catálogo de roles de agente
+    ("Ya existe un role con id «{}»", "A role with id “{0}” already exists"),
+    ("Role «{}» no encontrado", "Role “{0}” not found"),
+    ("No se puede modificar el role builtin «{}»", "The built-in role “{0}” cannot be modified"),
+    ("No se puede borrar el role builtin «{}»", "The built-in role “{0}” cannot be deleted"),
+    ("Rol no válido: {}", "Invalid role: {0}"),
+    ("Rol duplicado: {}", "Duplicate role: {0}"),
 ]
 
 _COMPILED = [(re.compile("^" + "(.+?)".join(re.escape(p) for p in es.split("{}")) + "$", re.S), en) for es, en in TEMPLATES]

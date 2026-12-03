@@ -67,6 +67,55 @@ def test_map_role_text_to_ids_keywords():
     assert "tester" in agent_roles.map_role_text_to_ids("QA y pruebas unitarias")
 
 
+def test_map_role_text_to_ids_legacy_agent_descriptions():
+    """Los textos libres que tenían los agentes reales se mapean a roles."""
+    assert agent_roles.map_role_text_to_ids(
+        "Dominio, datos, criptografía, BLoC y tests"
+    ) == ["architect", "developer", "tester"]
+    assert agent_roles.map_role_text_to_ids(
+        "UI, GoRouter, l10n y cierre de QA"
+    ) == ["designer", "developer", "tester"]
+    assert agent_roles.map_role_text_to_ids(
+        "DI, generación de código y auditorías"
+    ) == ["developer", "reviewer"]
+
+
+def test_map_role_text_to_ids_word_boundaries():
+    """Las palabras clave no deben coincidir dentro de otras palabras."""
+    assert "designer" not in agent_roles.map_role_text_to_ids("cuidado con el equipo")
+    assert agent_roles.map_role_text_to_ids("middleware") == []
+
+
+def test_migrate_agents_in_settings_persists(monkeypatch):
+    """La migración de la config se guarda y es idempotente."""
+    state = {
+        "agents": [
+            {"name": "Antigravity", "role": "UI, GoRouter, l10n y cierre de QA"}
+        ]
+    }
+    writes = []
+
+    def fake_load():
+        return {"agents": [dict(a) for a in state["agents"]]}
+
+    def fake_update(patch):
+        state.update(patch)
+        writes.append(patch)
+
+    monkeypatch.setattr(agent_roles.settings, "load", fake_load)
+    monkeypatch.setattr(agent_roles.settings, "update", fake_update)
+
+    migrated = agent_roles.migrate_agents_in_settings()
+    assert "designer" in migrated[0]["roles"]
+    assert "tester" in migrated[0]["roles"]
+    assert state["agents"] == migrated
+    assert len(writes) == 1
+
+    # Segunda pasada: no hay cambios, no vuelve a escribir.
+    assert agent_roles.migrate_agents_in_settings() == migrated
+    assert len(writes) == 1
+
+
 def test_map_role_text_to_ids_empty():
     assert agent_roles.map_role_text_to_ids("") == []
     assert agent_roles.map_role_text_to_ids(None) == []
