@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Logo } from './Brand'
 import { useAnalyzers } from '../lib/analyzers'
 import { api } from '../lib/api'
@@ -22,6 +23,139 @@ const PACK_EN = {
   web: ['Web (JS/TS)', 'Neutral + src/features modules, TypeScript, accessibility, and build.'],
   python: ['Python', 'Neutral + domain packages, typing, and pytest.'],
   empty: ['Start empty', 'No rules: you will write them yourself in Guides & rules.'],
+}
+
+function AnalyzerSelect({ value, options, disabled, onChange, ariaLabel }) {
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState(null)
+  const btnRef = useRef(null)
+  const popRef = useRef(null)
+  const presence = usePresence(open, 140)
+  const current = options.find((o) => o.value === value) ?? options[0]
+
+  const measure = useCallback(() => {
+    const btn = btnRef.current
+    if (!btn) return
+    const card = btn.closest('[data-project-card]') || btn
+    const r = card.getBoundingClientRect()
+    const gap = 6
+    const maxH = 260
+    const spaceBelow = window.innerHeight - r.bottom - gap - 12
+    const spaceAbove = r.top - gap - 12
+    const above = spaceBelow < 150 && spaceAbove > spaceBelow
+    const height = Math.max(120, Math.min(maxH, above ? spaceAbove : spaceBelow))
+    setPos({
+      left: r.left,
+      width: r.width,
+      top: above ? undefined : r.bottom + gap,
+      bottom: above ? window.innerHeight - r.top + gap : undefined,
+      maxHeight: height,
+      origin: above ? 'bottom center' : 'top center',
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!open) return undefined
+    measure()
+    const onDown = (e) => {
+      if (btnRef.current?.contains(e.target) || popRef.current?.contains(e.target)) return
+      setOpen(false)
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); btnRef.current?.focus() }
+    }
+    const onScroll = (e) => {
+      if (popRef.current?.contains(e.target)) return
+      measure()
+    }
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', onScroll, true)
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [open, measure])
+
+  const host = typeof document !== 'undefined' ? (btnRef.current?.closest('.orch') || document.body) : null
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        onClick={() => { if (!disabled) setOpen((o) => !o) }}
+        style={{
+          flex: 1, minWidth: 0, width: '100%', maxWidth: '100%',
+          display: 'flex', alignItems: 'center', gap: 6,
+          padding: '5px 8px', borderRadius: 7,
+          border: `1px solid ${open ? 'var(--acc)' : 'var(--line)'}`,
+          background: 'var(--card)', color: 'var(--fg)', fontSize: 11.5, textAlign: 'left',
+          transition: 'border-color var(--dur-fast) var(--ease-out)',
+        }}
+      >
+        <span className="trunc" style={{ flex: 1, minWidth: 0 }}>{current?.label ?? ''}</span>
+        <Icon name="chevron" size={12} stroke={2.1} style={{ color: 'var(--muted)', flex: 'none', transition: 'transform var(--dur) var(--ease-out)', transform: open ? 'rotate(180deg)' : 'none' }} />
+      </button>
+      {presence.mounted && pos && host && createPortal(
+        <div
+          ref={popRef}
+          role="listbox"
+          aria-label={ariaLabel}
+          className="menu-pop glass"
+          data-state={presence.state}
+          style={{
+            position: 'fixed',
+            left: pos.left,
+            width: pos.width,
+            top: pos.top,
+            bottom: pos.bottom,
+            maxHeight: pos.maxHeight,
+            overflowY: 'auto',
+            zIndex: 90,
+            borderRadius: 10,
+            padding: 5,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+            transformOrigin: pos.origin,
+          }}
+        >
+          {options.map((o) => {
+            const active = o.value === value
+            return (
+              <button
+                key={o.value}
+                type="button"
+                role="option"
+                aria-selected={active}
+                className={active ? 'nav on' : 'hv'}
+                onClick={() => { onChange(o.value); setOpen(false); btnRef.current?.focus() }}
+                style={{
+                  width: '100%', display: 'flex', alignItems: 'center', gap: 8,
+                  padding: '7px 10px', borderRadius: 6, fontSize: 12, textAlign: 'left',
+                  color: active ? 'var(--fg)' : 'var(--muted)', fontWeight: active ? 500 : 400,
+                }}
+              >
+                <span style={{ width: 13, display: 'inline-flex', justifyContent: 'center', color: 'var(--acc)', flex: 'none' }}>
+                  {active ? <Icon name="check" size={12} stroke={2.5} /> : null}
+                </span>
+                <span className="trunc" style={{ flex: 1, minWidth: 0 }}>{o.label}</span>
+              </button>
+            )
+          })}
+        </div>,
+        host,
+      )}
+    </>
+  )
 }
 
 export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
@@ -297,7 +431,7 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
                   const an = analyzers[r.path] || 'auto'
                   const noAnalyzer = an === 'manual' || (an === 'auto' && det === 'manual')
                   return (
-                    <div key={r.path} style={{ padding: 13, borderRadius: 11, border: `1px solid ${on ? 'var(--acc)' : 'var(--line)'}`, background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 9, opacity: on ? 1 : 0.72, minWidth: 0, overflow: 'hidden' }}>
+                    <div key={r.path} data-project-card="" style={{ padding: 13, borderRadius: 11, border: `1px solid ${on ? 'var(--acc)' : 'var(--line)'}`, background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 9, opacity: on ? 1 : 0.72, minWidth: 0, overflow: 'hidden' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                         <input type="checkbox" disabled={!!r.reg} checked={on} onChange={() => setSel((x) => ({ ...x, [r.path]: !x[r.path] }))} style={{ accentColor: 'var(--acc)', width: 15, height: 15, flex: 'none' }} />
                         <span style={{ fontWeight: 600, flex: 1, minWidth: 0 }} className="trunc">{r.name}</span>
@@ -307,12 +441,17 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                         <span style={{ fontSize: 11.5, color: 'var(--muted)', flex: 'none' }}>{L('Analizador', 'Analyzer')}</span>
-                        <select disabled={!!r.reg} value={an} onChange={(e) => setAnalyzers((a) => ({ ...a, [r.path]: e.target.value }))}
-                          style={{ flex: 1, minWidth: 0, width: '100%', maxWidth: '100%', padding: '4px 7px', borderRadius: 6, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          <option value="auto">{L(`Automático (detectado: ${analyzerLabels[det] ?? det})`, `Automatic (detected: ${analyzerLabels[det] ?? det})`)}</option>
-                          {analyzerList.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                          <option value="manual">Manual</option>
-                        </select>
+                        <AnalyzerSelect
+                          disabled={!!r.reg}
+                          value={an}
+                          ariaLabel={L(`Analizador para ${r.name}`, `Analyzer for ${r.name}`)}
+                          onChange={(val) => setAnalyzers((a) => ({ ...a, [r.path]: val }))}
+                          options={[
+                            { value: 'auto', label: L(`Automático (detectado: ${analyzerLabels[det] ?? det})`, `Automatic (detected: ${analyzerLabels[det] ?? det})`) },
+                            ...analyzerList.map((x) => ({ value: x.id, label: x.name })),
+                            { value: 'manual', label: 'Manual' },
+                          ]}
+                        />
                       </div>
                       {r.reg ? (
                         <span className="mono" style={{ fontSize: 11, color: '#2FB67C' }}>{L('✓ ya registrado', '✓ already registered')}</span>

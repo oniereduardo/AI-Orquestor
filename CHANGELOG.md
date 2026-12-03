@@ -41,7 +41,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
   - La carpeta de datos sigue siendo `~/.ai-orchestrator`.
 
 ### Corregido
-- **Asistente (Paso 2 · Proyectos):** corregido el desbordamiento del selector de analizador (`<select>`) fuera de la tarjeta cuando el texto detectado (p. ej. *JavaScript / TypeScript*) supera el ancho de la columna.
+- **Asistente (Paso 2 · Proyectos):** sustituido el `<select>` nativo de analizador por un menú desplegable `.glass` (`AnalyzerSelect`) alineado exactamente con el ancho y borde de cada tarjeta de proyecto (sin desfase ni desbordamiento, y con apertura hacia arriba si falta espacio abajo).
 - **Tablero:** con nombres de proyecto largos o ventanas estrechas, el código de la tarea bajaba a una segunda línea. Ahora la cabecera de la tarjeta ocupa una línea, la etiqueta del proyecto se recorta con «…» (nombre completo al pasar el ratón) y el código y el número quedan arriba a la derecha.
 - **Instalador:**
   - Si falla un paso (pip, npm, git), se muestran las últimas líneas de su salida y la ruta del registro completo; antes la instalación se detenía sin explicar por qué.
