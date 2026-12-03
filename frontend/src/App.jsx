@@ -278,6 +278,20 @@ export function Shell() {
   const projects = useMemo(() => allProjects.filter((p) => !hiddenKey.split('|').includes(p.id)), [allProjects, hiddenKey])
   const byId = useMemo(() => Object.fromEntries(projects.map((p) => [p.id, p])), [projects])
   useEffect(() => { if (project !== 'all' && rawProjects && !byId[project]) setProject('all') }, [byId, project, rawProjects, setProject])
+
+  // Evita que el pellizco de trackpad (pinch-to-zoom) escale la página completa fuera de áreas con zoom propio
+  useEffect(() => {
+    const onWheel = (e) => { if (e.ctrlKey || e.metaKey) e.preventDefault() }
+    const onGesture = (e) => e.preventDefault()
+    window.addEventListener('wheel', onWheel, { passive: false })
+    window.addEventListener('gesturestart', onGesture, { passive: false })
+    window.addEventListener('gesturechange', onGesture, { passive: false })
+    return () => {
+      window.removeEventListener('wheel', onWheel)
+      window.removeEventListener('gesturestart', onGesture)
+      window.removeEventListener('gesturechange', onGesture)
+    }
+  }, [])
   const showOb = obOpen || (loaded && settings.onboarded === false)
   const cur = project !== 'all' && byId[project] ? byId[project] : { name: t('Todos los proyectos'), color: '#8B93A1' }
   const active = (p) => Object.entries(p.task_counts ?? {}).reduce((n, [k, v]) => n + (k === 'done' ? 0 : v), 0)

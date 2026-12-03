@@ -182,13 +182,27 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
     setAnimKey((k) => k + 1)
   }
 
-  // Zoom suave con Ctrl/Cmd + rueda sobre el área del Gantt
-  const handleWheel = (e) => {
-    if (!e.ctrlKey && !e.metaKey) return
-    e.preventDefault()
-    const delta = e.deltaY < 0 ? 0.1 : -0.1
-    setZoom((z) => clampZoom(z + delta))
-  }
+  // Zoom suave con pinch-to-zoom / Ctrl+rueda usando listener NO pasivo para bloquear el zoom nativo de la página
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return undefined
+    const onWheel = (e) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault()
+      e.stopPropagation()
+      const delta = -e.deltaY * 0.004
+      setZoom((z) => clampZoom(z + delta))
+    }
+    const blockGesture = (e) => e.preventDefault()
+    el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('gesturestart', blockGesture, { passive: false })
+    el.addEventListener('gesturechange', blockGesture, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('gesturestart', blockGesture)
+      el.removeEventListener('gesturechange', blockGesture)
+    }
+  }, [])
 
   useEffect(() => {
     const el = scrollRef.current
@@ -309,8 +323,8 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
         </span>
       </div>
 
-      {/* Contenedor desplazable (soporta Ctrl/Cmd + rueda para zoom) */}
-      <div ref={scrollRef} onWheel={handleWheel} style={{ overflow: 'auto', maxHeight: 'calc(100vh - 210px)', overscrollBehavior: 'contain' }}>
+      {/* Contenedor desplazable (soporta pinch-to-zoom / Ctrl+rueda sin escalar la página) */}
+      <div ref={scrollRef} style={{ overflow: 'auto', maxHeight: 'calc(100vh - 210px)', overscrollBehavior: 'contain', touchAction: 'pan-x pan-y' }}>
         <div style={{ minWidth: leftW + timelineW }}>
           {/* Cabecera fija de fechas */}
           <div style={{ display: 'flex', borderBottom: '1px solid var(--line)', background: 'var(--card)', position: 'sticky', top: 0, zIndex: 4 }}>
