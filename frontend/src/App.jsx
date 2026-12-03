@@ -423,7 +423,6 @@ export function Shell() {
         <header className="topbar-glass" style={{ minHeight: 56, display: 'flex', alignItems: 'center', gap: 12, padding: '8px 20px', flexWrap: 'wrap', zIndex: 15, flex: 'none' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0, flex: 1 }}>
             <h1 style={{ margin: 0, fontSize: 15, fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap' }}>{t(view.title)}</h1>
-            <span className="mono trunc" style={{ fontSize: 11.5, color: 'var(--muted)' }}>{crumb}</span>
           </div>
           <button className="hv" onClick={() => setPal(true)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)', color: 'var(--muted)', minWidth: 220 }}>
             <Icon name="search" size={14} stroke={2} />

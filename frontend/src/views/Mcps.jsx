@@ -11,7 +11,7 @@ import InfoNote from '../components/InfoNote'
 import { OpenApiForm, OpenApiPanel, sourceOf } from '../components/OpenApi'
 import ModuleTemplates from '../components/ModuleTemplates'
 
-const GRID = '140px minmax(200px, 1.1fr) minmax(240px, 1.5fr) minmax(180px, 1fr) 96px 112px'
+const GRID = '140px minmax(260px, 1fr) 110px 116px'
 const isScript = (s) => s.type === 'external-script'
 const isContract = (s) => s.type === 'openapi'
 const kindOf = (s) => (isScript(s) ? 'script' : isContract(s) ? 'openapi' : 'mcp')
@@ -50,11 +50,11 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
     const ok = await confirm({
       always: true, danger: true, ok: L('Eliminar', 'Remove'),
       title: L(`¿Quitar ${s.name} del registro?`, `Remove ${s.name} from registry?`),
-      detail: L('Se guarda una copia del registro en mcps/mcps.json.bak. No se borra ningún script ni configuración de los clientes.', 'A backup is saved to mcps/mcps.json.bak. No scripts or client configs are deleted.'),
+      detail: L('Se guarda una copia de seguridad del registro. No se borra ningún script ni configuración de los clientes.', 'A backup of the registry is saved. No scripts or client configs are deleted.'),
       prefix: '✕', command: s.id,
     })
     if (!ok) return
-    try { await api.del(`/api/mcps/${s.id}`); toast(L('Conector eliminado', 'Connector removed'), L('copia en mcps.json.bak', 'backup in mcps.json.bak')) } catch (e) { toast(L('No se pudo eliminar', 'Could not remove'), e.message, true) }
+    try { await api.del(`/api/mcps/${s.id}`); toast(L('Conector eliminado', 'Connector removed'), L('copia de seguridad guardada', 'backup saved')) } catch (e) { toast(L('No se pudo eliminar', 'Could not remove'), e.message, true) }
   }
   useEffect(() => { setCrumb(`connectors / ${kind}`) }, [kind, setCrumb])
   useEffect(() => { if (arg) setOpen(arg) }, [arg])
@@ -126,9 +126,9 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
         ) : data && !rows.length ? (
           <EmptyConnectors kind={kind} total={servers.length} onReset={() => setKind('all')} onNew={() => setForm({})} onNewOpenApi={() => setForm({ openapi: true })} />
         ) : <div style={{ flex: 'none', overflowX: 'auto', overscrollBehaviorY: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
-        <div style={{ minWidth: 1000 }}>
+        <div style={{ minWidth: 640 }}>
           <div className="mono" style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '9px 16px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
-            <span>{L('Tipo', 'Type')}</span><span>{L('Nombre', 'Name')}</span><span>{L('Comando / endpoint', 'Command / endpoint')}</span><span>{L('Parámetros', 'Parameters')}</span><span>{L('Estado', 'Status')}</span><span />
+            <span>{L('Tipo', 'Type')}</span><span>{L('Nombre', 'Name')}</span><span>{L('Estado', 'Status')}</span><span />
           </div>
           {!data && Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ height: 40, margin: 10 }} />)}
           {rows.map((s) => {
@@ -154,11 +154,6 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
                       <span className="trunc" style={{ fontSize: 12, color: 'var(--muted)', maxWidth: '100%' }} title={s.description}>{s.description}</span>
                     </span>
                   </button>
-                  <span className="mono trunc" title={cmdLine} style={{ fontSize: 11.5, padding: '4px 8px', borderRadius: 5, background: 'var(--bg)', border: '1px solid var(--line)' }}>{commandOf(s)}</span>
-                  <span style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                    {params.map((p) => <span key={p.name} className="mono" style={{ fontSize: 10.5, padding: '2px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--fg)' }} title={p.secret ? L('Se lee del archivo de origen; nunca sale del backend', 'Read from source file; never leaves the backend') : undefined}>{p.secret ? '🔒 ' : ''}{p.name}<span style={{ color: '#F05252' }}>{p.req ? '*' : ''}</span></span>)}
-                    {!params.length && <span style={{ fontSize: 12, color: 'var(--muted)' }}>—</span>}
-                  </span>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }} title={s.status_detail}>
                     <span className={ok ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: ok ? '#2FB67C' : '#8B93A1', boxShadow: `0 0 0 3px ${ok ? 'rgba(47,182,124,.18)' : 'transparent'}` }} />{ok ? L('Activo', 'Active') : L('Inactivo', 'Inactive')}
                   </span>

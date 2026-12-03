@@ -39,7 +39,7 @@ export default function Docs({ project, projects, arg, go, setCrumb }) {
       toast(L('Documento guardado', 'Document saved'), stripMd(path.split('/').pop()))
     } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) }
   }
-  const label = (f) => stripMd(f.path.split('/').slice(f.scope === 'project' ? 2 : 0).join('/'))
+  const label = (f) => stripMd(f.name || f.path.split('/').pop())
 
   return (
     <section className="fill-view" style={{ display: 'flex', flexWrap: 'wrap', minHeight: 0 }}>
@@ -69,7 +69,7 @@ export default function Docs({ project, projects, arg, go, setCrumb }) {
 
       <div style={{ flex: '999 1 480px', minWidth: 0, height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
-          <span className="mono trunc" style={{ fontSize: 12, color: 'var(--muted)', flex: 1, minWidth: 200 }}>{stripMd(path ?? '')}</span>
+          <span className="mono trunc" style={{ fontSize: 12, color: 'var(--muted)', flex: 1, minWidth: 200 }}>{stripMd((path ?? '').split('/').pop())}</span>
           <GlassTabs
             value={mode}
             onChange={setMode}
@@ -102,7 +102,6 @@ export default function Docs({ project, projects, arg, go, setCrumb }) {
             <div className="mono" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '7px 14px', border: '1px solid var(--line)', borderTop: 0, borderRadius: '0 0 10px 10px', background: 'var(--elev)', fontSize: 11, color: 'var(--muted)' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: dirty ? '#D29922' : '#2FB67C' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: dirty ? '#D29922' : '#2FB67C' }} />{dirty ? L('Cambios sin guardar', 'Unsaved changes') : L('Guardado', 'Saved')}</span>
               <span>{draft.split('\n').length} {L('líneas', 'lines')}</span><span>Markdown · UTF-8</span>
-              <span style={{ marginLeft: 'auto' }}>PUT /api/docs/file</span>
             </div>
           </div>
         )}

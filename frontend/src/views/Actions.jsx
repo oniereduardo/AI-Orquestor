@@ -156,7 +156,7 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
     const ok = await confirm({
       always: true, danger: true, ok: L('Eliminar acción', 'Delete action'),
       title: L(`¿Eliminar la acción «${action.name}»?`, `Delete action “${action.name}”?`),
-      detail: L('Se quitará de actions.json (se guarda copia .bak).', 'It will be removed from actions.json (backup saved as .bak).'),
+      detail: L('Se quitará de tus acciones (se guarda copia de seguridad).', 'It will be removed from your actions (backup saved).'),
       prefix: 'DELETE', command: `/api/custom-actions/${action.id}`,
     })
     if (!ok) return
@@ -288,8 +288,8 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
 
         {warnings.length > 0 && (
           <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--line)' }}>
-            <InfoNote compact tone="warn" title={L('Avisos al leer .spec2ship/actions.json', 'Warnings reading .spec2ship/actions.json')}
-              items={warnings.map((w) => ({ label: `${w.project_id} · ${w.file}`, text: w.message }))} />
+            <InfoNote compact tone="warn" title={L('Avisos al leer las acciones del proyecto', 'Warnings reading project actions')}
+              items={warnings.map((w) => ({ label: w.project_id, text: w.message }))} />
           </div>
         )}
 
@@ -301,12 +301,12 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
             </span>
             <span style={{ fontWeight: 600, fontSize: 13.5 }}>
               {sourceTab === 'repo'
-                ? L('Ningún repositorio declara .spec2ship/actions.json', 'No repository declares .spec2ship/actions.json')
+                ? L('Ningún repositorio declara acciones compartidas', 'No repository declares shared actions')
                 : L('Aún no tienes acciones configuradas', 'No custom actions configured yet')}
             </span>
             <span style={{ color: 'var(--muted)', fontSize: 12.5, maxWidth: 460, lineHeight: 1.5 }}>
               {sourceTab === 'repo'
-                ? L('Puedes crear una acción propia y pulsar «Compartir» para guardarla en .spec2ship/actions.json y versionarla con tu equipo.', 'Create a local action and click “Share” to write it to .spec2ship/actions.json for your team.')
+                ? L('Puedes crear una acción propia y pulsar «Compartir» para guardarla en el repositorio y versionarla con tu equipo.', 'Create a local action and click “Share” to save it in the repository for your team.')
                 : L('Añade plantillas listas para tu stack (tests, linters, builds) o crea comandos reutilizables con parámetros.', 'Add ready-made presets for your stack (tests, linters, builds) or create parameterized commands.')}
             </span>
             <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap', justifyContent: 'center' }}>

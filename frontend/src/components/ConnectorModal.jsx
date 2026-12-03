@@ -57,8 +57,8 @@ export default function ConnectorModal({
       ? L("llavero del sistema", "system keychain")
       : item.store === "file"
         ? L(
-            "config.json (solo este equipo, permisos 600)",
-            "config.json (this machine only, mode 600)",
+            "almacenamiento local (solo este equipo, permisos 600)",
+            "local storage (this machine only, mode 600)",
           )
         : (item.store ?? L("este equipo", "this machine"));
 
@@ -227,7 +227,7 @@ export default function ConnectorModal({
       L("En el llavero antiguo", "In the old keychain entry"),
       "#D29922",
     ],
-    file: [L("Guardada en config.json", "Saved in config.json"), "#D29922"],
+    file: [L("Guardada localmente", "Saved locally"), "#D29922"],
   };
   const hasLegacy = keys.some((k) => k.where === "legacy");
   const savedPh = (field) => {
@@ -552,8 +552,8 @@ export default function ConnectorModal({
                     `In this machine’s ${storeLabel} (service “ai-orchestrator”). They never leave your machine and are never shown in the dashboard.`,
                   )
                 : L(
-                    "Este equipo no tiene llavero disponible: se guardan en config.json (permisos 600). En Linux instala secret-tool (GNOME Keyring o KWallet) para usar el llavero.",
-                    "No keychain is available on this machine: keys are stored in config.json (mode 600). On Linux, install secret-tool (GNOME Keyring or KWallet) to use the keychain.",
+                    "Este equipo no tiene llavero disponible: se guardan en almacenamiento local cifrado por permisos (600). En Linux instala secret-tool (GNOME Keyring o KWallet) para usar el llavero.",
+                    "No keychain is available on this machine: keys are stored locally (mode 600). On Linux, install secret-tool (GNOME Keyring or KWallet) to use the keychain.",
                   ),
           },
         ]}

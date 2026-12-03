@@ -4,6 +4,7 @@ import { statusLabel, ucStatusLabel, useT } from '../lib/i18n'
 import Icon from './Icons'
 import { useScrollLock } from '../lib/scroll'
 import { usePresence, useReducedMotion } from '../lib/motion'
+import { humanSkillName } from './Shared'
 
 const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -81,9 +82,9 @@ export default function Palette({ onClose, go, byId }) {
       const items = NAV.map(([id, esL, enL]) => ({ label: en ? enL : esL, sub: L('vista', 'view'), kind: L('VISTA', 'VIEW'), c: 'var(--acc)', go: () => go(id) }))
       ;(v(t) ?? []).forEach((x) => items.push({ key: `tasks:${x.id}:plan`, label: x.title, sub: `${x.code ?? '#' + x.id} · ${statusLabel(x.status, lang)}`, kind: KIND.task, c: byId[x.project_id]?.color, go: () => go('tasks', String(x.id)) }))
       ;(v(ar) ?? []).forEach((x) => items.push({ label: x.title, sub: `${byId[x.project_id]?.short ?? 'General'} · ${x.type}`, kind: KIND.artifact, c: byId[x.project_id]?.color ?? '#8B93A1', go: () => go('artifacts', `${x.project_id}/${x.name}`) }))
-      ;(v(d) ?? []).forEach((x) => items.push({ label: x.name.replace(/\.md$/i, ''), sub: x.path.replace(/\.md$/i, ''), kind: KIND.doc, c: '#8B93A1', go: () => go('docs', x.path) }))
-      ;(v(s) ?? []).forEach((x) => items.push({ label: x.name, sub: x.triggers[0] || x.description, kind: 'SKILL', c: '#7C7CF0', go: () => go('skills', x.id) }))
-      ;(v(m)?.servers ?? []).forEach((x) => items.push({ label: x.name, sub: x.command ? `${x.command} ${x.script ?? (x.args ?? []).join(' ')}` : x.url, kind: x.type === 'external-script' ? 'SCRIPT' : 'MCP', c: x.status === 'active' ? '#2FB67C' : '#F05252', go: () => go('mcp', x.id) }))
+      ;(v(d) ?? []).forEach((x) => items.push({ label: x.name.replace(/\.md$/i, ''), sub: x.scope === 'global' ? L('Global', 'Global') : (byId[x.project_id]?.short ?? ''), kind: KIND.doc, c: '#8B93A1', go: () => go('docs', x.path) }))
+      ;(v(s) ?? []).forEach((x) => items.push({ label: humanSkillName(x.name), sub: x.triggers[0] || x.description, kind: 'SKILL', c: '#7C7CF0', go: () => go('skills', x.id) }))
+      ;(v(m)?.servers ?? []).forEach((x) => items.push({ label: x.name, sub: x.description || (x.type === 'openapi' ? 'OpenAPI' : 'MCP'), kind: x.type === 'external-script' ? 'SCRIPT' : 'MCP', c: x.status === 'active' ? '#2FB67C' : '#F05252', go: () => go('mcp', x.id) }))
       ;(v(g)?.nodes ?? []).forEach((x) => items.push({ label: x.label, sub: x.type === 'project' ? L('proyecto', 'project') : `${L('caso de uso', 'use case')} · ${byId[x.project_id]?.short ?? x.project_id} · ${ucStatusLabel(x.status, lang)}`, kind: L('NODO', 'NODE'), c: byId[x.project_id]?.color, go: () => go('network', x.id) }))
       setAll(items)
     })

@@ -33,6 +33,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - **Indicador líquido con la barra contraída:** al cambiar de pantalla, el botón anterior se vacía como un envase y el nuevo se llena, con la superficie ondulada y burbujas. Respeta «reducir movimiento».
 
 ### Cambiado
+- **Interfaz sin rutas ni jerga técnica y nombres legibles:** eliminados los breadcrumbs de la barra de título (solo queda el título de la pantalla), las rutas de carpetas/archivos en Ajustes, Red de casos de uso, Guías y reglas, Paleta de comandos y el Asistente, las columnas «Comando / endpoint» y «Parámetros» en la tabla de MCPs y conectores, y las referencias visibles a archivos internos (`config.json`, `actions.json`, `mcps.json`, `start.sh`). Los nombres de habilidades en Habilidades y Paleta de comandos se muestran en lenguaje legible sin guiones ni guiones bajos (`humanSkillName`).
 - **Tablero:** las tarjetas y la lista muestran siempre el código y el número de la tarea (p. ej. «S2S-020 · #731»).
 - **El repositorio se llama ahora `Spec2Ship-AI-Assistant`** (antes `AI-Orquestor`).
   - Instalación: `curl -fsSL https://raw.githubusercontent.com/oniereduardo/Spec2Ship-AI-Assistant/main/install.sh | bash`.
@@ -40,6 +41,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
   - La carpeta de datos sigue siendo `~/.ai-orchestrator`.
 
 ### Corregido
+- **Asistente (Paso 2 · Proyectos):** corregido el desbordamiento del selector de analizador (`<select>`) fuera de la tarjeta cuando el texto detectado (p. ej. *JavaScript / TypeScript*) supera el ancho de la columna.
 - **Tablero:** con nombres de proyecto largos o ventanas estrechas, el código de la tarea bajaba a una segunda línea. Ahora la cabecera de la tarjeta ocupa una línea, la etiqueta del proyecto se recorta con «…» (nombre completo al pasar el ratón) y el código y el número quedan arriba a la derecha.
 - **Instalador:**
   - Si falla un paso (pip, npm, git), se muestran las últimas líneas de su salida y la ruta del registro completo; antes la instalación se detenía sin explicar por qué.

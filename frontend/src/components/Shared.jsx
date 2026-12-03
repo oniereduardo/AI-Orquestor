@@ -164,6 +164,18 @@ export function initialsOf(name = '') {
   return name.trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || '?'
 }
 
+const SKILL_ACRONYMS = new Set(['ui', 'ux', 'api', 'qa', 'cli', 'mcp', 'di', 'sql', 'css', 'html', 'svg', 'pdf', 'ble', 'nfc', 'ai', 'ios'])
+/** Convierte un identificador de habilidad («create-feature», «di_getit») en nombre legible sin guiones. */
+export function humanSkillName(name = '') {
+  const words = String(name).replace(/[-_]+/g, ' ').trim().split(/\s+/).filter(Boolean)
+  if (!words.length) return ''
+  return words.map((w, i) => {
+    const low = w.toLowerCase()
+    if (SKILL_ACRONYMS.has(low)) return low === 'ios' ? 'iOS' : low.toUpperCase()
+    return i === 0 ? low.charAt(0).toUpperCase() + low.slice(1) : low
+  }).join(' ')
+}
+
 export function ErrorLine({ text, nonce = 0 }) {
   const shake = useShake(text, nonce)
   return (

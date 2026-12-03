@@ -287,7 +287,7 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
               <div>
                 <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-.015em' }}>{L('Elige tus proyectos', 'Choose your projects')}</h2>
                 <p style={{ margin: '6px 0 0', color: 'var(--muted)', lineHeight: 1.5 }}>
-                  {L(`${found.length} carpetas en `, `${found.length} folders in `)}<span className="mono">{path}</span>{L(` · ${chosen.length} seleccionadas para registrar.`, ` · ${chosen.length} selected to register.`)}
+                  {L(`${found.length} proyectos encontrados · ${chosen.length} seleccionados para registrar.`, `${found.length} projects found · ${chosen.length} selected to register.`)}
                 </p>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10, maxHeight: 420, overflowY: 'auto', paddingRight: 2 }}>
@@ -297,19 +297,18 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
                   const an = analyzers[r.path] || 'auto'
                   const noAnalyzer = an === 'manual' || (an === 'auto' && det === 'manual')
                   return (
-                    <div key={r.path} style={{ padding: 13, borderRadius: 11, border: `1px solid ${on ? 'var(--acc)' : 'var(--line)'}`, background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 9, opacity: on ? 1 : 0.72 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <input type="checkbox" disabled={!!r.reg} checked={on} onChange={() => setSel((x) => ({ ...x, [r.path]: !x[r.path] }))} style={{ accentColor: 'var(--acc)', width: 15, height: 15 }} />
-                        <span style={{ fontWeight: 600, flex: 1 }} className="trunc">{r.name}</span>
-                        <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, padding: '2px 7px', borderRadius: 999, background: tint(r.color, 0.14), color: 'var(--fg)' }}>
+                    <div key={r.path} style={{ padding: 13, borderRadius: 11, border: `1px solid ${on ? 'var(--acc)' : 'var(--line)'}`, background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 9, opacity: on ? 1 : 0.72, minWidth: 0, overflow: 'hidden' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                        <input type="checkbox" disabled={!!r.reg} checked={on} onChange={() => setSel((x) => ({ ...x, [r.path]: !x[r.path] }))} style={{ accentColor: 'var(--acc)', width: 15, height: 15, flex: 'none' }} />
+                        <span style={{ fontWeight: 600, flex: 1, minWidth: 0 }} className="trunc">{r.name}</span>
+                        <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, padding: '2px 7px', borderRadius: 999, background: tint(r.color, 0.14), color: 'var(--fg)', flex: 'none' }}>
                           <span style={{ width: 6, height: 6, borderRadius: '50%', background: r.color }} />{r.stack || L('Otra', 'Other')}
                         </span>
                       </div>
-                      <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }} title={r.path}>{home(r.path)}</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{L('Analizador', 'Analyzer')}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                        <span style={{ fontSize: 11.5, color: 'var(--muted)', flex: 'none' }}>{L('Analizador', 'Analyzer')}</span>
                         <select disabled={!!r.reg} value={an} onChange={(e) => setAnalyzers((a) => ({ ...a, [r.path]: e.target.value }))}
-                          style={{ flex: 1, padding: '4px 7px', borderRadius: 6, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 11.5 }}>
+                          style={{ flex: 1, minWidth: 0, width: '100%', maxWidth: '100%', padding: '4px 7px', borderRadius: 6, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           <option value="auto">{L(`Automático (detectado: ${analyzerLabels[det] ?? det})`, `Automatic (detected: ${analyzerLabels[det] ?? det})`)}</option>
                           {analyzerList.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                           <option value="manual">Manual</option>
@@ -323,7 +322,7 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
                     </div>
                   )
                 })}
-                {!rows.length && <div style={{ color: 'var(--muted)', padding: 16 }}>{L('No se encontraron subcarpetas en esa ruta.', 'No subfolders found in that path.')}</div>}
+                {!rows.length && <div style={{ color: 'var(--muted)', padding: 16 }}>{L('No se encontraron proyectos en esa ubicación.', 'No projects found in that location.')}</div>}
               </div>
             </>
           )}

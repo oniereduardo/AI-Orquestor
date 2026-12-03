@@ -31,7 +31,7 @@ export default function McpForm({ server, onClose, onOpenApi }) {
     try {
       if (editing) await api.put(`/api/mcps/${server.id}`, body)
       else await api.post('/api/mcps', { ...body, type: f.type })
-      toast(editing ? L('Conector guardado', 'Connector saved') : L('Conector añadido', 'Connector added'), L('mcps/mcps.json · copia en mcps.json.bak', 'mcps/mcps.json · backup in mcps.json.bak'))
+      toast(editing ? L('Conector guardado', 'Connector saved') : L('Conector añadido', 'Connector added'), L('registro actualizado con copia de seguridad', 'registry updated with backup'))
       onClose()
     } catch (e2) { toast(L('No se pudo guardar', 'Could not save'), e2.message, true) } finally { setBusy(false) }
   }

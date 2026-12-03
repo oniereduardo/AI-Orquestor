@@ -141,7 +141,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
   }
 
   const save = async (patch, msg) => {
-    try { await update(patch); toast(msg || L('Ajuste guardado', 'Setting saved'), 'config.json') } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) }
+    try { await update(patch); toast(msg || L('Ajuste guardado', 'Setting saved')) } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) }
   }
   const saveUrl = async () => {
     const v = url.trim().replace(/\/$/, '')
@@ -154,15 +154,15 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
     const ok = await confirm({
       always: true, danger: true, ok: L('Regenerar clave', 'Regenerate key'),
       title: L('¿Regenerar la clave de acceso?', 'Regenerate access key?'),
-      detail: L('Los agentes que usen una variable ORCH_TOKEN fijada a mano deberán actualizarla. Los que leen config.json se actualizan solos.', 'Agents using a hardcoded ORCH_TOKEN env var will need to update it. Those reading config.json update automatically.'),
+      detail: L('Los agentes que usen una clave fijada a mano deberán actualizarla. Los demás se actualizan solos.', 'Agents using a hardcoded key will need to update it. Others update automatically.'),
       prefix: 'POST', command: '/api/settings/token',
     })
     if (!ok) return
-    try { await regenToken(); setShowToken(true); toast(L('Clave regenerada', 'Access key regenerated'), L('actualizada en config.json', 'updated in config.json')) } catch (e) { toast(L('No se pudo regenerar', 'Could not regenerate'), e.message, true) }
+    try { await regenToken(); setShowToken(true); toast(L('Clave regenerada', 'Access key regenerated'), L('configuración local actualizada', 'local settings updated')) } catch (e) { toast(L('No se pudo regenerar', 'Could not regenerate'), e.message, true) }
   }
 
   const token = s.token ?? ''
-  const tokenShown = showToken ? token : token ? `${token.slice(0, 9)}••••••••••••${token.slice(-4)}` : session.sessions ? L('oculta · empareja este navegador o léela en config.json', 'hidden · pair this browser or read it in config.json') : '—'
+  const tokenShown = showToken ? token : token ? `${token.slice(0, 9)}••••••••••••${token.slice(-4)}` : session.sessions ? L('oculta · empareja este navegador para verla', 'hidden · pair this browser to view it') : '—'
   const unpair = async () => {
     try { await api.del('/api/panel/session'); session.reload(); reload?.(); toast(L('Navegador desemparejado', 'Browser unpaired'), L('ya no puede confirmar acciones', 'it can no longer confirm actions')) } catch (e) { toast(L('No se pudo desemparejar', 'Could not unpair'), e.message, true) }
   }
@@ -198,7 +198,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
           <input id="set-url" className="mono" value={url} onChange={(e) => setUrl(e.target.value)} onBlur={saveUrl} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
             style={{ width: 280, maxWidth: '100%', padding: '7px 10px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--bg)', fontSize: 12, outline: 'none' }} />
         </CardRow>
-        <CardRow title={L('Clave de acceso', 'Access key')} sub={<>{L('Se envía como ', 'Sent as ')}<span className="mono">Authorization: Bearer</span>{L(' en cada escritura. ', ' on every write. ')}<span className="mono">orch</span>{L(' la lee de config.json.', ' reads it from config.json.')}</>}>
+        <CardRow title={L('Clave de acceso', 'Access key')} sub={L('Se utiliza para autenticar cada operación de escritura desde los agentes locales.', 'Used to authenticate every write operation from local agents.')}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span className="mono" style={{ fontSize: 12, padding: '7px 10px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--bg)', minWidth: 220 }}>{tokenShown}</span>
             <button type="button" className="hv" onClick={() => setShowToken((v) => !v)} style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{showToken ? L('Ocultar', 'Hide') : L('Mostrar', 'Show')}</button>
@@ -235,8 +235,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
           return (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 18px', borderBottom: i === allProjects.length - 1 ? 0 : '1px solid var(--line)', flexWrap: 'wrap' }}>
               <span style={{ width: 10, height: 10, borderRadius: 3, background: p.color, flex: 'none' }} />
-              <span style={{ fontWeight: 500, minWidth: 130 }}>{p.name}</span>
-              <span className="mono trunc" style={{ fontSize: 11.5, color: 'var(--muted)', flex: 1, minWidth: 160 }} title={p.path}>{home(p.path)}</span>
+              <span style={{ fontWeight: 500, flex: 1, minWidth: 140 }}>{p.name}</span>
               <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', minWidth: 110 }}>{p.stack || '—'}</span>
               <Switch on={visible} label={L(`Mostrar ${p.name} en el panel`, `Show ${p.name} in dashboard`)} onToggle={() => {
                 const next = visible ? [...hidden, p.id] : [...hidden].filter((x) => x !== p.id)
@@ -323,7 +322,6 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
           </div>
         </Card>
       </div>
-      <InfoNote compact items={[{ label: L('Dónde se guardan los ajustes', 'Where settings are saved'), text: <span className="mono">{home(s.config_file ?? '~/.ai-orchestrator/config.json')}</span> }]} />
     </>
   )
 }
@@ -444,7 +442,7 @@ function IntegrationsSection() {
     } catch (e) { toast(L('No se pudo quitar', 'Could not remove'), e.message, true) }
   }
 
-  const storeTxt = data?.store === 'keyring' ? L('el llavero del sistema', 'the system keychain') : L('config.json (solo este equipo)', 'config.json (this machine only)')
+  const storeTxt = data?.store === 'keyring' ? L('el llavero del sistema', 'the system keychain') : L('almacenamiento local (solo este equipo)', 'local storage (this machine only)')
 
   return (
     <>
@@ -558,7 +556,7 @@ function ReportBasecampSection() {
     try {
       await update({ report: { hours: Math.round(numHours), language: repLang, title: title.trim() } })
       flashRep()
-      toast(L('Plantilla del reporte guardada', 'Report template saved'), 'config.json')
+      toast(L('Plantilla del reporte guardada', 'Report template saved'))
     } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) } finally { setSavingRep(false) }
   }
 
@@ -764,7 +762,7 @@ function SystemSection() {
   const storeLabel = en && data?.secrets_store === 'keyring'
     ? (data.os === 'macOS' ? 'macOS Keychain' : data.os === 'Windows' ? 'Windows Credential Manager' : 'System Keyring')
     : en && data?.secrets_store === 'file'
-      ? 'config.json (this machine)'
+      ? 'Local storage (this machine)'
       : data?.secrets_label
 
   return (
@@ -797,16 +795,9 @@ function SystemSection() {
         <CardRow title={L('Arrancar al iniciar sesión', 'Start when I log in')}
           sub={auto && !auto.supported
             ? L(`No disponible en ${auto.os}.`, `Not available on ${auto.os}.`)
-            : L('Abre el orquestador en segundo plano cada vez que entras en tu equipo, sin tener que ejecutar start.sh.', 'Opens the orchestrator in the background every time you log in, without running start.sh.')}>
+            : L('Abre el orquestador en segundo plano cada vez que entras en tu equipo, sin tener que iniciarlo manualmente.', 'Opens the orchestrator in the background every time you log in, without starting it manually.')}>
           <Switch on={!!auto?.enabled} locked={!auto?.supported} label={L('Arrancar al iniciar sesión', 'Start when I log in')} onToggle={toggleAutostart} />
         </CardRow>
-        {data && (
-          <div className="mono" style={{ padding: '10px 18px', borderTop: '1px solid var(--line)', background: 'var(--elev)', fontSize: 11, color: 'var(--muted)', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-            <span>{L('Programa:', 'Program:')} {home(data.app)}</span>
-            <span>{L('Tus datos:', 'Your data:')} {home(data.root)}</span>
-            <span>{L('Actualizar:', 'Update:')} orch update</span>
-          </div>
-        )}
       </Card>
 
       <Card>
@@ -1034,7 +1025,7 @@ function BackupCard() {
     <div id="set-backup" style={{ scrollMarginTop: 16 }}><Card>
       <CardHead
         title={L('Copias de seguridad', 'Backups')}
-        sub={L(`Se hace una copia automática al día y se guardan las ${retention} últimas en ${home(data?.dir ?? '~/.ai-orchestrator/backups')}.`, `An automatic backup is made once a day and the last ${retention} are kept in ${home(data?.dir ?? '~/.ai-orchestrator/backups')}.`)}
+        sub={L(`Se hace una copia automática al día y se guardan las ${retention} últimas en este equipo.`, `An automatic backup is made once a day and the last ${retention} are kept on this machine.`)}
         right={
           <Btn primary type="button" loading={busy} success={doneOk} onClick={run} style={{ padding: '6px 12px', fontSize: 12 }}>
             {L('Crear copia ahora', 'Create backup now')}

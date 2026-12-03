@@ -322,7 +322,7 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
       const act = tasks.filter((t) => t.project_id === n.project_id && t.status !== 'done')
       insp = {
         actions: [[L('Editar', 'Edit'), 'edit', () => onEdit({ kind: 'node', node: n })], [L('Conectar', 'Connect'), 'network', () => onEdit({ kind: 'edge', source: n.id })]],
-        kind: L('Proyecto', 'Project'), title: p.name, sub: `${p.stack || 'general'} · ${home(p.path)}`, color: p.color,
+        kind: L('Proyecto', 'Project'), title: p.name, sub: p.stack || 'general', color: p.color,
         stats: Object.entries(UCST).map(([k, v]) => ({ v: ucs.filter((u) => u.status === k).length, l: ucStatusLabel(k, lang), c: v.color })),
         sections: [
           { title: L('Casos de uso', 'Use cases'), items: ucs.map((u) => ({ key: u.id, label: u.label, meta: ucStatusLabel(u.status, lang), c: UCST[u.status]?.color, go: () => onSelect(u.id) })) },
@@ -339,7 +339,7 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
       const st = UCST[n.status] ?? UCST.planned
       insp = {
         actions: [[L('Editar', 'Edit'), 'edit', () => onEdit({ kind: 'node', node: n })], [L('Conectar', 'Connect'), 'network', () => onEdit({ kind: 'edge', source: n.id })], [L('Eliminar', 'Delete'), 'trash', () => onDelete(n.id), true]],
-        kind: `${L('Caso de uso', 'Use case')} · ${ucStatusLabel(n.status, lang)}`, title: n.label, sub: `${p.name}${n.meta?.path ? ' · ' + n.meta.path : ''}`, color: st.color, desc: n.description,
+        kind: `${L('Caso de uso', 'Use case')} · ${ucStatusLabel(n.status, lang)}`, title: n.label, sub: p.name, color: st.color, desc: n.description,
         stats: n.meta?.files != null ? [{ v: n.meta.files, l: L('archivos', 'files'), c: p.color }, { v: n.meta.usecases ?? 0, l: 'use cases', c: p.color }, { v: n.meta.blocs ?? 0, l: 'blocs', c: p.color }] : null,
         sections: [
           { title: L('Integraciones externas', 'External integrations'), items: xs.map((e) => xItem(e, n.id)) },
