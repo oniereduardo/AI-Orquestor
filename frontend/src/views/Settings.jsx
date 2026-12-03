@@ -14,7 +14,7 @@ import ConnectorModal from '../components/ConnectorModal'
 import { AgentModal, HookPreviewModal } from '../components/AgentModals'
 import { Btn, Seg, inputStyle } from '../components/Form'
 import {
-  AUTO_DELIVERY_TYPES, AgentAvatar, Card, CardHead, CardRow, ChipInput,
+  AGENT_COLORS, AUTO_DELIVERY_TYPES, AgentAvatar, Card, CardHead, CardRow, ChipInput,
   DeliveryBadge, IntegrationItem, IntegrationLogo, StackBadges, Switch,
 } from '../components/Shared'
 
@@ -23,6 +23,7 @@ const LOCAL_URL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
 const TABS = [
   ['general', 'General', 'General', 'gear'],
   ['agents', 'Agentes', 'Agents', 'robot'],
+  ['configure-agents', 'Configurar agentes', 'Configure agents', 'code'],
   ['integrations', 'Integraciones', 'Integrations', 'plug'],
   ['configure-integrations', 'Configurar integraciones', 'Configure integrations', 'code'],
   ['report-design', 'Diseño de reporte', 'Report design', 'fileText'],
@@ -36,6 +37,7 @@ const ARG_TO_TAB = {
   general: 'general',
   notifications: 'general',
   agents: 'agents',
+  'configure-agents': 'configure-agents',
   integrations: 'integrations',
   'configure-integrations': 'configure-integrations',
   gitlab: 'integrations',
@@ -109,6 +111,7 @@ export default function Settings({ allProjects, setCrumb, openOnboarding, theme,
         <div style={{ flex: '1 1 540px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18 }}>
           {tab === 'general' && <GeneralSection allProjects={allProjects} openOnboarding={openOnboarding} theme={theme} setTheme={setTheme} />}
           {tab === 'agents' && <AgentsSection />}
+          {tab === 'configure-agents' && <ConfigureAgentsSection goTab={pickTab} />}
           {tab === 'integrations' && <IntegrationsSection />}
           {tab === 'configure-integrations' && <ConfigureIntegrationsSection goTab={pickTab} allProjects={allProjects} />}
           {tab === 'report-design' && <ReportDesignSection />}
@@ -392,7 +395,7 @@ function AgentsSection() {
   return (
     <>
       <Card>
-        <CardHead title={L('Tus agentes', 'Your agents')} sub={L('Define qué agentes aparecen en el tablero, su color y cómo reciben tus mensajes.', 'Choose which agents appear on the board, their color, and how they receive messages.')}
+        <CardHead title={L('Tus agentes', 'Your agents')} sub={L('Añade, activa o quita agentes aquí. Edita su rol, entrega automática, indicaciones y perfiles en Configurar agentes.', 'Add, enable, or remove agents here. Edit their role, automatic delivery, instructions, and profiles in Configure agents.')}
           right={
             <button type="button" className="btnp" onClick={() => setModal({})} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
               <Icon name="plus" size={12} stroke={2.2} />{L('Añadir agente', 'Add agent')}
@@ -400,36 +403,427 @@ function AgentsSection() {
           } />
         {!data && <div style={{ padding: 18 }}><div className="skel" style={{ height: 54 }} /></div>}
         {data && !configured.length && <div style={{ padding: 18, color: 'var(--muted)', fontSize: 12.5 }}>{L('Aún no has configurado agentes.', 'No agents configured yet.')}</div>}
-        {configured.map((a, i) => {
-          const isAuto = AUTO_DELIVERY_TYPES.has(a.delivery)
-          return (
-            <div key={a.name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 18px', borderBottom: i === configured.length - 1 ? 0 : '1px solid var(--line)', flexWrap: 'wrap', opacity: a.enabled ? 1 : 0.65 }}>
-              <AgentAvatar name={a.name} color={a.color || '#8B93A1'} presence={a.presence} size={34} />
-              <div style={{ flex: 1, minWidth: 180 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 600 }}>{a.name}</span>
-                  <DeliveryBadge delivery={a.delivery} installed={a.auto_delivery} />
-                </div>
-                <div className="trunc" style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{a.role || L('Sin rol definido', 'No role set')}</div>
+        {configured.map((a, i) => (
+          <div key={a.name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 18px', borderBottom: i === configured.length - 1 ? 0 : '1px solid var(--line)', flexWrap: 'wrap', opacity: a.enabled ? 1 : 0.65 }}>
+            <AgentAvatar name={a.name} color={a.color || '#8B93A1'} presence={a.presence} size={34} />
+            <div style={{ flex: 1, minWidth: 180 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 600 }}>{a.name}</span>
+                <DeliveryBadge delivery={a.delivery} installed={a.auto_delivery} />
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                {isAuto && (
-                  <button type="button" className="hv" onClick={() => setHookModal({ name: a.name, action: 'install' })} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12 }}>
-                    {a.auto_delivery ? L('Reparar enlace', 'Repair hook') : L('Instalar enlace', 'Install hook')}
-                  </button>
-                )}
-                <button type="button" className="hv" onClick={() => setModal({ agent: a })} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12 }}>{L('Editar', 'Edit')}</button>
-                <button type="button" className="hv" onClick={() => toggle(a)} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, color: 'var(--muted)' }}>{a.enabled ? L('Desactivar', 'Disable') : L('Activar', 'Enable')}</button>
-                <button type="button" className="hv" onClick={() => remove(a)} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>{L('Quitar', 'Remove')}</button>
-              </div>
+              <div className="trunc" style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{a.role || L('Sin rol definido', 'No role set')}</div>
             </div>
-          )
-        })}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <button type="button" className="hv" onClick={() => toggle(a)} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, color: 'var(--muted)' }}>{a.enabled ? L('Desactivar', 'Disable') : L('Activar', 'Enable')}</button>
+              <button type="button" className="hv" onClick={() => remove(a)} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>{L('Quitar', 'Remove')}</button>
+            </div>
+          </div>
+        ))}
       </Card>
 
       {modal && <AgentModal agent={modal.agent} existingNames={configured.map((a) => a.name)} onClose={() => setModal(null)} onSaved={reload} onOpenHook={(n, act) => setHookModal({ name: n, action: act })} />}
       {hookModal && <HookPreviewModal agentName={hookModal.name} action={hookModal.action} onClose={() => setHookModal(null)} onApplied={reload} />}
     </>
+  )
+}
+
+// ── 2b. Configurar agentes (tarjetas colapsables por agente configurado) ────
+
+function ConfigureAgentsSection({ goTab }) {
+  const { L } = useT()
+  const { data, reload } = useData('/api/agents', ['agent', 'settings'])
+  const { data: profData, reload: reloadProfiles } = useData('/api/agents/profiles', ['agent'])
+  const [hookModal, setHookModal] = useState(null)
+  const toast = useToast()
+  const confirm = useConfirm()
+
+  const configured = (data?.agents ?? []).filter((a) => a.configured !== false)
+  const profiles = profData?.profiles ?? []
+  const strategies = profData?.strategies ?? ['claude-json', 'antigravity-json', 'cursor-json', 'opencode-plugin', 'shell-hook', 'none']
+
+  const remove = async (a) => {
+    const ok = await confirm({
+      always: true, danger: true, ok: L('Quitar agente', 'Remove agent'),
+      title: L(`¿Quitar a ${a.name}?`, `Remove ${a.name}?`),
+      detail: L('Su historial de tareas y mensajes se conserva, pero dejará de aparecer en tus agentes configurados.', 'Its task and message history is kept, but it will no longer appear in your configured agents.'),
+      prefix: 'DELETE', command: `/api/agents/config/${a.name}`,
+    })
+    if (!ok) return
+    try {
+      await api.del(`/api/agents/config/${encodeURIComponent(a.name)}`)
+      toast(L(`${a.name} quitado`, `${a.name} removed`), L('su historial se conserva', 'history preserved'))
+      reload()
+    } catch (e) { toast(L('No se pudo quitar', 'Could not remove'), e.message, true) }
+  }
+
+  if (!data) {
+    return <Card><div style={{ padding: 18 }}><div className="skel" style={{ height: 140 }} /></div></Card>
+  }
+
+  if (configured.length === 0) {
+    return (
+      <Card>
+        <div style={{ padding: '44px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center' }}>
+          <span style={{ width: 46, height: 46, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--muted)' }}>
+            <Icon name="robot" size={20} />
+          </span>
+          <div style={{ fontWeight: 600, fontSize: 15 }}>
+            {L('No hay agentes configurados', 'No agents configured')}
+          </div>
+          <p style={{ margin: 0, maxWidth: 440, fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.55 }}>
+            {L(
+              'Añade primero un agente en Ajustes › Agentes para editar aquí su rol, entrega automática, indicaciones y perfil declarativo.',
+              'Add an agent first in Settings › Agents to edit its role, automatic delivery, instructions, and declarative profile here.',
+            )}
+          </p>
+          <Btn primary type="button" onClick={() => goTab('agents')} style={{ marginTop: 4, padding: '7px 14px', fontSize: 12.5 }}>
+            <Icon name="robot" size={13} />{L('Ir a Agentes', 'Go to Agents')}
+          </Btn>
+        </div>
+      </Card>
+    )
+  }
+
+  return (
+    <>
+      {configured.map((a, idx) => (
+        <AgentConfigCard
+          key={a.name}
+          agent={a}
+          profiles={profiles}
+          strategies={strategies}
+          defaultOpen={idx === 0}
+          onReload={() => { reload(); reloadProfiles() }}
+          onOpenHook={(name, action) => setHookModal({ name, action })}
+          onRemove={remove}
+        />
+      ))}
+      {hookModal && <HookPreviewModal agentName={hookModal.name} action={hookModal.action} onClose={() => setHookModal(null)} onApplied={reload} />}
+    </>
+  )
+}
+
+function AgentConfigCard({ agent, profiles, strategies, defaultOpen, onReload, onOpenHook, onRemove }) {
+  const { L } = useT()
+  const toast = useToast()
+  const confirm = useConfirm()
+  const [open, setOpen] = useState(defaultOpen)
+  const [role, setRole] = useState(agent.role ?? '')
+  const [color, setColor] = useState(agent.color || '#8B93A1')
+  const [enabled, setEnabled] = useState(agent.enabled !== false)
+
+  const isAutoDelivery = (d) => d && d !== 'manual' && d !== 'none'
+  const [mode, setMode] = useState(() => (agent.delivery === 'none' ? 'none' : isAutoDelivery(agent.delivery) ? 'auto' : 'manual'))
+  const [profileId, setProfileId] = useState(() => (isAutoDelivery(agent.delivery) ? agent.delivery : (profiles[0]?.id ?? 'claude-hook')))
+
+  const [saving, setSaving] = useState(false)
+  const [saved, flash] = useFlashSuccess()
+  const [busyInst, setBusyInst] = useState(false)
+
+  // Custom declarative profile editor
+  const curProfile = profiles.find((p) => p.id === profileId)
+  const [showCustomProf, setShowCustomProf] = useState(false)
+  const [cpId, setCpId] = useState('')
+  const [cpName, setCpName] = useState(agent.name)
+  const [cpHookFile, setCpHookFile] = useState('')
+  const [cpStrategy, setCpStrategy] = useState('shell-hook')
+  const [cpHookFlag, setCpHookFlag] = useState('=plain')
+  const [cpInstFile, setCpInstFile] = useState('')
+  const [savingProf, setSavingProf] = useState(false)
+
+  useEffect(() => {
+    setRole(agent.role ?? '')
+    setColor(agent.color || '#8B93A1')
+    setEnabled(agent.enabled !== false)
+    setMode(agent.delivery === 'none' ? 'none' : isAutoDelivery(agent.delivery) ? 'auto' : 'manual')
+    if (isAutoDelivery(agent.delivery)) setProfileId(agent.delivery)
+  }, [agent.role, agent.color, agent.enabled, agent.delivery])
+
+  useEffect(() => {
+    if (curProfile && !curProfile.builtin) {
+      setCpId(curProfile.id)
+      setCpName(curProfile.name)
+      setCpHookFile(curProfile.hook_file ?? '')
+      setCpStrategy(curProfile.hook_strategy ?? 'shell-hook')
+      setCpHookFlag(curProfile.hook_flag ?? '=plain')
+      setCpInstFile(curProfile.instructions_file ?? '')
+    }
+  }, [curProfile])
+
+  const finalDelivery = mode === 'auto' ? (profileId || 'manual') : mode
+  const hasAuto = isAutoDelivery(finalDelivery)
+
+  const saveAgent = async () => {
+    setSaving(true)
+    try {
+      await api.put(`/api/agents/config/${encodeURIComponent(agent.name)}`, {
+        role: role.trim(),
+        color,
+        delivery: finalDelivery,
+      })
+      if (enabled !== (agent.enabled !== false)) {
+        await api.patch(`/api/agents/${encodeURIComponent(agent.name)}`, { enabled })
+      }
+      flash()
+      toast(L(`Configuración de ${agent.name} guardada`, `${agent.name} settings saved`))
+      onReload?.()
+    } catch (e) { toast(L('No se pudo guardar', 'Could not save'), e.message, true) } finally { setSaving(false) }
+  }
+
+  const toggleEnabled = async () => {
+    const next = !enabled
+    setEnabled(next)
+    try {
+      await api.patch(`/api/agents/${encodeURIComponent(agent.name)}`, { enabled: next })
+      toast(`${agent.name} ${next ? L('activado', 'enabled') : L('desactivado', 'disabled')}`)
+      onReload?.()
+    } catch (e) { setEnabled(!next); toast(L('No se pudo cambiar', 'Could not update'), e.message, true) }
+  }
+
+  const applyInstructions = async (action) => {
+    const ok = await confirm({
+      always: true, danger: action === 'uninstall',
+      ok: action === 'install' ? L('Añadir indicaciones', 'Add instructions') : L('Retirar indicaciones', 'Remove instructions'),
+      title: action === 'install'
+        ? L(`¿Añadir indicaciones del orquestador a ${agent.name}?`, `Add orchestrator instructions to ${agent.name}?`)
+        : L(`¿Retirar indicaciones del orquestador de ${agent.name}?`, `Remove orchestrator instructions from ${agent.name}?`),
+      detail: L('Se actualiza el archivo global de instrucciones del agente y se guarda copia de respaldo.', 'Updates the agent global instructions file and saves a backup copy.'),
+      prefix: 'POST', command: `/api/agents/config/${agent.name}/instructions`,
+    })
+    if (!ok) return
+    setBusyInst(true)
+    try {
+      await api.post(`/api/agents/config/${encodeURIComponent(agent.name)}/instructions`, { action, confirm: true })
+      toast(action === 'install' ? L('Indicaciones añadidas', 'Instructions added') : L('Indicaciones retiradas', 'Instructions removed'))
+      onReload?.()
+    } catch (e) { toast(L('No se pudo aplicar', 'Could not apply'), e.message, true) } finally { setBusyInst(false) }
+  }
+
+  const saveCustomProfile = async () => {
+    const pid = cpId.trim().toLowerCase()
+    if (!pid || !cpName.trim()) {
+      toast(L('Faltan datos del perfil', 'Missing profile fields'), L('Indica un identificador y nombre.', 'Provide an id and name.'), true)
+      return
+    }
+    setSavingProf(true)
+    try {
+      const savedProf = await api.post('/api/agents/profiles', {
+        id: pid,
+        name: cpName.trim(),
+        role: role.trim(),
+        color,
+        hook_file: cpHookFile.trim() || null,
+        hook_strategy: cpStrategy,
+        hook_flag: cpHookFlag.trim(),
+        instructions_file: cpInstFile.trim() || null,
+      })
+      setProfileId(savedProf.id)
+      setMode('auto')
+      await api.put(`/api/agents/config/${encodeURIComponent(agent.name)}`, { delivery: savedProf.id })
+      toast(L(`Perfil «${savedProf.id}» guardado y asignado`, `Profile “${savedProf.id}” saved and assigned`))
+      setShowCustomProf(false)
+      onReload?.()
+    } catch (e) { toast(L('No se pudo guardar el perfil', 'Could not save profile'), e.message, true) } finally { setSavingProf(false) }
+  }
+
+  const deleteCustomProfile = async (pid) => {
+    const ok = await confirm({
+      always: true, danger: true, ok: L('Eliminar perfil', 'Delete profile'),
+      title: L(`¿Eliminar perfil personalizado «${pid}»?`, `Delete custom profile “${pid}”?`),
+      detail: L('El agente pasará a entrega manual.', 'The agent will switch to manual delivery.'),
+      prefix: 'DELETE', command: `/api/agents/profiles/${pid}`,
+    })
+    if (!ok) return
+    try {
+      await api.put(`/api/agents/config/${encodeURIComponent(agent.name)}`, { delivery: 'manual' })
+      await api.del(`/api/agents/profiles/${encodeURIComponent(pid)}`)
+      setMode('manual')
+      toast(L(`Perfil «${pid}» eliminado`, `Profile “${pid}” deleted`))
+      onReload?.()
+    } catch (e) { toast(L('No se pudo eliminar', 'Could not delete'), e.message, true) }
+  }
+
+  const instLabel = {
+    installed: [L('Añadidas', 'Added'), '#2FB67C'],
+    manual: [L('Manuales', 'Manual'), '#D29922'],
+    missing: [L('Sin añadir', 'Not added'), 'var(--muted)'],
+    unsupported: [L('No disponible', 'Unavailable'), 'var(--muted)'],
+  }[agent.instructions || 'unsupported'] ?? [L('No disponible', 'Unavailable'), 'var(--muted)']
+
+  return (
+    <Card>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '13px 18px', borderBottom: open ? '1px solid var(--line)' : 0, opacity: enabled ? 1 : 0.72 }}>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 11, textAlign: 'left', background: 'transparent' }}
+        >
+          <AgentAvatar name={agent.name} color={color} presence={agent.presence} size={30} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 600, fontSize: 14 }}>{agent.name}</span>
+              <DeliveryBadge delivery={agent.delivery} installed={agent.auto_delivery} />
+              {!enabled && (
+                <span className="mono" style={{ fontSize: 10.5, padding: '1px 7px', borderRadius: 999, background: 'var(--elev)', color: 'var(--muted)' }}>
+                  {L('Desactivado', 'Disabled')}
+                </span>
+              )}
+            </div>
+            <div className="trunc" style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{agent.role || L('Sin rol definido', 'No role set')}</div>
+          </div>
+          <Icon name="chevron" size={15} stroke={2} style={{ color: 'var(--muted)', transform: open ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform .18s ease', flex: 'none' }} />
+        </button>
+        {open && (
+          <Btn primary type="button" loading={saving} success={saved} onClick={saveAgent} style={{ padding: '5px 12px', fontSize: 12, flex: 'none' }}>
+            {L('Guardar', 'Save')}
+          </Btn>
+        )}
+      </div>
+
+      {open && (
+        <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Rol del agente', 'Agent role')}</span>
+              <input value={role} onChange={(e) => setRole(e.target.value)} placeholder={L('Arquitectura, UI/UX, tests…', 'Architecture, UI/UX, tests…')} style={inputStyle} />
+            </label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Color', 'Color')}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', paddingTop: 4 }}>
+                {AGENT_COLORS.map((c) => (
+                  <button key={c} type="button" onClick={() => setColor(c)} aria-label={c}
+                    style={{ width: 22, height: 22, borderRadius: 999, background: c, border: color.toLowerCase() === c.toLowerCase() ? '2px solid var(--fg)' : '1px solid rgba(128,128,128,.35)', boxShadow: color.toLowerCase() === c.toLowerCase() ? '0 0 0 2px var(--bg)' : 'none' }} />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+            <span style={{ fontWeight: 600, fontSize: 13 }}>{L('Entrega de mensajes', 'Message delivery')}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <Seg
+                label={L('Modo de entrega', 'Delivery mode')}
+                value={mode}
+                options={[['auto', L('Automático', 'Automatic')], ['manual', 'Manual'], ['none', L('Sin buzón', 'No inbox')]]}
+                onChange={setMode}
+              />
+              {mode === 'auto' && profiles.length > 0 && (
+                <select value={profileId} onChange={(e) => setProfileId(e.target.value)} style={{ ...inputStyle, maxWidth: 240, padding: '6px 9px', fontSize: 12.5 }}>
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name} ({p.id}){!p.builtin ? ` · ${L('custom', 'custom')}` : ''}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
+
+          {hasAuto && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+              <span style={{ fontWeight: 600, fontSize: 13 }}>{L('Enlace automático e indicaciones', 'Automatic hook & instructions')}</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '10px 12px', borderRadius: 9, background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 500 }}>{L('Entrega automática (hook/plugin)', 'Automatic delivery (hook/plugin)')}</span>
+                  <span className="mono" style={{ fontSize: 11, color: agent.auto_delivery ? '#2FB67C' : '#D29922' }}>
+                    {agent.auto_delivery ? L('Instalada', 'Installed') : L('Sin instalar', 'Not installed')}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button type="button" className="hv" onClick={() => onOpenHook(agent.name, 'install')} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
+                    {agent.auto_delivery ? L('Reparar enlace', 'Repair hook') : L('Instalar enlace', 'Install hook')}
+                  </button>
+                  {agent.auto_delivery && (
+                    <button type="button" className="hv" onClick={() => onOpenHook(agent.name, 'uninstall')} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.35)', color: '#F05252', fontSize: 12 }}>
+                      {L('Retirar enlace', 'Remove hook')}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '10px 12px', borderRadius: 9, background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 500 }}>{L('Indicaciones del orquestador', 'Orchestrator instructions')}</span>
+                  <span className="mono" style={{ fontSize: 11, color: instLabel[1] }}>{instLabel[0]}</span>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {agent.instructions !== 'unsupported' && (
+                    <Btn type="button" loading={busyInst} onClick={() => applyInstructions('install')} style={{ padding: '5px 10px', fontSize: 12 }}>
+                      {agent.instructions === 'installed' ? L('Actualizar indicaciones', 'Update instructions') : L('Añadir indicaciones', 'Add instructions')}
+                    </Btn>
+                  )}
+                  {agent.instructions === 'installed' && (
+                    <button type="button" className="hv" disabled={busyInst} onClick={() => applyInstructions('uninstall')} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.35)', color: '#F05252', fontSize: 12 }}>
+                      {L('Retirar', 'Remove')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div style={{ paddingTop: 10, borderTop: '1px solid var(--line)' }}>
+            <button type="button" className="hv" onClick={() => setShowCustomProf((v) => !v)} style={{ padding: '4px 8px', borderRadius: 6, fontSize: 12, color: 'var(--muted)' }}>
+              {showCustomProf ? '▾' : '▸'} {L('Perfil declarativo personalizado', 'Custom declarative profile')}
+            </button>
+            {showCustomProf && (
+              <div style={{ marginTop: 10, padding: 14, borderRadius: 9, background: 'var(--bg)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <span style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>
+                  {L('Define un perfil propio para cualquier agente sin tocar el backend. Se guarda y queda disponible para entrega automática e indicaciones.', 'Define a custom profile for any agent without changing backend code. Once saved, it becomes available for automatic delivery and instructions.')}
+                </span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 500 }}>{L('ID del perfil', 'Profile ID')}</span>
+                    <input className="mono" value={cpId} onChange={(e) => setCpId(e.target.value)} placeholder="aider-hook" style={inputStyle} />
+                  </label>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 500 }}>{L('Nombre del perfil', 'Profile name')}</span>
+                    <input value={cpName} onChange={(e) => setCpName(e.target.value)} placeholder="Aider" style={inputStyle} />
+                  </label>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 500 }}>{L('Estrategia de enlace', 'Hook strategy')}</span>
+                    <select value={cpStrategy} onChange={(e) => setCpStrategy(e.target.value)} style={inputStyle}>
+                      {strategies.map((st) => <option key={st} value={st}>{st}</option>)}
+                    </select>
+                  </label>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 500 }}>{L('Formato de salida', 'Output flag')}</span>
+                    <input className="mono" value={cpHookFlag} onChange={(e) => setCpHookFlag(e.target.value)} placeholder="=plain" style={inputStyle} />
+                  </label>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 500 }}>{L('Destino de entrega automática', 'Hook destination')}</span>
+                    <input className="mono" value={cpHookFile} onChange={(e) => setCpHookFile(e.target.value)} placeholder="~/.aider/hooks/orch-inbox.sh" style={inputStyle} />
+                  </label>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 500 }}>{L('Destino de indicaciones', 'Instructions destination')}</span>
+                    <input className="mono" value={cpInstFile} onChange={(e) => setCpInstFile(e.target.value)} placeholder="~/.aider/CONVENTIONS.md" style={inputStyle} />
+                  </label>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+                  {curProfile && !curProfile.builtin && (
+                    <button type="button" className="hv" onClick={() => deleteCustomProfile(curProfile.id)} style={{ marginRight: 'auto', padding: '5px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>
+                      {L('Eliminar perfil', 'Delete profile')}
+                    </button>
+                  )}
+                  <Btn primary type="button" loading={savingProf} onClick={saveCustomProfile} style={{ padding: '6px 12px', fontSize: 12 }}>
+                    {L('Guardar y usar perfil', 'Save & use profile')}
+                  </Btn>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 12, borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Switch on={enabled} onToggle={toggleEnabled} label={L('Activar agente', 'Enable agent')} />
+              <span style={{ fontSize: 12.5 }}>{enabled ? L('Agente activo (disponible para relevos)', 'Agent enabled (available for handoffs)') : L('Agente desactivado', 'Agent disabled')}</span>
+            </div>
+            <button type="button" className="hv" onClick={() => onRemove(agent)} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>
+              {L('Quitar agente', 'Remove agent')}
+            </button>
+          </div>
+        </div>
+      )}
+    </Card>
   )
 }
 
