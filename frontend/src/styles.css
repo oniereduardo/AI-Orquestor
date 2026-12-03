@@ -1604,3 +1604,20 @@ html.resizing, html.resizing * { cursor: col-resize !important; user-select: non
   .resizable-col { width: 100% !important; }
   nav[aria-label="Secciones de ajustes"] { position: static !important; width: 100% !important; flex: 1 1 100% !important; flex-direction: row !important; flex-wrap: wrap !important; }
 }
+
+/* ---- Animación de estiramiento con rebote horizontal para barras del diagrama de Gantt ---- */
+@keyframes gantt-bar-stretch {
+  0% { opacity: 0; transform: scaleX(0); }
+  12% { opacity: 1; }
+  72% { opacity: 1; transform: scaleX(1.065); }
+  88% { transform: scaleX(.985); }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+.gantt-bar {
+  transform-origin: left center;
+  animation: gantt-bar-stretch 520ms cubic-bezier(.22, 1, .36, 1) both;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gantt-bar { animation: none !important; opacity: 1 !important; transform: none !important; }
+}

@@ -1,18 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { STATUS, tint } from '../lib/util'
 import { statusLabel, useT } from '../lib/i18n'
 import { Seg } from './Form'
 import { ProjectIcon } from './Shared'
 
 const DAY_MS = 86_400_000
-const ROW_H = 42
-const LEFT_W = 290
+const BASE_ROW_H = 42
+const BASE_LEFT_W = 290
+const MIN_ZOOM = 0.45
+const MAX_ZOOM = 1.6
+const ZOOM_STEP = 0.15
 
 const SCALES = {
   day: { pxPerDay: 48, padBefore: 2, padAfter: 4 },
   week: { pxPerDay: 20, padBefore: 4, padAfter: 7 },
   month: { pxPerDay: 8, padBefore: 7, padAfter: 14 },
 }
+
+const clampZoom = (z) => Math.round(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z)) * 100) / 100
 
 function startOfDay(ms) {
   const d = new Date(ms)
@@ -48,15 +53,30 @@ function fmtMonthYear(ms, lang) {
   }
 }
 
-/** Diagrama de Gantt interactivo para las tareas filtradas del tablero. */
+/** Diagrama de Gantt interactivo con animación en cascada y zoom autoajustable. */
 export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
   const { lang, L } = useT()
   const [scale, setScale] = useState('day')
+  const [zoom, setZoom] = useState(1)
+  const [animKey, setAnimKey] = useState(0)
   const scrollRef = useRef(null)
 
   const todayMs = useMemo(() => startOfDay(Date.now()), [])
 
-  const { items, minMs, totalDays, pxPerDay, timelineW, ticks, months } = useMemo(() => {
+  // Métricas escaladas dinámicamente según el zoom actual
+  const rowH = Math.max(24, Math.round(BASE_ROW_H * zoom))
+  const leftW = Math.max(155, Math.round(BASE_LEFT_W * zoom))
+  const headerMonthH = Math.max(16, Math.round(22 * zoom))
+  const headerTickH = Math.max(18, Math.round(24 * zoom))
+  const iconSize = Math.max(13, Math.round(18 * zoom))
+  const titleFont = Math.max(10, Math.round(12 * zoom * 10) / 10)
+  const metaFont = Math.max(8.5, Math.round(10 * zoom * 10) / 10)
+  const barPadV = Math.max(3, Math.round(7 * zoom))
+  const barH = Math.max(14, rowH - barPadV * 2)
+  const barFont = Math.max(9.5, Math.round(11 * zoom * 10) / 10)
+  const showMeta = zoom >= 0.68
+
+  const { items, minMs, totalDays, basePxPerDay, pxPerDay, timelineW, ticks, months } = useMemo(() => {
     const cfg = SCALES[scale] ?? SCALES.day
     const computed = tasks.map((t) => {
       const created = parseMs(t.created_at, parseMs(t.updated_at, todayMs))
@@ -75,7 +95,6 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
       return { t, start, end }
     })
 
-    // Orden cronológico de inicio (y luego por duración / id) para lectura natural en cascada
     computed.sort((a, b) => (a.start !== b.start ? a.start - b.start : a.end - b.end || a.t.id - b.t.id))
 
     const rawMin = computed.length ? Math.min(...computed.map((x) => x.start), todayMs) : todayMs
@@ -83,8 +102,9 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
 
     const min = startOfDay(rawMin - cfg.padBefore * DAY_MS)
     const max = startOfDay(rawMax + cfg.padAfter * DAY_MS)
-    const days = Math.max(14, Math.ceil((max - min) / DAY_MS))
-    const width = Math.max(720, days * cfg.pxPerDay)
+    const days = Math.max(10, Math.ceil((max - min) / DAY_MS))
+    const scaledPx = Math.max(3.5, cfg.pxPerDay * zoom)
+    const width = Math.max(320, Math.round(days * scaledPx))
 
     const tickList = []
     const step = scale === 'day' ? 1 : scale === 'week' ? 7 : 30
@@ -94,8 +114,8 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
       const isWeekend = d.getDay() === 0 || d.getDay() === 6
       tickList.push({
         ms,
-        x: i * cfg.pxPerDay,
-        w: step * cfg.pxPerDay,
+        x: i * scaledPx,
+        w: step * scaledPx,
         isWeekend: scale === 'day' && isWeekend,
         label:
           scale === 'day'
@@ -106,7 +126,6 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
       })
     }
 
-    // Cabecera superior de meses para escala día/semana
     const monthSpans = []
     if (scale !== 'month') {
       let curKey = ''
@@ -115,7 +134,7 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
         const d = new Date(ms)
         const key = `${d.getFullYear()}-${d.getMonth()}`
         if (key !== curKey) {
-          monthSpans.push({ key, label: fmtMonthYear(ms, lang), x: i * cfg.pxPerDay, days: 1 })
+          monthSpans.push({ key, label: fmtMonthYear(ms, lang), x: i * scaledPx, days: 1 })
           curKey = key
         } else {
           monthSpans[monthSpans.length - 1].days += 1
@@ -127,39 +146,66 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
       items: computed,
       minMs: min,
       totalDays: days,
-      pxPerDay: cfg.pxPerDay,
+      basePxPerDay: cfg.pxPerDay,
+      pxPerDay: scaledPx,
       timelineW: width,
       ticks: tickList,
       months: monthSpans,
     }
-  }, [tasks, scale, todayMs, lang])
+  }, [tasks, scale, zoom, todayMs, lang])
 
   const todayX = ((todayMs - minMs) / DAY_MS) * pxPerDay
 
-  const scrollToToday = () => {
+  const scrollToToday = useCallback(() => {
     const el = scrollRef.current
     if (!el) return
-    const target = Math.max(0, todayX - (el.clientWidth - LEFT_W) * 0.45)
+    const target = Math.max(0, todayX - (el.clientWidth - leftW) * 0.45)
     el.scrollTo({ left: target, behavior: 'smooth' })
+  }, [todayX, leftW])
+
+  const fitAll = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const availW = Math.max(360, el.clientWidth - 4)
+    const baseTotalW = BASE_LEFT_W + totalDays * basePxPerDay
+    const idealZoom = availW / baseTotalW
+    setZoom(clampZoom(idealZoom))
+    el.scrollTo({ left: 0, behavior: 'smooth' })
+  }, [totalDays, basePxPerDay])
+
+  const zoomIn = () => setZoom((z) => clampZoom(z + ZOOM_STEP))
+  const zoomOut = () => setZoom((z) => clampZoom(z - ZOOM_STEP))
+  const resetZoom = () => setZoom(1)
+
+  const handleScaleChange = (next) => {
+    setScale(next)
+    setAnimKey((k) => k + 1)
+  }
+
+  // Zoom suave con Ctrl/Cmd + rueda sobre el área del Gantt
+  const handleWheel = (e) => {
+    if (!e.ctrlKey && !e.metaKey) return
+    e.preventDefault()
+    const delta = e.deltaY < 0 ? 0.1 : -0.1
+    setZoom((z) => clampZoom(z + delta))
   }
 
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
-    const target = Math.max(0, todayX - (el.clientWidth - LEFT_W) * 0.5)
+    const target = Math.max(0, todayX - (el.clientWidth - leftW) * 0.5)
     el.scrollLeft = target
-  }, [scale, todayX])
+  }, [scale]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Índices para dibujar líneas de dependencia entre tareas visibles
   const posById = useMemo(() => {
     const map = {}
     items.forEach((it, idx) => {
       const left = ((it.start - minMs) / DAY_MS) * pxPerDay
-      const width = Math.max(22, ((it.end - it.start) / DAY_MS) * pxPerDay)
-      map[it.t.id] = { idx, left, right: left + width, y: idx * ROW_H + ROW_H / 2 }
+      const width = Math.max(18, ((it.end - it.start) / DAY_MS) * pxPerDay)
+      map[it.t.id] = { idx, left, right: left + width, y: idx * rowH + rowH / 2 }
     })
     return map
-  }, [items, minMs, pxPerDay])
+  }, [items, minMs, pxPerDay, rowH])
 
   const depLines = useMemo(() => {
     const lines = []
@@ -169,7 +215,7 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
       it.t.blocked_by.forEach((dep) => {
         const from = posById[dep.id]
         if (!from) return
-        const midX = Math.max(from.right + 10, (from.right + to.left) / 2)
+        const midX = Math.max(from.right + 8, (from.right + to.left) / 2)
         const d = `M ${from.right} ${from.y} L ${midX} ${from.y} L ${midX} ${to.y} L ${to.left} ${to.y}`
         lines.push({ key: `${dep.id}-${it.t.id}`, d })
       })
@@ -178,11 +224,12 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
   }, [items, posById])
 
   const selectedArgId = parseInt(arg, 10)
+  const zoomPct = Math.round(zoom * 100)
 
   return (
     <div style={{ border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      {/* Barra superior del Gantt: escala, botón Hoy y leyenda */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 14px', borderBottom: '1px solid var(--line)', background: 'var(--bg)' }}>
+      {/* Barra superior del Gantt: escala, zoom, Ajustar, Hoy y leyenda */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '9px 14px', borderBottom: '1px solid var(--line)', background: 'var(--bg)' }}>
         <Seg
           label={L('Escala del diagrama de Gantt', 'Gantt chart scale')}
           value={scale}
@@ -191,8 +238,58 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
             ['week', L('Semanas', 'Weeks')],
             ['month', L('Meses', 'Months')],
           ]}
-          onChange={setScale}
+          onChange={handleScaleChange}
         />
+
+        {/* Controles de zoom con límites seguros */}
+        <div
+          role="group"
+          aria-label={L('Zoom del diagrama de Gantt', 'Gantt chart zoom')}
+          style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 7, overflow: 'hidden', background: 'var(--card)' }}
+        >
+          <button
+            type="button"
+            className="hv"
+            onClick={zoomOut}
+            disabled={zoom <= MIN_ZOOM}
+            title={L('Alejar', 'Zoom out')}
+            aria-label={L('Alejar', 'Zoom out')}
+            style={{ width: 26, height: 26, display: 'grid', placeItems: 'center', fontSize: 14, opacity: zoom <= MIN_ZOOM ? 0.35 : 1 }}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            className="hv mono"
+            onClick={resetZoom}
+            title={L('Restablecer al 100%', 'Reset to 100%')}
+            style={{ padding: '0 7px', height: 26, fontSize: 11, color: 'var(--muted)', borderLeft: '1px solid var(--line)', borderRight: '1px solid var(--line)' }}
+          >
+            {zoomPct}%
+          </button>
+          <button
+            type="button"
+            className="hv"
+            onClick={zoomIn}
+            disabled={zoom >= MAX_ZOOM}
+            title={L('Acercar', 'Zoom in')}
+            aria-label={L('Acercar', 'Zoom in')}
+            style={{ width: 26, height: 26, display: 'grid', placeItems: 'center', fontSize: 14, opacity: zoom >= MAX_ZOOM ? 0.35 : 1 }}
+          >
+            +
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className="hv"
+          onClick={fitAll}
+          title={L('Ajustar todo el diagrama en pantalla', 'Fit entire diagram to view')}
+          style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12 }}
+        >
+          {L('Ajustar', 'Fit')}
+        </button>
+
         <button
           type="button"
           className="hv"
@@ -201,6 +298,7 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
         >
           {L('Hoy', 'Today')}
         </button>
+
         <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 11, color: 'var(--muted)' }}>
           {['planning', 'in_progress', 'testing', 'done'].map((st) => (
             <span key={st} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -211,19 +309,19 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
         </span>
       </div>
 
-      {/* Contenedor desplazable horizontalmente */}
-      <div ref={scrollRef} style={{ overflowX: 'auto', overscrollBehaviorY: 'auto' }}>
-        <div style={{ minWidth: LEFT_W + timelineW }}>
+      {/* Contenedor desplazable horizontalmente (soporta Ctrl/Cmd + rueda para zoom) */}
+      <div ref={scrollRef} onWheel={handleWheel} style={{ overflowX: 'auto', overscrollBehaviorY: 'auto' }}>
+        <div style={{ minWidth: leftW + timelineW }}>
           {/* Cabecera fija de fechas */}
           <div style={{ display: 'flex', borderBottom: '1px solid var(--line)', background: 'var(--card)', position: 'sticky', top: 0, zIndex: 4 }}>
             <div
               className="mono"
               style={{
-                width: LEFT_W,
+                width: leftW,
                 flex: 'none',
-                padding: '8px 14px',
+                padding: `0 ${Math.max(8, Math.round(14 * zoom))}px`,
                 borderRight: '1px solid var(--line)',
-                fontSize: 10.5,
+                fontSize: Math.max(9, Math.round(10.5 * zoom * 10) / 10),
                 letterSpacing: '.05em',
                 textTransform: 'uppercase',
                 color: 'var(--muted)',
@@ -239,7 +337,7 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
             </div>
             <div style={{ position: 'relative', width: timelineW, flex: 'none' }}>
               {months.length > 0 && (
-                <div style={{ position: 'relative', height: 22, borderBottom: '1px solid var(--line)' }}>
+                <div style={{ position: 'relative', height: headerMonthH, borderBottom: '1px solid var(--line)' }}>
                   {months.map((m) => (
                     <span
                       key={m.key}
@@ -248,9 +346,9 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
                         position: 'absolute',
                         left: m.x,
                         width: m.days * pxPerDay,
-                        height: 22,
+                        height: headerMonthH,
                         padding: '0 6px',
-                        fontSize: 10,
+                        fontSize: Math.max(8.5, Math.round(10 * zoom * 10) / 10),
                         textTransform: 'capitalize',
                         color: 'var(--muted)',
                         display: 'flex',
@@ -263,27 +361,27 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
                   ))}
                 </div>
               )}
-              <div style={{ position: 'relative', height: 24 }}>
+              <div style={{ position: 'relative', height: headerTickH }}>
                 {ticks.map((tk) => (
                   <span
                     key={tk.ms}
-                    className="mono"
+                    className="mono trunc"
                     style={{
                       position: 'absolute',
                       left: tk.x,
                       width: tk.w,
-                      height: 24,
-                      fontSize: 10,
+                      height: headerTickH,
+                      fontSize: Math.max(8.5, Math.round(10 * zoom * 10) / 10),
                       color: tk.isWeekend ? 'var(--subtle)' : 'var(--muted)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: scale === 'day' ? 'center' : 'flex-start',
-                      paddingLeft: scale === 'day' ? 0 : 6,
+                      paddingLeft: scale === 'day' ? 0 : 4,
                       borderRight: '1px solid var(--line)',
                       background: tk.isWeekend ? 'rgba(255,255,255,.02)' : 'transparent',
                     }}
                   >
-                    {tk.label}
+                    {tk.w >= 16 ? tk.label : ''}
                   </span>
                 ))}
               </div>
@@ -292,8 +390,8 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
 
           {/* Cuerpo del Gantt */}
           <div style={{ display: 'flex', position: 'relative' }}>
-            {/* Columna izquierda sticky con tareas */}
-            <div style={{ width: LEFT_W, flex: 'none', position: 'sticky', left: 0, zIndex: 3, background: 'var(--card)', borderRight: '1px solid var(--line)' }}>
+            {/* Columna izquierda sticky con tareas (autoajustada al zoom) */}
+            <div style={{ width: leftW, flex: 'none', position: 'sticky', left: 0, zIndex: 3, background: 'var(--card)', borderRight: '1px solid var(--line)' }}>
               {items.map(({ t }, idx) => {
                 const isSel = selectedArgId === t.id || (selecting && selected.has(t.id))
                 return (
@@ -302,13 +400,14 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
                     type="button"
                     className="hv"
                     onClick={() => onOpen(t)}
+                    title={t.title}
                     style={{
                       width: '100%',
-                      height: ROW_H,
-                      padding: '0 12px',
+                      height: rowH,
+                      padding: `0 ${Math.max(7, Math.round(12 * zoom))}px`,
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 8,
+                      gap: Math.max(5, Math.round(8 * zoom)),
                       textAlign: 'left',
                       borderBottom: idx === items.length - 1 ? 0 : '1px solid var(--line)',
                       background: isSel ? 'var(--acc-soft)' : 'transparent',
@@ -323,12 +422,14 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
                         style={{ accentColor: 'var(--acc)', pointerEvents: 'none', flex: 'none' }}
                       />
                     )}
-                    <ProjectIcon project={t.p} size={18} />
+                    <ProjectIcon project={t.p} size={iconSize} />
                     <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-                      <span className="trunc" style={{ fontSize: 12, fontWeight: 500 }}>{t.title}</span>
-                      <span className="mono trunc" style={{ fontSize: 10, color: 'var(--muted)' }}>
-                        {t.ref}{t.estimated_hours != null ? ` · ${t.estimated_hours} h` : ''}{t.agent ? ` · ${t.agent}` : ''}
-                      </span>
+                      <span className="trunc" style={{ fontSize: titleFont, fontWeight: 500, lineHeight: 1.25 }}>{t.title}</span>
+                      {showMeta && (
+                        <span className="mono trunc" style={{ fontSize: metaFont, color: 'var(--muted)', lineHeight: 1.2 }}>
+                          {t.ref}{t.estimated_hours != null ? ` · ${t.estimated_hours} h` : ''}{t.agent ? ` · ${t.agent}` : ''}
+                        </span>
+                      )}
                     </span>
                   </button>
                 )
@@ -336,7 +437,7 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
             </div>
 
             {/* Área de barras y líneas */}
-            <div style={{ position: 'relative', width: timelineW, height: items.length * ROW_H, flex: 'none' }}>
+            <div style={{ position: 'relative', width: timelineW, height: items.length * rowH, flex: 'none' }}>
               {/* Rejilla de columnas */}
               {ticks.map((tk) => (
                 <div
@@ -363,8 +464,8 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
                     position: 'absolute',
                     left: 0,
                     right: 0,
-                    top: idx * ROW_H,
-                    height: ROW_H,
+                    top: idx * rowH,
+                    height: rowH,
                     borderBottom: idx === items.length - 1 ? 0 : '1px solid var(--line)',
                     pointerEvents: 'none',
                   }}
@@ -393,7 +494,7 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
               {depLines.length > 0 && (
                 <svg
                   width={timelineW}
-                  height={items.length * ROW_H}
+                  height={items.length * rowH}
                   style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}
                   aria-hidden="true"
                 >
@@ -411,34 +512,36 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
                 </svg>
               )}
 
-              {/* Barras de cada tarea */}
+              {/* Barras animadas en cascada con estiramiento y rebote horizontal */}
               {items.map(({ t, start, end }, idx) => {
                 const st = STATUS[t.status] ?? STATUS.pending
                 const left = ((start - minMs) / DAY_MS) * pxPerDay
-                const width = Math.max(24, ((end - start) / DAY_MS) * pxPerDay)
+                const width = Math.max(18, ((end - start) / DAY_MS) * pxPerDay)
                 const tip = `${t.title}\n${statusLabel(t.status, lang)} · ${fmtShortDate(start, lang)} → ${fmtShortDate(end - DAY_MS, lang)}${t.estimated_hours != null ? ` · ${t.estimated_hours} h` : ''}${t.agent ? ` · ${t.agent}` : ''}`
                 return (
                   <button
-                    key={t.id}
+                    key={`${animKey}-${t.id}`}
                     type="button"
+                    className="gantt-bar"
                     title={tip}
                     onClick={() => onOpen(t)}
                     style={{
                       position: 'absolute',
-                      top: idx * ROW_H + 8,
+                      top: idx * rowH + barPadV,
                       left,
                       width,
-                      height: ROW_H - 16,
-                      borderRadius: 6,
+                      height: barH,
+                      borderRadius: Math.max(4, Math.round(6 * zoom)),
                       background: tint(st.color, 0.2),
                       border: `1px solid ${tint(st.color, 0.55)}`,
                       overflow: 'hidden',
                       display: 'flex',
                       alignItems: 'center',
-                      padding: '0 7px',
+                      padding: `0 ${Math.max(4, Math.round(7 * zoom))}px`,
                       gap: 6,
                       zIndex: 2,
                       cursor: 'pointer',
+                      animationDelay: `${Math.min(idx, 35) * 45}ms`,
                     }}
                   >
                     <span
@@ -450,19 +553,21 @@ export default function TaskGantt({ tasks, arg, selecting, selected, onOpen }) {
                         pointerEvents: 'none',
                       }}
                     />
-                    <span
-                      className="trunc"
-                      style={{
-                        position: 'relative',
-                        fontSize: 11,
-                        fontWeight: 500,
-                        color: 'var(--fg)',
-                      }}
-                    >
-                      {width >= 90 ? t.title : t.ref}
-                    </span>
-                    {width >= 140 && t.pct > 0 && (
-                      <span className="mono" style={{ position: 'relative', marginLeft: 'auto', fontSize: 10, color: 'var(--muted)', flex: 'none' }}>
+                    {width >= 32 && (
+                      <span
+                        className="trunc"
+                        style={{
+                          position: 'relative',
+                          fontSize: barFont,
+                          fontWeight: 500,
+                          color: 'var(--fg)',
+                        }}
+                      >
+                        {width >= 84 ? t.title : t.ref}
+                      </span>
+                    )}
+                    {width >= 130 && t.pct > 0 && (
+                      <span className="mono" style={{ position: 'relative', marginLeft: 'auto', fontSize: Math.max(8.5, barFont - 1), color: 'var(--muted)', flex: 'none' }}>
                         {t.pct}%
                       </span>
                     )}
