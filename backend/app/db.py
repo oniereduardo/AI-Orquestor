@@ -1,9 +1,10 @@
 """Persistencia SQLite (stdlib) con WAL. Una conexión por petición."""
 import json
 import sqlite3
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Any, Iterator
+from typing import Any
 
 from .config import DB_PATH, PROJECTS_DIR
 
@@ -112,7 +113,7 @@ def connect() -> sqlite3.Connection:
 
 
 @contextmanager
-def get_conn() -> Iterator[sqlite3.Connection]:
+def get_conn() -> Generator[sqlite3.Connection, None, None]:
     conn = connect()
     try:
         yield conn
@@ -200,7 +201,7 @@ def row(r: sqlite3.Row | None) -> dict[str, Any] | None:
 
 
 def rows(rs) -> list[dict[str, Any]]:
-    return [row(r) for r in rs]
+    return [d for r in rs if (d := row(r)) is not None]
 
 
 def seed_projects() -> None:
