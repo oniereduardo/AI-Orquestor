@@ -5,22 +5,22 @@ from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .. import settings
 from ..db import get_conn, now, row, rows
 from ..events import publish
+from ..services import agent_profiles
 
 router = APIRouter(prefix="/api", tags=["agents"])
 
 USER = "Usuario"
 
-# Dónde queda instalada la entrega automática de cada tipo (se busca «inbox» y «--hook» en el archivo).
-DELIVERY_FILES = {
-    "claude-hook": ["~/.claude/settings.json"],
-    "antigravity-hook": ["~/.gemini/config/hooks.json"],
-    "opencode-plugin": ["~/.config/opencode/plugins/orch-inbox.js", "~/.config/opencode/plugins/orch-inbox.ts"],
-}
+def _delivery_files() -> dict[str, list[str]]:
+    return agent_profiles.delivery_files_map()
+
+
+DELIVERY_FILES = _delivery_files()
 
 
 def configured() -> list[dict]:
@@ -48,7 +48,7 @@ def touch(agent: str, project_id: Optional[str] = None) -> None:
 def _auto_delivery(name: str) -> bool:
     """True si el agente recibe los mensajes solo, sin ejecutar `orch inbox` (hook o plugin instalado)."""
     cfg = next((a for a in configured() if a["name"] == name), None)
-    paths = [os.path.expanduser(p) for p in DELIVERY_FILES.get((cfg or {}).get("delivery", ""), [])]
+    paths = [os.path.expanduser(p) for p in _delivery_files().get((cfg or {}).get("delivery", ""), [])]
     for p in paths:
         try:
             with open(p, encoding="utf-8") as fh:
@@ -129,18 +129,79 @@ class AgentConfig(BaseModel):
     name: str = Field(..., min_length=1, max_length=60)
     role: str = Field("", max_length=120)
     color: str = Field("#8B93A1", pattern=r"^#[0-9A-Fa-f]{6}$")
-    delivery: Literal["claude-hook", "antigravity-hook", "opencode-plugin", "manual", "none"] = "manual"
+    delivery: str = "manual"
+
+    @field_validator("delivery")
+    @classmethod
+    def check_delivery(cls, v: str) -> str:
+        if v not in agent_profiles.valid_delivery_types():
+            raise ValueError(f"Tipo de entrega no reconocido: {v}")
+        return v
 
 
 class AgentConfigPatch(BaseModel):
     role: Optional[str] = Field(None, max_length=120)
     color: Optional[str] = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")
-    delivery: Optional[Literal["claude-hook", "antigravity-hook", "opencode-plugin", "manual", "none"]] = None
+    delivery: Optional[str] = None
+
+    @field_validator("delivery")
+    @classmethod
+    def check_delivery(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in agent_profiles.valid_delivery_types():
+            raise ValueError(f"Tipo de entrega no reconocido: {v}")
+        return v
+
+
+class AgentProfileIn(BaseModel):
+    id: str = Field(..., min_length=2, max_length=40)
+    name: str = Field(..., min_length=1, max_length=60)
+    role: str = Field("", max_length=120)
+    color: str = Field("#8B93A1", pattern=r"^#[0-9A-Fa-f]{6}$")
+    hook_file: Optional[str] = None
+    hook_strategy: Literal["claude-json", "antigravity-json", "cursor-json", "opencode-plugin", "shell-hook", "none"] = "shell-hook"
+    hook_flag: str = "=plain"
+    instructions_file: Optional[str] = None
+    detect_files: list[str] = Field(default_factory=list)
+
+
+@router.get("/agents/profiles")
+def list_agent_profiles():
+    return {
+        "profiles": list(agent_profiles.all_profiles().values()),
+        "strategies": list(agent_profiles.VALID_STRATEGIES),
+    }
+
+
+@router.post("/agents/profiles", status_code=201)
+def create_agent_profile(body: AgentProfileIn):
+    try:
+        prof = agent_profiles.save_profile(body.model_dump())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    publish("agent.updated", {"profile": prof["id"]})
+    return prof
+
+
+@router.delete("/agents/profiles/{profile_id}")
+def delete_agent_profile(profile_id: str):
+    try:
+        removed = agent_profiles.delete_profile(profile_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not removed:
+        raise HTTPException(404, f"Perfil «{profile_id}» no encontrado")
+    publish("agent.updated", {"profile": profile_id, "removed": True})
+    return {"removed": profile_id}
 
 
 @router.get("/agents/config")
 def get_agents_config():
-    return {"agents": configured(), "delivery_types": list(settings.DELIVERY_TYPES), "delivery_files": DELIVERY_FILES}
+    return {
+        "agents": configured(),
+        "delivery_types": list(agent_profiles.valid_delivery_types()),
+        "delivery_files": _delivery_files(),
+        "profiles": list(agent_profiles.all_profiles().values()),
+    }
 
 
 @router.post("/agents/config", status_code=201)

@@ -21,17 +21,27 @@ export const AGENT_PRESETS = [
   { id: 'claude', name: 'Claude Code', role: 'Planifica, implementa y revisa código', roleEn: 'Plans, implements, and reviews code', color: '#D97757', autoDelivery: 'claude-hook', file: '~/.claude/settings.json' },
   { id: 'antigravity', name: 'Antigravity', role: 'Construye interfaces y cierra QA', roleEn: 'Builds interfaces and closes QA', color: '#4C8DFF', autoDelivery: 'antigravity-hook', file: '~/.gemini/config/hooks.json' },
   { id: 'opencode', name: 'OpenCode', role: 'Tareas de terminal y scripts', roleEn: 'Terminal tasks and scripts', color: '#2FB67C', autoDelivery: 'opencode-plugin', file: '~/.config/opencode/plugins/orch-inbox.js' },
-  { id: 'cursor', name: 'Cursor', role: 'Edición asistida en el editor', roleEn: 'Assisted editing in the IDE', color: '#7C7CF0', autoDelivery: null, file: null },
-  { id: 'codex', name: 'Codex', role: 'Refactors y pruebas', roleEn: 'Refactors and tests', color: '#4CB8C4', autoDelivery: null, file: null },
-  { id: 'gemini', name: 'Gemini CLI', role: 'Investigación y documentación', roleEn: 'Research and documentation', color: '#D29922', autoDelivery: null, file: null },
+  { id: 'cursor', name: 'Cursor', role: 'Edición asistida en el editor', roleEn: 'Assisted editing in the IDE', color: '#7C7CF0', autoDelivery: 'cursor-hook', file: '~/.cursor/hooks.json' },
+  { id: 'codex', name: 'Codex CLI', role: 'Refactors y pruebas', roleEn: 'Refactors and tests', color: '#10A37F', autoDelivery: 'codex-hook', file: '~/.codex/hooks/orch-inbox.sh' },
+  { id: 'gemini', name: 'Gemini CLI', role: 'Investigación y documentación', roleEn: 'Research and documentation', color: '#4285F4', autoDelivery: 'gemini-hook', file: '~/.gemini/settings.json' },
+  { id: 'windsurf', name: 'Windsurf', role: 'Desarrollo guiado y refactor', roleEn: 'Guided development and refactoring', color: '#09B6A2', autoDelivery: 'windsurf-hook', file: '~/.codeium/windsurf/hooks.json' },
+  { id: 'copilot', name: 'GitHub Copilot', role: 'Asistencia en código y revisiones', roleEn: 'Code assistance and reviews', color: '#8B93A1', autoDelivery: 'copilot-hook', file: '~/.copilot/hooks/orch-inbox.sh' },
 ]
 
-export const AUTO_DELIVERY_TYPES = new Set(['claude-hook', 'antigravity-hook', 'opencode-plugin'])
+export const AUTO_DELIVERY_TYPES = new Set([
+  'claude-hook', 'antigravity-hook', 'opencode-plugin',
+  'codex-hook', 'gemini-hook', 'cursor-hook', 'windsurf-hook', 'copilot-hook',
+])
 
 export const DELIVERY_FILE_LABEL = {
   'claude-hook': '~/.claude/settings.json',
   'antigravity-hook': '~/.gemini/config/hooks.json',
   'opencode-plugin': '~/.config/opencode/plugins/orch-inbox.js',
+  'codex-hook': '~/.codex/hooks/orch-inbox.sh',
+  'gemini-hook': '~/.gemini/settings.json',
+  'cursor-hook': '~/.cursor/hooks.json',
+  'windsurf-hook': '~/.codeium/windsurf/hooks.json',
+  'copilot-hook': '~/.copilot/hooks/orch-inbox.sh',
 }
 
 /** Archivo global de instrucciones de cada tipo de agente (bloque «Indicaciones del orquestador»). */
@@ -39,11 +49,17 @@ export const INSTRUCTIONS_FILE_LABEL = {
   'claude-hook': '~/.claude/CLAUDE.md',
   'antigravity-hook': '~/.gemini/GEMINI.md',
   'opencode-plugin': '~/.config/opencode/AGENTS.md',
+  'codex-hook': '~/.codex/AGENTS.md',
+  'gemini-hook': '~/.gemini/GEMINI.md',
+  'cursor-hook': '~/.cursor/rules/spec2ship.mdc',
+  'windsurf-hook': '~/.codeium/windsurf/memories/global_rules.md',
+  'copilot-hook': '~/.copilot/copilot-instructions.md',
 }
 
 export function deliveryMeta(delivery, installed, lang = 'es') {
   const en = lang === 'en'
-  if (AUTO_DELIVERY_TYPES.has(delivery)) {
+  const isCustomAuto = delivery && delivery !== 'manual' && delivery !== 'none'
+  if (AUTO_DELIVERY_TYPES.has(delivery) || isCustomAuto) {
     return installed === false
       ? { label: en ? 'Automatic · not installed' : 'Automático · sin instalar', short: en ? 'Automatic' : 'Automático', color: '#D29922', bg: 'rgba(210,153,34,.14)', isAuto: true }
       : { label: en ? 'Automatic' : 'Automático', short: en ? 'Automatic' : 'Automático', color: '#2FB67C', bg: 'rgba(47,182,124,.14)', isAuto: true }

@@ -360,8 +360,8 @@ export function AgentModal({
                     "Delivered automatically: we add a small hook to its config.",
                   )
                 : L(
-                    "Disponible solo para Claude Code, Antigravity y OpenCode",
-                    "Available only for Claude Code, Antigravity, and OpenCode",
+                    "Disponible para agentes con perfil compatible o personalizado",
+                    "Available for agents with a supported or custom profile",
                   ),
               disabled: !autoType,
             },

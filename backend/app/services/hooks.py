@@ -14,6 +14,7 @@ import shutil
 from pathlib import Path
 
 from ..config import ORCH_ROOT
+from . import agent_profiles
 
 MARK = "inbox --hook"
 
@@ -31,9 +32,10 @@ def _home(rel: str) -> Path:
 
 
 def target(delivery: str) -> Path | None:
-    return {"claude-hook": _home("~/.claude/settings.json"),
-            "antigravity-hook": _home("~/.gemini/config/hooks.json"),
-            "opencode-plugin": _home("~/.config/opencode/plugins/orch-inbox.js")}.get(delivery)
+    prof = agent_profiles.get_profile(delivery)
+    if not prof or not prof.get("hook_file") or prof.get("hook_strategy") == "none":
+        return None
+    return _home(prof["hook_file"])
 
 
 def _cmd(agent: str, flag: str = "") -> str:
@@ -157,18 +159,29 @@ export default OrchInboxPlugin;
 '''
 
 
+def _shell_hook(agent: str, flag: str = "=plain") -> str:
+    return (
+        "#!/usr/bin/env sh\n"
+        f"# Instalado por Spec2Ship AI Assistant: entrega automática del buzón para {agent}.\n"
+        f"{_cmd(agent, flag)}\n"
+    )
+
+
 def _render(delivery: str, agent: str, install: bool) -> str | None:
     """Contenido nuevo del archivo (None = borrar el archivo)."""
+    prof = agent_profiles.get_profile(delivery)
     p = target(delivery)
-    if p is None:
+    if p is None or prof is None:
         raise ValueError(f"El tipo de entrega «{delivery}» no se instala automáticamente")
-    if delivery == "claude-hook":
+    strategy = prof.get("hook_strategy", "none")
+    flag = prof.get("hook_flag", "")
+    if strategy == "claude-json":
         cfg = _read_json(p)
         hooks = cfg.setdefault("hooks", {})
         for ev in ("SessionStart", "UserPromptSubmit"):
             groups = [g for g in hooks.get(ev, []) if not any(MARK in h.get("command", "") for h in g.get("hooks", []))]
             if install:
-                groups.append({"hooks": [{"type": "command", "command": _cmd(agent), "timeout": 5}]})
+                groups.append({"hooks": [{"type": "command", "command": _cmd(agent, flag), "timeout": 5}]})
             if groups:
                 hooks[ev] = groups
             else:
@@ -176,15 +189,29 @@ def _render(delivery: str, agent: str, install: bool) -> str | None:
         if not hooks:
             cfg.pop("hooks", None)
         return json.dumps(cfg, indent=2, ensure_ascii=False) + "\n"
-    if delivery == "antigravity-hook":
+    if strategy == "antigravity-json":
         cfg = _read_json(p)
         cfg.pop("ai-orchestrator-inbox", None)
         if install:
-            entry = [{"type": "command", "command": _cmd(agent, "=antigravity"), "timeout": 5}]
+            entry = [{"type": "command", "command": _cmd(agent, flag or "=antigravity"), "timeout": 5}]
             cfg["ai-orchestrator-inbox"] = {"SessionStart": entry, "PreInvocation": entry}
         return json.dumps(cfg, indent=2, ensure_ascii=False) + "\n"
-    if delivery == "opencode-plugin":
+    if strategy == "cursor-json":
+        cfg = _read_json(p)
+        cfg.setdefault("version", 1)
+        hooks = cfg.setdefault("hooks", {})
+        ev_list = [h for h in hooks.get("beforeSubmitPrompt", []) if MARK not in str(h.get("command", ""))]
+        if install:
+            ev_list.append({"command": _cmd(agent, flag or "=plain")})
+        if ev_list:
+            hooks["beforeSubmitPrompt"] = ev_list
+        else:
+            hooks.pop("beforeSubmitPrompt", None)
+        return json.dumps(cfg, indent=2, ensure_ascii=False) + "\n"
+    if strategy == "opencode-plugin":
         return opencode_plugin(agent) if install else None
+    if strategy == "shell-hook":
+        return _shell_hook(agent, flag or "=plain") if install else None
     raise ValueError(f"El tipo de entrega «{delivery}» no se instala automáticamente")
 
 
@@ -207,6 +234,9 @@ def apply(delivery: str, agent: str, install: bool = True) -> dict:
             shutil.move(str(p), str(p.with_name(p.name + ".orch-bak")))
         else:
             _write(p, out["content"])
+            prof = agent_profiles.get_profile(delivery)
+            if prof and prof.get("hook_strategy") == "shell-hook" and not _is_windows():
+                os.chmod(p, 0o755)
     out.pop("content", None)
     out.pop("old_content", None)
     return out

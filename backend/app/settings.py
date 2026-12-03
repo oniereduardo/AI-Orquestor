@@ -47,7 +47,11 @@ DEFAULTS: dict[str, Any] = {
     "agents": [],
 }
 
-DELIVERY_TYPES = ("claude-hook", "antigravity-hook", "opencode-plugin", "manual", "none")
+DELIVERY_TYPES = (
+    "claude-hook", "antigravity-hook", "opencode-plugin",
+    "codex-hook", "gemini-hook", "cursor-hook", "windsurf-hook", "copilot-hook",
+    "manual", "none",
+)
 
 def _migrate(cfg: dict, existed: bool) -> bool:
     """Completa configuraciones de versiones anteriores con las claves nuevas. Devuelve True si cambió algo."""

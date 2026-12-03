@@ -668,12 +668,12 @@ describe('English UI coverage across all views and components', () => {
     )
     assert.match(hookEn, /Remove automatic delivery/)
 
-    // 2. Disponible solo para Claude Code, Antigravity y OpenCode
-    const cursorPreset = mods.shared.AGENT_PRESETS.find((p) => p.id === 'cursor')
+    // 2. Disponible para agentes con perfil compatible o personalizado (custom preset)
+    const customPreset = { id: 'custom', name: 'CustomBot', role: '', color: '#8B93A1', autoDelivery: null }
     const agentModalEs = extractVisibleAndAccessibleStrings(
       renderWithProviders(
         React.createElement(mods.agentModals.AgentModal, {
-          preset: cursorPreset,
+          preset: customPreset,
           existingNames: [],
           onClose: noop,
           onSaved: noop,
@@ -682,12 +682,12 @@ describe('English UI coverage across all views and components', () => {
         { language: 'es' },
       ),
     )
-    assert.match(agentModalEs, /Disponible solo para Claude Code, Antigravity y OpenCode/)
+    assert.match(agentModalEs, /Disponible para agentes con perfil compatible o personalizado/)
 
     const agentModalEn = extractVisibleAndAccessibleStrings(
       renderWithProviders(
         React.createElement(mods.agentModals.AgentModal, {
-          preset: cursorPreset,
+          preset: customPreset,
           existingNames: [],
           onClose: noop,
           onSaved: noop,
@@ -696,7 +696,7 @@ describe('English UI coverage across all views and components', () => {
         { language: 'en' },
       ),
     )
-    assert.match(agentModalEn, /Available only for Claude Code, Antigravity, and OpenCode/)
+    assert.match(agentModalEn, /Available for agents with a supported or custom profile/)
 
     // 3. Se hace una copia automática al día y se guardan las 14 últimas
     const backupEs = extractVisibleAndAccessibleStrings(
