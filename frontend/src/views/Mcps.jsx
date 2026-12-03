@@ -64,7 +64,6 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
   const servers = data?.servers ?? []
   const count = (k) => (k === 'templates' ? tpl?.templates?.length ?? 0 : servers.filter((s) => k === 'all' || kindOf(s) === k).length)
   const rows = servers.filter((s) => kind === 'all' || kindOf(s) === kind)
-  const activeN = servers.filter((s) => s.status === 'active').length
   const inp = (id) => inputs[id] ?? {}
   const setInp = (id, patch) => setInputs((x) => ({ ...x, [id]: { ...inp(id), ...patch } }))
 
@@ -113,7 +112,7 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
             { id: 'templates', label: L('Plantillas de módulo', 'Module templates'), count: count('templates') },
           ]}
         />
-        <span className="mono" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)' }}>● {activeN} {L('activos', 'active')} · ○ {servers.length - activeN} {L('inactivos', 'inactive')}</span>
+        <span style={{ marginLeft: 'auto' }} />
         <button type="button" className="hv" onClick={() => setImportOpen(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
           <Icon name="plug" size={13} stroke={2} />{L('Importar desde agente', 'Import from agent')}
         </button>
