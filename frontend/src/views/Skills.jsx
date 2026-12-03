@@ -13,7 +13,6 @@ const CATS = [
   ['project', 'Proyecto', 'Project', 'project'],
   ['system', 'Sistema', 'System', 'system'],
 ]
-const catOf = (s) => (s.source === 'global' ? 'global' : s.source === 'project' ? s.project_id : s.source.replace('system:', '').replace('-home', ''))
 
 export default function Skills({ arg, go, setCrumb }) {
   const { en, L } = useT()
@@ -49,7 +48,6 @@ export default function Skills({ arg, go, setCrumb }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ width: 28, height: 28, borderRadius: 7, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--acc)', flex: 'none' }}><Icon name="sparkOne" size={15} stroke={2} /></span>
               <span className="trunc" style={{ fontWeight: 600, fontSize: 13.5, flex: 1 }} title={humanSkillName(s.name)}>{humanSkillName(s.name)}</span>
-              <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{catOf(s)}</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>trigger</span>
