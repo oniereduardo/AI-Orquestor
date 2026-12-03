@@ -5,7 +5,7 @@ import { useConfirm } from '../components/Confirm'
 import { useT } from '../lib/i18n'
 import Icon, { PlayIcon } from '../components/Icons'
 import { Btn, GlassTabs } from '../components/Form'
-import { ErrorLine, ResultConsole } from '../components/Shared'
+import { ErrorLine, IntegrationLogo, ResultConsole } from '../components/Shared'
 import McpForm from '../components/McpForm'
 import InfoNote from '../components/InfoNote'
 import { OpenApiForm, OpenApiPanel, sourceOf } from '../components/OpenApi'
@@ -145,11 +145,14 @@ export default function Mcps({ projects, configuredAgents = [], arg, setCrumb, g
               <div key={s.id} style={{ borderBottom: '1px solid var(--line)' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '12px 16px', alignItems: 'center' }}>
                   {isContract(s)
-                    ? <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '3px 8px', borderRadius: 5, width: 'fit-content', background: 'rgba(47,182,124,.12)', color: '#2FB67C', border: '1px solid rgba(47,182,124,.3)' }}>⇄ OpenAPI</span>
-                    : <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '3px 8px', borderRadius: 5, width: 'fit-content', background: script ? 'rgba(229,160,75,.12)' : 'rgba(124,124,240,.12)', color: script ? '#E5A04B' : '#A5A5F5', border: `1px solid ${script ? 'rgba(229,160,75,.3)' : 'rgba(124,124,240,.3)'}` }}>{script ? '⌘ Script' : `◆ MCP ${s.type}`}</span>}
-                  <button onClick={() => setOpen(open === s.id ? null : s.id)} style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, textAlign: 'left' }} aria-expanded={open === s.id}>
-                    <span style={{ fontWeight: 600 }}>{s.name}</span>
-                    <span className="trunc" style={{ fontSize: 12, color: 'var(--muted)', maxWidth: '100%' }} title={s.description}>{s.description}</span>
+                    ? <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '3px 8px', borderRadius: 5, width: 'fit-content', background: 'rgba(47,182,124,.12)', color: '#2FB67C', border: '1px solid rgba(47,182,124,.3)' }}><IntegrationLogo item="openapi" size={13} fallback="⇄" />OpenAPI</span>
+                    : <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '3px 8px', borderRadius: 5, width: 'fit-content', background: script ? 'rgba(229,160,75,.12)' : 'rgba(124,124,240,.12)', color: script ? '#E5A04B' : '#A5A5F5', border: `1px solid ${script ? 'rgba(229,160,75,.3)' : 'rgba(124,124,240,.3)'}` }}>{script ? '⌘ Script' : <><IntegrationLogo item="mcp" size={13} fallback="◆" />{`MCP ${s.type}`}</>}</span>}
+                  <button onClick={() => setOpen(open === s.id ? null : s.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, textAlign: 'left' }} aria-expanded={open === s.id}>
+                    <IntegrationLogo item={s} size={26} />
+                    <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
+                      <span style={{ fontWeight: 600 }}>{s.name}</span>
+                      <span className="trunc" style={{ fontSize: 12, color: 'var(--muted)', maxWidth: '100%' }} title={s.description}>{s.description}</span>
+                    </span>
                   </button>
                   <span className="mono trunc" title={cmdLine} style={{ fontSize: 11.5, padding: '4px 8px', borderRadius: 5, background: 'var(--bg)', border: '1px solid var(--line)' }}>{commandOf(s)}</span>
                   <span style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>

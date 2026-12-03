@@ -110,6 +110,49 @@ function LivePill({ live, offline, t }) {
   )
 }
 
+function ThemeToggle({ btnRef, theme, onToggle, t, L }) {
+  const isLight = theme === 'light'
+  const [prevTheme, setPrevTheme] = useState(theme)
+  const [phase, setPhase] = useState('')
+
+  if (prevTheme !== theme) {
+    setPrevTheme(theme)
+    setPhase(theme === 'light' ? 'sunrise' : 'sunset')
+  }
+
+  useEffect(() => {
+    if (!phase) return undefined
+    const timer = setTimeout(() => setPhase(''), 880)
+    return () => clearTimeout(timer)
+  }, [phase])
+
+  return (
+    <button
+      ref={btnRef}
+      type="button"
+      className={`theme-btn ${isLight ? 'is-light' : 'is-dark'} ${phase ? `is-${phase}` : ''}`.trim()}
+      onClick={onToggle}
+      aria-pressed={isLight}
+      aria-label={t('Cambiar entre modo oscuro y claro')}
+      title={isLight ? L('Cambiar a tema oscuro', 'Switch to dark theme') : L('Cambiar a tema claro', 'Switch to light theme')}
+    >
+      <span className="theme-sky" aria-hidden="true" />
+      <span className="theme-horizon" aria-hidden="true" />
+      <span className="theme-stars" aria-hidden="true">
+        <i /><i />
+      </span>
+      <span className="theme-stage" aria-hidden="true">
+        <span className="theme-celestial theme-sun">
+          <Icon name="sun" size={16} stroke={2} />
+        </span>
+        <span className="theme-celestial theme-moon">
+          <Icon name="moon" size={15} stroke={2} />
+        </span>
+      </span>
+    </button>
+  )
+}
+
 function ViewFallback() {
   return (
     <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -402,11 +445,13 @@ export function Shell() {
               )
             })}
           </div>
-          <button ref={themeBtnRef} className="hv" onClick={(e) => changeTheme(theme === 'light' ? 'dark' : 'light', e)} aria-label={t('Cambiar entre modo oscuro y claro')} style={{ width: 32, height: 32, display: 'grid', placeItems: 'center', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)' }}>
-            <span key={theme} className="theme-icon-pop" style={{ display: 'inline-flex' }}>
-              <Icon name={theme === 'light' ? 'moon' : 'sun'} size={15} stroke={2} />
-            </span>
-          </button>
+          <ThemeToggle
+            btnRef={themeBtnRef}
+            theme={theme}
+            onToggle={(e) => changeTheme(theme === 'light' ? 'dark' : 'light', e)}
+            t={t}
+            L={L}
+          />
         </header>
         {connBanner.mounted && (
           <div className="banner-wrap" data-state={connBanner.state}>

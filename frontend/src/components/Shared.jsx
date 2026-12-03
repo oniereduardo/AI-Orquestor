@@ -87,6 +87,79 @@ export function AgentLogo({ name, size, radius, fallback }) {
   return <img src={src} alt="" width={size} height={size} draggable={false} onError={() => setBroken(true)} style={{ width: size, height: size, borderRadius: radius, objectFit: 'cover', display: 'block' }} />
 }
 
+// Logos de integraciones y conectores conocidos (public/integrations).
+const INTEGRATION_ICONS = [
+  [/gitlab/, 'gitlab.svg'],
+  [/github/, 'github.png'],
+  [/basecamp/, 'basecamp.png'],
+  [/jira/, 'jira.svg'],
+  [/figma/, 'figma.svg'],
+  [/wso2/, 'wso2.png'],
+  [/swagger/, 'swagger.svg'],
+  [/openapi/, 'openapi.svg'],
+  [/stitch/, 'stitch.png'],
+  [/banani/, 'banani.png'],
+  [/dart|flutter/, 'dart.svg'],
+  [/^mcp$|modelcontextprotocol/, 'mcp.svg'],
+]
+const INTEGRATION_DARK_INVERT = new Set(['github.png', 'mcp.svg'])
+const INTEGRATION_ROUNDED = new Set(['basecamp.png', 'stitch.png', 'banani.png'])
+
+export function integrationIconMeta(item) {
+  if (!item) return null
+  let file = null
+  if (typeof item === 'string') {
+    const n = item.toLowerCase().trim()
+    file = INTEGRATION_ICONS.find(([re]) => re.test(n))?.[1] ?? null
+  } else {
+    if (item.provider) {
+      const p = String(item.provider).toLowerCase()
+      file = INTEGRATION_ICONS.find(([re]) => re.test(p))?.[1] ?? null
+    }
+    if (!file && item.source?.kind === 'wso2') file = 'wso2.png'
+    if (!file) {
+      const hay = [item.id, item.name, item.command, ...(item.tags ?? [])].filter(Boolean).join(' ').toLowerCase()
+      file = INTEGRATION_ICONS.find(([re]) => re.test(hay))?.[1] ?? null
+    }
+    if (!file && item.type === 'openapi') file = 'openapi.svg'
+    if (!file && (item.type === 'stdio' || item.type === 'http')) file = 'mcp.svg'
+  }
+  if (!file) return null
+  return {
+    file,
+    src: `${import.meta.env.BASE_URL}integrations/${file}`,
+    darkInvert: INTEGRATION_DARK_INVERT.has(file),
+    rounded: INTEGRATION_ROUNDED.has(file),
+  }
+}
+
+/** Logo de integración/conector (sin contenedor externo; esquinas redondeadas solo en iconos de bloque completo). */
+export function IntegrationLogo({ item, size = 30, fallback = null }) {
+  const [broken, setBroken] = useState(false)
+  const meta = integrationIconMeta(item)
+  if (!meta || broken) return fallback
+  return (
+    <img
+      src={meta.src}
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      draggable={false}
+      onError={() => setBroken(true)}
+      className={meta.darkInvert ? 'lang-dark-invert' : undefined}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: meta.rounded ? Math.max(4, Math.round(size * 0.24)) : 0,
+        objectFit: 'contain',
+        display: 'block',
+        flex: 'none',
+      }}
+    />
+  )
+}
+
 export function initialsOf(name = '') {
   return name.trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || '?'
 }
@@ -277,10 +350,11 @@ export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, on
   const isSoon = item.status === 'soon'
 
   if (variant === 'card') {
+    const fallbackBadge = <span className="mono" style={{ width: 30, height: 30, borderRadius: 8, display: 'grid', placeItems: 'center', background: tint(b.color, 0.16), color: b.color, fontWeight: 700, fontSize: 12, flex: 'none' }}>{b.letter}</span>
     return (
       <div className="card" style={{ background: 'var(--bg)', border: `1px solid ${item.status === 'error' ? 'rgba(240,82,82,.45)' : item.configured ? 'rgba(47,182,124,.4)' : 'var(--line)'}`, borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 10, opacity: isSoon ? 0.68 : 1 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="mono" style={{ width: 32, height: 32, borderRadius: 8, display: 'grid', placeItems: 'center', background: tint(b.color, 0.16), color: b.color, fontWeight: 700, fontSize: 12, flex: 'none' }}>{b.letter}</span>
+          <IntegrationLogo item={item} size={30} fallback={fallbackBadge} />
           <span style={{ fontWeight: 600, fontSize: 14, flex: 1 }}>{item.name}</span>
           <IntegrationStatusPill status={item.status} />
         </div>
@@ -305,10 +379,11 @@ export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, on
     )
   }
 
+  const rowFallback = <span className="mono" style={{ width: 32, height: 32, borderRadius: 9, display: 'grid', placeItems: 'center', background: tint(b.color, 0.16), color: b.color, fontWeight: 700, fontSize: 12, flex: 'none' }}>{b.letter}</span>
   return (
     <div style={{ padding: '14px 18px', borderBottom: last ? 0 : '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8, opacity: isSoon ? 0.65 : 1 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span className="mono" style={{ width: 34, height: 34, borderRadius: 9, display: 'grid', placeItems: 'center', background: tint(b.color, 0.16), color: b.color, fontWeight: 700, fontSize: 12, flex: 'none' }}>{b.letter}</span>
+        <IntegrationLogo item={item} size={32} fallback={rowFallback} />
         <div style={{ flex: 1, minWidth: 200 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontWeight: 600, fontSize: 14 }}>{item.name}</span>
