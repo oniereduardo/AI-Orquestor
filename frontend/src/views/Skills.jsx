@@ -4,6 +4,7 @@ import { useData, useToast } from '../lib/live'
 import { useT } from '../lib/i18n'
 import Icon from '../components/Icons'
 import Markdown from '../components/Markdown'
+import ImportSkillsModal from '../components/ImportSkillsModal'
 import { useScrollLock } from '../lib/scroll'
 import { ErrorLine, humanSkillName } from '../components/Shared'
 
@@ -14,11 +15,12 @@ const CATS = [
   ['system', 'Sistema', 'System', 'system'],
 ]
 
-export default function Skills({ arg, go, setCrumb }) {
+export default function Skills({ projects = [], arg, go, setCrumb }) {
   const { en, L } = useT()
-  const { data, error } = useData('/api/skills', [])
+  const { data, error, reload } = useData('/api/skills', ['skill'])
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('all')
+  const [importOpen, setImportOpen] = useState(false)
   useEffect(() => { setCrumb(L('habilidades / catálogo', 'skills / catalog')) }, [setCrumb, en]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useMemo(() => {
@@ -39,6 +41,14 @@ export default function Skills({ arg, go, setCrumb }) {
           {CATS.map(([id, esL, enL]) => <button key={id} className={`pill ${cat === id ? 'on' : ''}`} onClick={() => setCat(id)} style={{ padding: '5px 11px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 12 }}>{en ? enL : esL}</button>)}
         </div>
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)' }}>{L(`${list.length} de ${data?.length ?? '–'}`, `${list.length} of ${data?.length ?? '–'}`)}</span>
+        <button
+          type="button"
+          className="btnp"
+          onClick={() => setImportOpen(true)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12.5 }}
+        >
+          <Icon name="plus" size={13} stroke={2.2} />{L('Importar habilidades', 'Import skills')}
+        </button>
       </div>
       {error && <ErrorLine text={error} />}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12 }}>
@@ -63,6 +73,7 @@ export default function Skills({ arg, go, setCrumb }) {
       </div>
       {data && !list.length && <div style={{ padding: 48, textAlign: 'center', color: 'var(--muted)', border: '1px dashed var(--line)', borderRadius: 10 }}>{L(`Ninguna skill coincide con “${q}”.`, `No skill matches “${q}”.`)}</div>}
       {arg && <SkillModal id={arg} onClose={() => go('skills')} />}
+      {importOpen && <ImportSkillsModal projects={projects} onClose={() => setImportOpen(false)} onImported={reload} />}
     </section>
   )
 }

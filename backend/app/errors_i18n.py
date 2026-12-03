@@ -30,6 +30,22 @@ EXACT = {
     "El artefacto no está en la papelera": "The artifact is not in the trash",
     "El agente indicado no está configurado": "The selected agent is not configured",
     "Selecciona al menos un servidor MCP para importar": "Select at least one MCP server to import",
+    "No se encontró SKILL.md en el origen indicado": "No SKILL.md file found in the selected source",
+    "Origen de importación no válido": "Invalid import source",
+    "Origen no encontrado": "Source not found",
+    "Selecciona al menos una habilidad para importar": "Select at least one skill to import",
+    "No se encontró ningún archivo SKILL.md en el paquete descargado": "No SKILL.md file found in the downloaded archive",
+    "Ejecutar un comando de importación exige confirmación explícita": "Running an import command requires explicit confirmation",
+    "Comando no permitido (evita operadores como ; | & $ > <)": "Command not allowed (avoid shell operators like ; | & $ > <)",
+    "No se pudo interpretar el comando": "Could not parse the command",
+    "Indica un comando válido": "Enter a valid command",
+    "El comando curl debe incluir una URL http:// o https://": "The curl command must include an http:// or https:// URL",
+    "Con git solo se admite «git clone <url>»": "Only “git clone <url>” is supported for git",
+    "Falta la URL del repositorio en git clone": "Repository URL is missing in git clone",
+    "No se encontró ningún archivo SKILL.md en el repositorio clonado": "No SKILL.md file found in the cloned repository",
+    "No se encontró npx instalado en el equipo": "npx was not found on this machine",
+    "El comando no generó ningún SKILL.md": "The command did not produce any SKILL.md",
+    "Solo se admiten comandos que empiecen por npx, curl o git clone": "Only commands starting with npx, curl, or git clone are supported",
     "El comando debe ser un único ejecutable (los argumentos van aparte)":
         "The command must be a single executable (arguments go separately)",
     "El comando debe ser un único ejecutable (los argumentos van aparte, sin ; | & $ …)":
@@ -237,6 +253,9 @@ TEMPLATES = [
     ("Indica una clave de proyecto Jira (project_key) para publicar", "Provide a Jira project key (project_key) to publish"),
     ("Notificación {} no existe", "Notification {0} does not exist"),
     ("Proyecto '{}' no tiene icono", "Project '{0}' has no icon"),
+    ("No se pudo descargar desde la URL: {}", "Could not download from URL: {0}"),
+    ("No se pudo clonar el repositorio: {}", "Could not clone repository: {0}"),
+    ("El comando no generó ningún SKILL.md ({})", "The command did not produce any SKILL.md ({0})"),
 ]
 
 _COMPILED = [(re.compile("^" + "(.+?)".join(re.escape(p) for p in es.split("{}")) + "$", re.S), en) for es, en in TEMPLATES]
