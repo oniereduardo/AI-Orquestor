@@ -194,8 +194,8 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
             <button key={n.id} className="nnode" onClick={() => setSel(n.id)} onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} aria-label={`${isProj ? L('Proyecto', 'Project') : L('Caso de uso', 'Use case')} ${n.label}`}
               style={{ position: 'absolute', left: at.x, top: at.y, transform: 'translate(-50%, -50%)', opacity: op, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               {isProj ? <>
-                <span className="ncore" style={{ width: 78, height: 78, borderRadius: '50%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${tint(p.color, 0.22)}, var(--card) 70%)`, border: `1.5px solid ${p.color}`, boxShadow: `0 0 0 ${hot ? 8 : 5}px ${tint(p.color, hot ? 0.28 : 0.12)}, 0 0 42px ${tint(p.color, hot ? 0.55 : 0.3)}`, color: p.color }}>
-                  <ProjectIcon project={p} size={42} />
+                <span className="ncore" style={{ width: 78, height: 78, borderRadius: '50%', overflow: 'hidden', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${tint(p.color, 0.22)}, var(--card) 70%)`, border: `1.5px solid ${p.color}`, boxShadow: `0 0 0 ${hot ? 8 : 5}px ${tint(p.color, hot ? 0.28 : 0.12)}, 0 0 42px ${tint(p.color, hot ? 0.55 : 0.3)}`, color: p.color }}>
+                  <ProjectIcon project={p} size={78} circle />
                 </span>
                 <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '3px 8px', borderRadius: 6, background: 'var(--card)', border: '1px solid var(--line)' }}>
                   <span style={{ fontWeight: 600, fontSize: 12.5, whiteSpace: 'nowrap' }}>{n.label}</span>

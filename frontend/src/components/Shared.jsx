@@ -186,12 +186,12 @@ export function initialsOf(name = '') {
 }
 
 /** Icono representativo de un proyecto (imagen detectada en el repo, Isotype para Spec2Ship, o círculo de color con iniciales). */
-export function ProjectIcon({ project, size = 22, iconUrl = null, variant = 'project' }) {
+export function ProjectIcon({ project, size = 22, iconUrl = null, variant = 'project', circle = false }) {
   const [broken, setBroken] = useState(false)
   const id = project?.id || ''
   const name = project?.name || project?.short || id || 'Proyecto'
   const color = project?.color || '#7C7CF0'
-  const radius = Math.max(5, Math.round(size * 0.26))
+  const radius = circle ? '50%' : Math.max(5, Math.round(size * 0.26))
   const isReport = variant === 'report'
   const hasImg = isReport ? Boolean(project?.has_report_icon || project?.has_icon) : Boolean(project?.has_icon)
   const rawVer = isReport ? (project?.report_icon_version ?? project?.icon_version) : project?.icon_version
@@ -211,12 +211,19 @@ export function ProjectIcon({ project, size = 22, iconUrl = null, variant = 'pro
         height={size}
         draggable={false}
         onError={() => setBroken(true)}
-        style={{ width: size, height: size, borderRadius: radius, objectFit: 'contain', display: 'block', flex: 'none' }}
+        style={{
+          width: circle ? '100%' : size,
+          height: circle ? '100%' : size,
+          borderRadius: radius,
+          objectFit: circle ? 'cover' : 'contain',
+          display: 'block',
+          flex: 'none',
+        }}
       />
     )
   }
   if (id === 'spec2ship') {
-    return <span title={name} style={{ display: 'inline-flex', flex: 'none' }}><Isotype size={size} /></span>
+    return <span title={name} style={{ display: 'inline-flex', width: circle ? '100%' : undefined, height: circle ? '100%' : undefined, alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Isotype size={size} /></span>
   }
   return (
     <span
@@ -224,16 +231,16 @@ export function ProjectIcon({ project, size = 22, iconUrl = null, variant = 'pro
       title={name}
       aria-label={name}
       style={{
-        width: size,
-        height: size,
+        width: circle ? '100%' : size,
+        height: circle ? '100%' : size,
         borderRadius: '50%',
         display: 'grid',
         placeItems: 'center',
         background: tint(color, 0.22),
-        border: `1px solid ${tint(color, 0.45)}`,
+        border: circle ? 'none' : `1px solid ${tint(color, 0.45)}`,
         color,
         fontWeight: 700,
-        fontSize: Math.max(9, Math.round(size * 0.4)),
+        fontSize: Math.max(9, Math.round(size * (circle ? 0.34 : 0.4))),
         lineHeight: 1,
         flex: 'none',
       }}
