@@ -1,7 +1,7 @@
 import json
 import re
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
@@ -30,7 +30,7 @@ def add_log(conn, *, project_id, task_id, message, kind="log", level="info", age
         " VALUES(?,?,?,?,?,?,?,?,?)",
         (project_id, task_id, kind, level, agent, message, json.dumps(data or {}, ensure_ascii=False),
          source, created_at or now()))
-    return row(conn.execute("SELECT * FROM task_logs WHERE id=?", (cur.lastrowid,)).fetchone())
+    return row(conn.execute("SELECT * FROM task_logs WHERE id=?", (cur.lastrowid,)).fetchone()) or {}
 
 
 def insert_task(conn, body: dict) -> dict:
@@ -375,7 +375,7 @@ def set_plan(task_id: int, body: PlanIn):
     from .actions import notify_if_closed
     with get_conn() as conn:
         t = get_task_or_404(conn, task_id)
-        changes = {"plan": body.plan, "review_state": "pending_review" if needs_review(t) else ""}
+        changes: dict[str, Any] = {"plan": body.plan, "review_state": "pending_review" if needs_review(t) else ""}
         if body.estimated_hours is not None:
             changes["estimated_hours"] = body.estimated_hours
         elif t.get("estimated_hours") is None:

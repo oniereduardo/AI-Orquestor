@@ -16,7 +16,7 @@ import { CountUp, Empty, ErrorLine } from '../components/Shared'
 
 export { Empty, ErrorLine }
 
-const LIST_COLS = '84px minmax(240px, 1fr) 120px 140px 90px 110px 100px'
+const LIST_COLS = '136px minmax(260px, 1fr) 156px 136px 86px 96px 96px'
 
 function decorate(t, byId) {
   const p = byId[t.project_id] ?? { short: t.project_id, color: '#8B93A1' }
@@ -290,27 +290,28 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
         </div>
       ) : (
         <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
-          <div style={{ minWidth: 900 }}>
-            <div className="mono" style={{ display: 'grid', gridTemplateColumns: listCols, gap: 12, padding: '9px 14px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)', alignItems: 'center' }}>
+          <div style={{ minWidth: 980 }}>
+            <div className="mono" style={{ display: 'grid', gridTemplateColumns: listCols, gap: 14, padding: '10px 16px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)', alignItems: 'center' }}>
               {selecting && <input type="checkbox" aria-label={L('Seleccionar todas', 'Select all')} checked={tasks.length > 0 && visibleSelectedIds.length === tasks.length} onChange={(e) => (e.target.checked ? selectAllVisible() : clearSelection())} style={{ accentColor: 'var(--acc)' }} />}
-              <span>ID</span><span>{L('Tarea', 'Task')}</span><span>{L('Proyecto', 'Project')}</span><span>{L('Fase', 'Phase')}</span><span>{L('Prioridad', 'Priority')}</span><span>{L('Subtareas', 'Subtasks')}</span><span>{L('Actualizada', 'Updated')}</span>
+              <span>ID</span><span>{L('Tarea', 'Task')}</span><span>{L('Proyecto', 'Project')}</span><span>{L('Fase', 'Phase')}</span><span>{L('Prioridad', 'Priority')}</span><span>{L('Subtareas', 'Subtasks')}</span><span style={{ textAlign: 'right' }}>{L('Actualizada', 'Updated')}</span>
             </div>
             {!data && <div style={{ padding: 12 }}>{Array.from({ length: 8 }).map((_, i) => <div key={i} className="skel" style={{ height: 30, marginBottom: 6 }} />)}</div>}
             {listRows.map((t) => {
               const isChecked = selected.has(t.id)
               return (
-                <button key={t.id} className={`hv ${flashing(t)} ${parseInt(arg, 10) === t.id || isChecked ? 'is-selected' : ''}`} aria-current={parseInt(arg, 10) === t.id || undefined} onClick={() => open(t)} style={{ width: '100%', display: 'grid', gridTemplateColumns: listCols, gap: 12, padding: '10px 14px', textAlign: 'left', alignItems: 'center', borderBottom: '1px solid var(--line)' }}>
+                <button key={t.id} className={`hv ${flashing(t)} ${parseInt(arg, 10) === t.id || isChecked ? 'is-selected' : ''}`} aria-current={parseInt(arg, 10) === t.id || undefined} onClick={() => open(t)} style={{ width: '100%', display: 'grid', gridTemplateColumns: listCols, gap: 14, padding: '11px 16px', textAlign: 'left', alignItems: 'center', borderBottom: '1px solid var(--line)' }}>
                   {selecting && <input type="checkbox" checked={isChecked} onChange={() => {}} aria-label={L(`Seleccionar ${t.ref}`, `Select ${t.ref}`)} style={{ accentColor: 'var(--acc)', pointerEvents: 'none' }} />}
-                  <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{t.code ? <>{t.code} <span style={{ opacity: 0.65 }}>· #{t.id}</span></> : `#${t.id}`}</span>
-                  <span className="trunc" style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  <span className="mono trunc" style={{ fontSize: 11.5, color: 'var(--muted)', minWidth: 0 }}>{t.code ? <>{t.code} <span style={{ opacity: 0.65 }}>· #{t.id}</span></> : `#${t.id}`}</span>
+                  <span style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                     <span className="trunc">{t.title}</span>
+                    {t.estimated_hours != null && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)', flex: 'none' }}>{t.estimated_hours} h</span>}
                     {t.blocked_by?.length > 0 && <span className="mono" style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, color: '#F05252', border: '1px solid rgba(240,82,82,.35)', flex: 'none' }}>{L('bloqueada por', 'blocked by')} {t.blocked_by.map((d) => d.code || `#${d.id}`).join(', ')}</span>}
                   </span>
-                  <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11 }}><Dot c={t.p.color} />{t.p.short}</span>
-                  <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11 }}><Dot c={STATUS[t.status].color} />{statusLabel(t.status, lang)}</span>
-                  <span style={{ fontSize: 12, color: t.pr.color }}>{priorityLabel(t.priority, lang)}</span>
-                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{t.sub} · {t.pct}%</span>
-                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{ago(t.updated_at, Date.now(), lang)}</span>
+                  <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, minWidth: 0 }}><Dot c={t.p.color} /><span className="trunc">{t.p.short}</span></span>
+                  <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, minWidth: 0 }}><Dot c={STATUS[t.status].color} /><span className="trunc">{statusLabel(t.status, lang)}</span></span>
+                  <span style={{ fontSize: 12, color: t.pr.color, whiteSpace: 'nowrap' }}>{priorityLabel(t.priority, lang)}</span>
+                  <span className="mono tnum" style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{t.sub} · {t.pct}%</span>
+                  <span className="mono tnum" style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', textAlign: 'right' }}>{ago(t.updated_at, Date.now(), lang)}</span>
                 </button>
               )
             })}
