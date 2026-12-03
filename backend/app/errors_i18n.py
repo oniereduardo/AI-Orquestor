@@ -224,6 +224,7 @@ TEMPLATES = [
     ("El proveedor «{}» no soporta publicación directa desde este endpoint", "Provider “{0}” does not support direct publishing from this endpoint"),
     ("Indica un Team ID de Linear para publicar", "Provide a Linear Team ID to publish"),
     ("Indica una clave de proyecto Jira (project_key) para publicar", "Provide a Jira project key (project_key) to publish"),
+    ("Notificación {} no existe", "Notification {0} does not exist"),
 ]
 
 _COMPILED = [(re.compile("^" + "(.+?)".join(re.escape(p) for p in es.split("{}")) + "$", re.S), en) for es, en in TEMPLATES]

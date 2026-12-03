@@ -173,6 +173,22 @@ MIGRATIONS = [
     "ALTER TABLE projects ADD COLUMN repo_connection TEXT NOT NULL DEFAULT ''",
     # Tiempo estimado de realización en horas (S2S-025.3)
     "ALTER TABLE tasks ADD COLUMN estimated_hours REAL",
+    # Centro de notificaciones locales
+    """CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL DEFAULT 'info',
+      title TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      agent TEXT NOT NULL DEFAULT '',
+      project_id TEXT NOT NULL DEFAULT '',
+      task_id INTEGER,
+      link TEXT NOT NULL DEFAULT '',
+      level TEXT NOT NULL DEFAULT 'info',
+      read_at TEXT,
+      created_at TEXT NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS ix_notifications_created ON notifications(created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS ix_notifications_unread ON notifications(read_at)",
 ]
 
 

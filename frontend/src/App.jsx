@@ -11,6 +11,7 @@ import { AgentLogo, CountUp, GlassTip, initialsOf } from './components/Shared'
 import { Btn } from './components/Form'
 import Icon from './components/Icons'
 import Notifier from './components/Notifier'
+import NotificationCenter from './components/NotificationCenter'
 import { PairBanner } from './components/PairBrowser'
 
 // Carga diferida por vista para mantener el bundle principal ligero (< 500 KB).
@@ -430,6 +431,7 @@ export function Shell() {
             <span className="mono" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)' }}>⌘K</span>
           </button>
           <LivePill live={live} offline={offline} t={t} />
+          <NotificationCenter go={go} />
           <div className="lang-sw" role="radiogroup" aria-label={t('Idioma')} title={L('Idioma de la interfaz', 'Interface language')}>
             <span
               className="lang-thumb"

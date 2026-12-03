@@ -271,6 +271,20 @@ export function ToastProvider({ children }) {
   const push = useCallback((text, sub = '', bad = false) => {
     const id = ++seq.current
     setToasts((t) => t.concat([{ id, text, sub, bad }]).slice(-4))
+    if (typeof window !== 'undefined' && text) {
+      window.dispatchEvent(new CustomEvent('spec2ship:web-notification', {
+        detail: {
+          id: `web-${Date.now()}-${id}`,
+          kind: 'web',
+          title: String(text),
+          body: String(sub || ''),
+          agent: '',
+          level: bad ? 'error' : 'info',
+          read_at: null,
+          created_at: new Date().toISOString(),
+        },
+      }))
+    }
   }, [])
   const remove = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), [])
   return (

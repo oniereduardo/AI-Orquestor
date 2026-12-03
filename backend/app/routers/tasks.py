@@ -249,6 +249,21 @@ def _patch(conn, task_id: int, changes: dict, note: Optional[str] = None, agent:
                 level="success" if after["status"] == "done" else "info", agent=agent or after["agent"],
                 message=f"Estado: {before['status']} → {after['status']}" + (f" — {note}" if note else ""),
                 data={"from": before["status"], "to": after["status"]})
+        if after["status"] == "done":
+            from ..services import notifications as _notif
+            who = agent or after["agent"] or "Agente"
+            ref = after["code"] or f"#{task_id}"
+            _notif.create(
+                f"{who} completó {ref}",
+                after["title"],
+                kind="task_done",
+                agent=who,
+                project_id=after["project_id"],
+                task_id=task_id,
+                link=f"tasks:{task_id}",
+                level="success",
+                conn=conn,
+            )
     elif note:
         add_log(conn, project_id=after["project_id"], task_id=task_id, kind="note", agent=agent, message=note)
     if after["parent_id"] and "status" in changes:

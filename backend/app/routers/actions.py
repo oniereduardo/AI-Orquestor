@@ -138,6 +138,17 @@ def handoff(body: HandoffIn):
                       data={"from": body.from_agent, "to": body.to_agent, "files": body.files})
     if body.notify:
         notify_desktop(f"Relevo → {body.to_agent}", f"{t['code'] or t['title']}: {body.summary}")
+    from ..services import notifications as _notif
+    _notif.create(
+        f"Relevo a {body.to_agent}",
+        f"{t['code'] or t['title']}: {body.summary}",
+        kind="handoff",
+        agent=body.from_agent,
+        project_id=t["project_id"],
+        task_id=t["id"],
+        link=f"tasks:{t['id']}",
+        level="info",
+    )
     publish("handoff", log)
     publish("task.updated", t)
     return {"task": t, "log": log}
@@ -300,6 +311,8 @@ def remove_examples():
 @router.post("/notify")
 def notify(body: NotifyIn):
     notify_desktop(body.title, body.message)
+    from ..services import notifications as _notif
+    _notif.create(body.title, body.message, kind="system", level="info")
     return {"sent": True, "at": now()}
 
 
