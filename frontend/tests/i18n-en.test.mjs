@@ -24,7 +24,9 @@ const BY_ID = Object.fromEntries(PROJECTS.map((p) => [p.id, p]))
 const AGENTS_LIST = [
   {
     name: 'Claude Code',
-    role: 'Primary architect',
+    role: 'Architecture and planning, Implementation',
+    roles: ['architect', 'developer'],
+    role_legacy: '',
     color: '#D97757',
     delivery: 'claude-hook',
     auto_delivery: true,
@@ -544,7 +546,7 @@ describe('English UI coverage across all views and components', () => {
     ['Mcps (empty)', () => React.createElement(mods.mcps.default, { projects: PROJECTS, arg: '', setCrumb: noop }), buildMockData({ '/api/mcps': { servers: [] } })],
     ['Network (graph + inspector)', () => React.createElement(mods.network.default, { project: 'all', projects: PROJECTS, byId: BY_ID, arg: 'uc:demo:login', go: noop, setCrumb: noop })],
     ['Actions', () => React.createElement(mods.actions.default, { projects: PROJECTS, project: 'demo', go: noop, setCrumb: noop })],
-    ...['general', 'agents', 'integrations', 'report', 'system', 'trash', 'backup'].map((tab) => [
+    ...['general', 'agents', 'configure-agents', 'integrations', 'report', 'system', 'trash', 'backup'].map((tab) => [
       `Settings (${tab})`,
       () => React.createElement(mods.settingsView.default, { allProjects: PROJECTS, setCrumb: noop, openOnboarding: noop, theme: 'dark', setTheme: noop, arg: tab, go: noop }),
     ]),

@@ -1212,8 +1212,10 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
 // ── 2. Agentes ──────────────────────────────────────────────────────────────
 
 function AgentsSection() {
-  const { L } = useT();
+  const { en, L } = useT();
   const { data, reload } = useData("/api/agents", ["agent", "settings"]);
+  const { data: roleData } = useData("/api/agents/roles", ["agent"]);
+  const roleCatalog = roleData?.roles ?? [];
   const toast = useToast();
   const confirm = useConfirm();
   const [modal, setModal] = useState(null);
@@ -1750,7 +1752,7 @@ function AgentConfigCard({
       const savedProf = await api.post("/api/agents/profiles", {
         id: pid,
         name: cpName.trim(),
-        role: role.trim(),
+        role: agent.role || "",
         color,
         hook_file: cpHookFile.trim() || null,
         hook_strategy: cpStrategy,
