@@ -57,6 +57,18 @@ _ICON_CANDIDATES = (
     "public/icon.svg",
     "public/icon.png",
     "public/favicon.png",
+    "src/assets/logo.svg",
+    "src/assets/logo.png",
+    "app/icon.svg",
+    "app/icon.png",
+    "static/favicon.svg",
+    "static/logo.svg",
+    "static/logo.png",
+    "logo.svg",
+    "logo.png",
+    "icon.svg",
+    "icon.png",
+    "favicon.svg",
     "assets/icon/icon.png",
     "assets/icons/icon.png",
     "assets/images/logo.png",
@@ -71,13 +83,55 @@ _ICON_CANDIDATES = (
     "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@3x.png",
 )
 
+_ICON_SKIP_DIRS = {
+    ".git", "node_modules", "build", "dist", ".venv", "venv", "target", "Pods",
+    ".dart_tool", ".next", ".nuxt", "vendor", "__pycache__", ".idea", ".vscode",
+    "coverage", "out", ".gradle", ".cache", "DerivedData", "tmp", "temp",
+    "test", "tests", "__tests__",
+}
+_ICON_NAME_RE = re.compile(
+    r"^(app[-_]?icon|ic[-_]?launcher|logo|icon|brand|favicon|isotipo|isotype)([._-].*)?\.(svg|png|webp|ico)$",
+    re.IGNORECASE,
+)
+_ICON_EXT_RANK = {".svg": 0, ".png": 1, ".webp": 2, ".ico": 3}
+
+
+def _scan_repo_icon(root: Path, max_depth: int = 4, max_dirs: int = 400) -> Path | None:
+    """Búsqueda superficial y acotada de un icono/logo representativo en cualquier tipo de repo."""
+    queue: list[tuple[Path, int]] = [(root, 0)]
+    visited = 0
+    best: tuple[tuple[int, int, int, int, str], Path] | None = None
+    while queue and visited < max_dirs:
+        cur, depth = queue.pop(0)
+        visited += 1
+        try:
+            entries = sorted(cur.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            continue
+        for entry in entries:
+            name = entry.name
+            if entry.is_dir():
+                if depth < max_depth and not name.startswith(".") and name not in _ICON_SKIP_DIRS:
+                    queue.append((entry, depth + 1))
+                continue
+            m = _ICON_NAME_RE.match(name)
+            if not m or not entry.is_file():
+                continue
+            ext_rank = _ICON_EXT_RANK.get(entry.suffix.lower(), 9)
+            exact_rank = 0 if not m.group(2) else 1
+            score = (ext_rank, exact_rank, depth, len(name), str(entry))
+            if best is None or score < best[0]:
+                best = (score, entry)
+    return best[1] if best else None
+
 
 def find_project_icon(project_id: str, repo_path: str = "") -> Path | None:
     """Localiza el isotipo/icono representativo de un proyecto (personalizado o detectado en su repo)."""
-    for ext in ("svg", "png", "webp", "jpg", "jpeg"):
-        custom = PROJECTS_DIR / project_id / f"icon.{ext}"
-        if custom.is_file():
-            return custom
+    if project_id:
+        for ext in ("svg", "png", "webp", "jpg", "jpeg"):
+            custom = PROJECTS_DIR / project_id / f"icon.{ext}"
+            if custom.is_file():
+                return custom
     if repo_path:
         root = Path(repo_path)
         if root.is_dir():
@@ -85,6 +139,7 @@ def find_project_icon(project_id: str, repo_path: str = "") -> Path | None:
                 cand = root / rel
                 if cand.is_file():
                     return cand
+            return _scan_repo_icon(root)
     return None
 
 

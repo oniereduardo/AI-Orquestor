@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Logo } from './Brand'
 import { useAnalyzers } from '../lib/analyzers'
-import { api } from '../lib/api'
+import { api, baseUrl } from '../lib/api'
 import { useToast } from '../lib/live'
 import { useSettings } from '../lib/settings'
 import { useT } from '../lib/i18n'
@@ -13,7 +13,7 @@ import Icon from './Icons'
 import Markdown from './Markdown'
 import ConnectorModal from './ConnectorModal'
 import { AgentModal, HookPreviewModal } from './AgentModals'
-import { AGENT_PRESETS, AgentAvatar, DeliveryBadge, IntegrationItem, StackBadges } from './Shared'
+import { AGENT_PRESETS, AgentAvatar, DeliveryBadge, IntegrationItem, ProjectIcon, StackBadges } from './Shared'
 
 const STEP_NAMES_ES = [
   "Bienvenida",
@@ -890,16 +890,27 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
                   paddingRight: 2,
                 }}
               >
-                {rows.map((r) => {
+                {rows.map((r, idx) => {
                   const on = r.reg ? true : !!sel[r.path];
                   const det = r.detected_analyzer || "manual";
                   const an = analyzers[r.path] || "auto";
                   const noAnalyzer =
                     an === "manual" || (an === "auto" && det === "manual");
+                  const iconProj = r.reg ?? {
+                    id: r.project_id || r.name,
+                    name: r.name,
+                    color: PROJECT_PALETTE[idx % PROJECT_PALETTE.length],
+                    has_icon: !!r.has_icon,
+                  };
+                  const iconUrl =
+                    !r.reg && r.has_icon
+                      ? `${baseUrl()}/api/onboarding/icon?path=${encodeURIComponent(r.path)}`
+                      : null;
                   return (
                     <div key={r.path} data-project-card="" style={{ padding: 13, borderRadius: 11, border: `1px solid ${on ? 'var(--acc)' : 'var(--line)'}`, background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 9, opacity: on ? 1 : 0.72, minWidth: 0, overflow: 'hidden' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                         <input type="checkbox" disabled={!!r.reg} checked={on} onChange={() => setSel((x) => ({ ...x, [r.path]: !x[r.path] }))} style={{ accentColor: 'var(--acc)', width: 15, height: 15, flex: 'none' }} />
+                        <ProjectIcon project={iconProj} iconUrl={iconUrl} size={22} />
                         <span style={{ fontWeight: 600, flex: 1, minWidth: 0 }} className="trunc">{r.name}</span>
                         <StackBadges stack={r.stack} size={15} align="right" fallback={null} />
                       </div>

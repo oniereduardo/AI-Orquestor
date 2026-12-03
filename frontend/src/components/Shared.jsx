@@ -185,20 +185,21 @@ export function initialsOf(name = '') {
   return name.trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase() || '?'
 }
 
-/** Icono representativo de un proyecto (imagen detectada en el repo, Isotype para Spec2Ship, o monograma con color). */
-export function ProjectIcon({ project, size = 22 }) {
+/** Icono representativo de un proyecto (imagen detectada en el repo, Isotype para Spec2Ship, o círculo de color con iniciales). */
+export function ProjectIcon({ project, size = 22, iconUrl = null }) {
   const [broken, setBroken] = useState(false)
   const id = project?.id || ''
   const name = project?.name || project?.short || id || 'Proyecto'
-  const color = project?.color || '#8B93A1'
+  const color = project?.color || '#7C7CF0'
   const radius = Math.max(5, Math.round(size * 0.26))
+  const src = iconUrl || (project?.has_icon && id ? `${baseUrl()}/api/projects/${encodeURIComponent(id)}/icon` : null)
 
-  useEffect(() => { setBroken(false) }, [id, project?.has_icon])
+  useEffect(() => { setBroken(false) }, [id, project?.has_icon, iconUrl])
 
-  if (project?.has_icon && id && !broken) {
+  if (src && !broken) {
     return (
       <img
-        src={`${baseUrl()}/api/projects/${encodeURIComponent(id)}/icon`}
+        src={src}
         alt={name}
         title={name}
         width={size}
@@ -220,14 +221,14 @@ export function ProjectIcon({ project, size = 22 }) {
       style={{
         width: size,
         height: size,
-        borderRadius: radius,
+        borderRadius: '50%',
         display: 'grid',
         placeItems: 'center',
-        background: tint(color, 0.18),
-        border: `1px solid ${tint(color, 0.36)}`,
+        background: tint(color, 0.22),
+        border: `1px solid ${tint(color, 0.45)}`,
         color,
         fontWeight: 700,
-        fontSize: Math.max(9, Math.round(size * 0.42)),
+        fontSize: Math.max(9, Math.round(size * 0.4)),
         lineHeight: 1,
         flex: 'none',
       }}

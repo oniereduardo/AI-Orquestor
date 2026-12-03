@@ -72,6 +72,7 @@ EXACT = {
     "Nombre de archivo no válido (minúsculas, números, - _ .)": "Invalid file name (lowercase, numbers, - _ .)",
     "Nombre de artefacto no válido": "Invalid artifact name",
     "Nombre no válido": "Invalid name",
+    "Proyecto sin icono": "Project has no icon",
     "Publicar exige confirmación explícita": "Publishing requires explicit confirmation",
     "Registra antes un proyecto": "Register a project first",
     "Restaura primero la tarea principal": "Restore the parent task first",

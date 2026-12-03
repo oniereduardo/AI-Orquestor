@@ -25,6 +25,7 @@ import {
   DeliveryBadge,
   IntegrationItem,
   IntegrationLogo,
+  ProjectIcon,
   ResultConsole,
   StackBadges,
   Switch,
@@ -787,15 +788,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
                 flexWrap: "wrap",
               }}
             >
-              <span
-                style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: 3,
-                  background: p.color,
-                  flex: "none",
-                }}
-              />
+              <ProjectIcon project={p} size={22} />
               <span style={{ fontWeight: 500, flex: 1, minWidth: 140 }}>
                 {p.name}
               </span>

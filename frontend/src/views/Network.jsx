@@ -6,7 +6,7 @@ import { STATUS, UCST, home, tint } from '../lib/util'
 import { ucStatusLabel, useT } from '../lib/i18n'
 import Icon from '../components/Icons'
 import { Btn } from '../components/Form'
-import { ErrorLine, StackBadges } from '../components/Shared'
+import { ErrorLine, ProjectIcon, StackBadges } from '../components/Shared'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import { useConfirm } from '../components/Confirm'
 import { EdgeForm, NodeForm } from '../components/GraphForms'
@@ -195,7 +195,7 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
               style={{ position: 'absolute', left: at.x, top: at.y, transform: 'translate(-50%, -50%)', opacity: op, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               {isProj ? <>
                 <span className="ncore" style={{ width: 78, height: 78, borderRadius: '50%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${tint(p.color, 0.22)}, var(--card) 70%)`, border: `1.5px solid ${p.color}`, boxShadow: `0 0 0 ${hot ? 8 : 5}px ${tint(p.color, hot ? 0.28 : 0.12)}, 0 0 42px ${tint(p.color, hot ? 0.55 : 0.3)}`, color: p.color }}>
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z" /><path d="M12 22V12M21 7l-9 5-9-5" /></svg>
+                  <ProjectIcon project={p} size={42} />
                 </span>
                 <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '3px 8px', borderRadius: 6, background: 'var(--card)', border: '1px solid var(--line)' }}>
                   <span style={{ fontWeight: 600, fontSize: 12.5, whiteSpace: 'nowrap' }}>{n.label}</span>

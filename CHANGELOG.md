@@ -7,7 +7,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Añadido
 - **Modularización universal de Spec2Ship (S2S-025):**
-  - **Diseño de reporte y Configurar integraciones:** separado «Reporte y Basecamp» en dos secciones independientes de Ajustes —**Diseño de reporte** (idioma, título, acento de color, tipografía, densidad, cabecera/pie con vista previa A4 en vivo aplicada a la exportación PDF) y **Configurar integraciones** (reglas y parámetros agrupados por conector).
+  - **Diseño de artefactos y Configurar integraciones:** separado «Reporte y Basecamp» en dos secciones independientes de Ajustes —**Diseño de artefactos** (idioma, título, acento de color, tipografía, densidad, cabecera/pie con vista previa A4 en vivo aplicada a la exportación PDF) y **Configurar integraciones** (reglas y parámetros agrupados por conector).
   - **Botón genérico «Publicar» y «Redactar tareas» en Artefactos:** «Publicar en Basecamp» pasa a **Publicar** con selector de integraciones configuradas con capacidad de publicación (deshabilitado si no hay ninguna); «Pedir redacción a Claude Code» pasa a **Redactar tareas** con selector del agente destino.
   - **Tiempo estimado por tarea (`estimated_hours`):** eliminado el tope fijo de 160 h; cada tarea/subtarea admite estimación de horas desde UI, API y CLI (`orch task new/sub --hours`, `orch plan --hours`), y el reporte mensual suma las horas reales estimadas.
   - **Perfiles declarativos de agentes y entrega automática ampliada:** contrato extensible (`~/.ai-orchestrator/agents/*.json` + API `/api/agents/profiles`) y adaptadores integrados de hooks e instrucciones para Claude Code, Antigravity, OpenCode, Codex CLI, Gemini CLI, Cursor, Windsurf y GitHub Copilot.

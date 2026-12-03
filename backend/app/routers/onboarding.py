@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -86,16 +87,32 @@ def scan(body: ScanIn):
     with get_conn() as conn:
         registered = {r["path"]: r["id"] for r in rows(conn.execute("SELECT id, path FROM projects"))}
     from ..services.graph_sync import detect as detect_analyzer
+    from .projects import find_project_icon
     found = []
     for d in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith(".") and p.name not in SKIP):
         markers = [m for m in MARKERS if (d / m).exists()]
+        reg_id = registered.get(str(d))
         found.append({
             "name": d.name, "path": str(d), "stack": _stack(d), "markers": markers,
             "detected_analyzer": detect_analyzer(d),
-            "registered": str(d) in registered, "project_id": registered.get(str(d)),
+            "registered": str(d) in registered, "project_id": reg_id,
+            "has_icon": find_project_icon(reg_id or "", str(d)) is not None,
             "hint": "" if markers else "sin manifiesto de proyecto",
         })
     return {"root": str(root), "found": found}
+
+
+@router.get("/icon")
+def onboarding_icon(path: str):
+    """Sirve el icono detectado para un directorio escaneado en onboarding antes de registrarlo."""
+    from .projects import find_project_icon
+    p = Path(path).expanduser().resolve()
+    if not p.is_dir():
+        raise HTTPException(404, "Proyecto sin icono")
+    icon = find_project_icon("", str(p))
+    if not icon:
+        raise HTTPException(404, "Proyecto sin icono")
+    return FileResponse(icon)
 
 
 @router.post("/register")
