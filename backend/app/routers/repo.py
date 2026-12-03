@@ -78,21 +78,37 @@ def _task_codes(project_id: str) -> dict[str, int]:
     return out
 
 
-def _match_tasks(subject: str, code_map: dict[str, int]) -> list[dict]:
-    if not subject or not code_map:
+def _project_task_ids(project_id: str) -> dict[int, Optional[str]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, code FROM tasks WHERE project_id=? AND deleted_at IS NULL",
+            (project_id,),
+        ).fetchall()
+    return {r["id"]: (r["code"].strip() if r["code"] else None) for r in rows}
+
+
+def _match_tasks(subject: str, code_map: dict[str, int], task_ids: Optional[dict[int, Optional[str]]] = None) -> list[dict]:
+    if not subject:
         return []
-    ordered = sorted(code_map.items(), key=lambda kv: len(kv[0]), reverse=True)
-    pat = re.compile(
-        r"(?<![A-Za-z0-9])(" + "|".join(re.escape(c) for c, _ in ordered) + r")(?![A-Za-z0-9])",
-        re.IGNORECASE,
-    )
-    by_upper = {c.upper(): (tid, c) for c, tid in ordered}
     seen, found = set(), []
-    for m in pat.finditer(subject):
-        tid, canonical = by_upper[m.group(1).upper()]
-        if tid not in seen:
-            seen.add(tid)
-            found.append({"id": tid, "code": canonical})
+    if code_map:
+        ordered = sorted(code_map.items(), key=lambda kv: len(kv[0]), reverse=True)
+        pat = re.compile(
+            r"(?<![A-Za-z0-9])(" + "|".join(re.escape(c) for c, _ in ordered) + r")(?![A-Za-z0-9])",
+            re.IGNORECASE,
+        )
+        by_upper = {c.upper(): (tid, c) for c, tid in ordered}
+        for m in pat.finditer(subject):
+            tid, canonical = by_upper[m.group(1).upper()]
+            if tid not in seen:
+                seen.add(tid)
+                found.append({"id": tid, "code": canonical})
+    if task_ids:
+        for m in re.finditer(r"(?<![A-Za-z0-9])#(\d+)(?![0-9])", subject):
+            tid = int(m.group(1))
+            if tid in task_ids and tid not in seen:
+                seen.add(tid)
+                found.append({"id": tid, "code": task_ids[tid] or f"#{tid}"})
     return found
 
 
@@ -112,12 +128,13 @@ def repo_status(project_id: str):
         kind = "untracked" if code == "??" else "staged" if code[0] not in " ?" else "modified"
         changes.append({"code": code.strip() or code, "path": file, "kind": kind})
     task_codes = _task_codes(project_id)
+    task_ids = _project_task_ids(project_id)
     commits = []
     for line in _git(path, "log", "-n", "25", f"--pretty=format:%H{SEP}%h{SEP}%s{SEP}%an{SEP}%aI{SEP}%D").splitlines():
         h, short, subject, author, date, refs = (line.split(SEP) + [""] * 6)[:6]
         commits.append({"hash": h, "short": short, "subject": subject, "author": author, "date": date,
                         "refs": [r.strip() for r in refs.split(",") if r.strip()],
-                        "tasks": _match_tasks(subject, task_codes)})
+                        "tasks": _match_tasks(subject, task_codes, task_ids)})
     branches = []
     fmt = SEP.join(["%(refname:short)", "%(committerdate:iso-strict)", "%(upstream:short)", "%(upstream:track)", "%(subject)"])
     for line in _git(path, "for-each-ref", "--sort=-committerdate", "--count=20", f"--format={fmt}", "refs/heads").splitlines():

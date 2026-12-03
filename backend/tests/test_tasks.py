@@ -100,6 +100,15 @@ def test_task_commits_and_repo_task_links(client, root):
     r_none = client.get(f"/api/tasks/{t_no_code['id']}/commits").json()
     assert r_none["code"] is None and r_none["commits"] == []
 
+    # Una tarea sin código sí vincula commits que mencionen #<id> o hashes explícitos en PATCH, junto con sus archivos.
+    t_hash = _new(client, project_id="commits-demo", title="Por hash")
+    (repo / "lib" / "by_id.dart").write_text("void id() {}\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", f"feat: cambio por id (#{t_hash['id']})")
+    r_id = client.get(f"/api/tasks/{t_hash['id']}/commits").json()
+    assert len(r_id["commits"]) == 1
+    assert "lib/by_id.dart" in r_id["files"]
+
     assert client.get("/api/tasks/999999/commits").status_code == 404
 
     # En /api/repo/{id} los commits incluyen las tareas detectadas y el mapa task_codes.

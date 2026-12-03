@@ -232,23 +232,30 @@ def remove_task_dep(task_id: int, depends_on_id: int):
     return out
 
 
-def _patch(conn, task_id: int, changes: dict, note: Optional[str] = None, agent: str = "") -> dict:
+def _patch(conn, task_id: int, changes: dict, note: Optional[str] = None, agent: str = "", commits: Optional[list[str]] = None) -> dict:
     before = get_task_or_404(conn, task_id)
-    if not changes:
+    raw_files = list(changes["files"]) if "files" in changes and isinstance(changes["files"], list) else None
+    if not changes and not commits and not note:
         return before
-    for k in ("tags", "files"):
-        if k in changes:
-            changes[k] = json.dumps(changes[k], ensure_ascii=False)
-    if "status" in changes:
-        changes["completed_at"] = now() if changes["status"] == "done" else None
-    sets = ", ".join(f"{k}=?" for k in changes)
-    conn.execute(f"UPDATE tasks SET {sets}, updated_at=? WHERE id=?", (*changes.values(), now(), task_id))
+    if changes:
+        for k in ("tags", "files"):
+            if k in changes:
+                changes[k] = json.dumps(changes[k], ensure_ascii=False)
+        if "status" in changes:
+            changes["completed_at"] = now() if changes["status"] == "done" else None
+        sets = ", ".join(f"{k}=?" for k in changes)
+        conn.execute(f"UPDATE tasks SET {sets}, updated_at=? WHERE id=?", (*changes.values(), now(), task_id))
     after = get_task_or_404(conn, task_id)
     if "status" in changes and before["status"] != after["status"]:
+        log_data: dict[str, Any] = {"from": before["status"], "to": after["status"]}
+        if raw_files:
+            log_data["files"] = raw_files
+        if commits:
+            log_data["commits"] = commits
         add_log(conn, project_id=after["project_id"], task_id=task_id, kind="status",
                 level="success" if after["status"] == "done" else "info", agent=agent or after["agent"],
                 message=f"Estado: {before['status']} → {after['status']}" + (f" — {note}" if note else ""),
-                data={"from": before["status"], "to": after["status"]})
+                data=log_data)
         from ..services import notifications as _notif
         who = agent or after["agent"] or "Agente"
         ref = after["code"] or f"#{task_id}"
@@ -284,8 +291,14 @@ def _patch(conn, task_id: int, changes: dict, note: Optional[str] = None, agent:
                 level="info",
                 conn=conn,
             )
-    elif note:
-        add_log(conn, project_id=after["project_id"], task_id=task_id, kind="note", agent=agent, message=note)
+    elif note or commits or raw_files:
+        extra_data: dict[str, Any] = {}
+        if raw_files:
+            extra_data["files"] = raw_files
+        if commits:
+            extra_data["commits"] = commits
+        add_log(conn, project_id=after["project_id"], task_id=task_id, kind="note", agent=agent,
+                message=note or "Archivos y commits vinculados", data=extra_data)
     if after["parent_id"] and "status" in changes:
         _rollup_parent(conn, after["parent_id"])
     return after
@@ -334,9 +347,10 @@ def update_task(task_id: int, body: TaskPatch):
     from .actions import notify_if_closed
     changes = body.model_dump(exclude_none=True)
     note = changes.pop("note", None)
+    commits = changes.pop("commits", None)
     with get_conn() as conn:
         before = get_task_or_404(conn, task_id)
-        t = _patch(conn, task_id, changes, note=note, agent=body.agent or "")
+        t = _patch(conn, task_id, changes, note=note, agent=body.agent or "", commits=commits)
     publish("task.updated", t)
     if before["status"] != "done" and t["status"] == "done" and not t["parent_id"]:
         notify_if_closed("done", "Tarea completada", f"{t['code'] or '#' + str(t['id'])} · {t['title']}")
@@ -501,36 +515,88 @@ def list_logs(task_id: int, limit: int = 200):
 
 @router.get("/tasks/{task_id}/commits")
 def list_task_commits(task_id: int, limit: int = Query(50, le=200)):
-    """Commits del repositorio del proyecto cuyo mensaje menciona el código de la tarea."""
+    """Commits del repositorio del proyecto vinculados a la tarea (por código, #id o hashes registrados)."""
     with get_conn() as conn:
         t = get_task_or_404(conn, task_id)
         p = get_project_or_404(conn, t["project_id"])
+        logs = rows(conn.execute("SELECT data FROM task_logs WHERE task_id=?", (task_id,)))
     code = (t.get("code") or "").strip()
     is_git = (Path(p["path"]) / ".git").exists()
-    if not code or not is_git:
-        return {"task_id": task_id, "code": code or None, "is_git": is_git, "commits": []}
-    ere_code = re.sub(r"([\\.^$*+?()[\]{}|])", r"\\\1", code)
-    ere_grep = f"(^|[^A-Za-z0-9]){ere_code}([^A-Za-z0-9]|$)"
+    if not is_git:
+        return {"task_id": task_id, "code": code or None, "is_git": False, "commits": [], "files": []}
+
+    # 1. Buscar en git commits cuyo mensaje mencione el código (ej. S2S-025) o #<id> (ej. #779)
+    patterns: list[tuple[str, re.Pattern[str]]] = []
+    if code:
+        ere_code = re.sub(r"([\\.^$*+?()[\]{}|])", r"\\\1", code)
+        patterns.append((f"(^|[^A-Za-z0-9]){ere_code}([^A-Za-z0-9]|$)",
+                         re.compile(rf"(?<![A-Za-z0-9]){re.escape(code)}(?![A-Za-z0-9])", re.IGNORECASE)))
+    id_tok = f"#{task_id}"
+    patterns.append((rf"(^|[^A-Za-z0-9])#{task_id}([^0-9]|$)",
+                     re.compile(rf"(?<![A-Za-z0-9]){re.escape(id_tok)}(?![0-9])")))
+
+    ere_grep = "|".join(f"({ere})" for ere, _ in patterns)
     raw = _git(
         p["path"], "log", "--all", "-n", str(limit), "-i", "-E", f"--grep={ere_grep}",
         f"--pretty=format:%H{SEP}%h{SEP}%s{SEP}%an{SEP}%aI{SEP}%D{SEP}%b\x1e",
     )
-    pattern = re.compile(rf"(?<![A-Za-z0-9]){re.escape(code)}(?![A-Za-z0-9])", re.IGNORECASE)
-    commits = []
+    commits: list[dict[str, Any]] = []
+    seen_hashes: set[str] = set()
     for rec in raw.split("\x1e"):
         rec = rec.strip("\r\n")
         if not rec:
             continue
         h, short, subject, author, date, refs, body = (rec.split(SEP, 6) + [""] * 7)[:7]
-        if not pattern.search(f"{subject}\n{body}"):
+        full_msg = f"{subject}\n{body}"
+        if not any(rx.search(full_msg) for _, rx in patterns):
             continue
+        seen_hashes.add(h)
         commits.append({
             "hash": h, "short": short, "subject": subject, "author": author, "date": date,
             "refs": [r.strip() for r in refs.split(",") if r.strip()],
         })
         if len(commits) >= limit:
             break
-    return {"task_id": task_id, "code": code, "is_git": True, "commits": commits}
+
+    # 2. Sumar hashes de commits explícitamente registrados en los logs de la tarea
+    extra_refs: list[str] = []
+    for lg in logs:
+        c_list = (lg.get("data") or {}).get("commits")
+        if isinstance(c_list, list):
+            for h in c_list:
+                hs = str(h).strip()
+                if hs and re.fullmatch(r"[0-9a-fA-F]{6,40}", hs):
+                    extra_refs.append(hs)
+    for ref_hash in extra_refs:
+        if len(commits) >= limit:
+            break
+        rec = _git(p["path"], "show", "-s", f"--pretty=format:%H{SEP}%h{SEP}%s{SEP}%an{SEP}%aI{SEP}%D", ref_hash).strip()
+        if not rec or SEP not in rec:
+            continue
+        h, short, subject, author, date, refs = (rec.split(SEP, 5) + [""] * 6)[:6]
+        if h in seen_hashes:
+            continue
+        seen_hashes.add(h)
+        commits.append({
+            "hash": h, "short": short, "subject": subject, "author": author, "date": date,
+            "refs": [r.strip() for r in refs.split(",") if r.strip()],
+        })
+
+    commits.sort(key=lambda c: c.get("date") or "", reverse=True)
+
+    # 3. Extraer lista deduplicada de archivos modificados por estos commits
+    commit_files: list[str] = []
+    if commits:
+        hashes = [c["hash"] for c in commits[:limit]]
+        raw_files = _git(p["path"], "show", "--no-commit-id", "--name-only", "--pretty=format:", *hashes)
+        seen_f: set[str] = set()
+        for ln in raw_files.splitlines():
+            f = ln.strip()
+            if f and f not in seen_f:
+                seen_f.add(f)
+                commit_files.append(f)
+
+    return {"task_id": task_id, "code": code or None, "is_git": True, "commits": commits, "files": commit_files}
 
 
 @router.post("/tasks/{task_id}/logs", status_code=201)

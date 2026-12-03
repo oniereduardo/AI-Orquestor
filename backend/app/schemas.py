@@ -69,6 +69,7 @@ class TaskPatch(BaseModel):
     sprint: Optional[str] = None
     parent_id: Optional[int] = None
     estimated_hours: Optional[float] = Field(None, ge=0, le=2000)
+    commits: Optional[list[str]] = None
     note: Optional[str] = Field(None, description="mensaje que se guarda en el log junto al cambio")
 
 

@@ -294,9 +294,10 @@ def main():
     x = ts.add_parser("show"); x.add_argument("ref")
     x = ts.add_parser("new"); x.add_argument("title"); x.add_argument("-c", "--code"); x.add_argument("-d", "--description", default="")
     x.add_argument("--priority", default="medium"); x.add_argument("--agent", default=DEFAULT_AGENT); x.add_argument("--status", default="pending")
-    x.add_argument("--tags", default=""); x.add_argument("--hours", type=float, dest="estimated_hours")
+    x.add_argument("--tags", default=""); x.add_argument("--files", default=""); x.add_argument("--hours", type=float, dest="estimated_hours")
     x = ts.add_parser("sub"); x.add_argument("ref"); x.add_argument("title"); x.add_argument("--agent", default=""); x.add_argument("-c", "--code"); x.add_argument("--hours", type=float, dest="estimated_hours")
     x = ts.add_parser("status"); x.add_argument("ref"); x.add_argument("status"); x.add_argument("-m", "--message")
+    x.add_argument("--files", default=""); x.add_argument("--commits", default="")
     x = ts.add_parser("delete"); x.add_argument("ref")
 
     x = sub.add_parser("plan"); x.add_argument("ref"); x.add_argument("-f", "--file"); x.add_argument("-m", "--message")
@@ -415,7 +416,8 @@ def main():
         if a.action == "new":
             body = {"project_id": detect_project(project), "title": a.title, "code": a.code, "description": a.description,
                     "priority": a.priority, "agent": a.agent, "status": a.status,
-                    "tags": [x for x in a.tags.split(",") if x]}
+                    "tags": [x.strip() for x in a.tags.split(",") if x.strip()],
+                    "files": [x.strip() for x in a.files.split(",") if x.strip()]}
             if a.estimated_hours is not None:
                 body["estimated_hours"] = a.estimated_hours
             r = call("POST", "/api/tasks", body)
@@ -430,7 +432,15 @@ def main():
             r = call("POST", f"/api/tasks/{tid}/subtasks", sub_body)
             return out(r, None if J else f"✓ subtarea {r['id']} creada")
         if a.action == "status":
-            r = call("PATCH", f"/api/tasks/{tid}", {"status": a.status, "note": a.message})
+            patch: dict = {"status": a.status, "note": a.message}
+            new_files = [x.strip() for x in a.files.split(",") if x.strip()]
+            if new_files:
+                cur = call("GET", f"/api/tasks/{tid}")
+                patch["files"] = list(dict.fromkeys([*(cur.get("files") or []), *new_files]))
+            new_commits = [x.strip() for x in a.commits.split(",") if x.strip()]
+            if new_commits:
+                patch["commits"] = new_commits
+            r = call("PATCH", f"/api/tasks/{tid}", patch)
             return out(r, None if J else f"✓ {r['code'] or r['id']} → {r['status']}")
         if a.action == "delete":
             return out(call("DELETE", f"/api/tasks/{tid}"))

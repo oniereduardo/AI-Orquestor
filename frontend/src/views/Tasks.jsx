@@ -553,7 +553,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
   }, [onClose])
 
   const p = t ? byId[t.project_id] ?? { short: t.project_id, color: '#8B93A1' } : null
-  const files = t ? [...new Set([...splitFiles(t.files), ...t.logs.flatMap((l) => splitFiles(l.data?.files))])] : []
+  const files = t ? [...new Set([...splitFiles(t.files), ...t.logs.flatMap((l) => splitFiles(l.data?.files)), ...(commitsData?.files ?? [])])] : []
   const doneSubs = t ? t.subtasks.filter((s) => s.status === 'done').length : 0
   const last = t?.tests?.[0]
   const unread = t ? t.messages.filter((m) => m.recipient === 'Usuario' && !m.read_at).length : 0
@@ -662,7 +662,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
                 </div>
               ))}
             </div>
-          ) : <Empty text={L('Ningún archivo registrado. Los agentes los envían en cada relevo (--files).', 'No files recorded yet. Agents report them on each handoff (--files).')} />)}
+          ) : <Empty text={L('Ningún archivo registrado. Se cargan desde los commits vinculados o al cerrar/relevar la tarea (--files).', 'No files recorded yet. Loaded from linked commits or when closing/handing off the task (--files).')} />)}
           {t && tab === 'commits' && <CommitsTab data={commitsData} error={commitsError} task={t} onCopy={(h) => { try { navigator.clipboard.writeText(h) } catch { /* */ } toast(L('Código de commit copiado', 'Commit hash copied'), h.slice(0, 7)) }} />}
           {t && tab === 'tests' && <TestsTab last={last} runs={t.tests} task={t} />}
           {t && tab === 'chat' && (
@@ -715,9 +715,8 @@ function CommitsTab({ data, error, task, onCopy }) {
       </div>
     )
   }
-  if (!task.code) return <Empty text={L('Esta tarea no tiene código. Añade un código (p. ej. NP-050) para encontrar sus commits automáticamente.', 'This task has no code. Add a code (e.g. NP-050) to match its commits automatically.')} />
   if (data.is_git === false) return <Empty text={L('La carpeta de este proyecto no tiene un repositorio git.', 'This project folder is not a git repository.')} />
-  if (!data.commits?.length) return <Empty text={L(`No hay commits que mencionen ${task.code}.`, `No commits mention ${task.code}.`)} />
+  if (!data.commits?.length) return <Empty text={L(`No hay commits vinculados a ${task.code || `#${task.id}`}.`, `No commits linked to ${task.code || `#${task.id}`}.`)} />
   return (
     <div style={{ border: '1px solid var(--line)', borderRadius: 9, overflow: 'hidden' }}>
       {data.commits.map((c, idx) => (
