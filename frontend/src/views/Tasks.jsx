@@ -88,7 +88,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
   const examples = allTasks.filter((t) => t.tags?.includes('ejemplo')).length
   const toast = useToast()
   const removeExamples = async () => {
-    try { const r = await api.del('/api/actions/seed-examples'); toast(L(`${r.deleted} tareas de ejemplo eliminadas`, `${r.deleted} sample tasks removed`), 'DELETE /api/actions/seed-examples') } catch (e) { toast(L('No se pudieron quitar', 'Could not remove'), e.message, true) }
+    try { const r = await api.del('/api/actions/seed-examples'); toast(L(`${r.deleted} tareas de ejemplo eliminadas`, `${r.deleted} sample tasks removed`)) } catch (e) { toast(L('No se pudieron quitar', 'Could not remove'), e.message, true) }
   }
   const columns = COLUMNS.map((c) => {
     const ts = tasks.filter((t) => c.statuses.includes(t.status))

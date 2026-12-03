@@ -122,7 +122,7 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
                 <button key={k} className={`pill ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)} style={{ padding: '4px 10px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 11.5 }}>{l}</button>
               ))}
             </div>
-            {examples > 0 && <button className="hv" onClick={async () => { const r = await api.del('/api/artifacts/seed-examples'); toast(L(`${r.deleted} artefactos de ejemplo eliminados`, `${r.deleted} sample artifacts removed`), 'DELETE /api/artifacts/seed-examples') }} style={{ padding: '3px 9px', borderRadius: 999, border: '1px dashed var(--line)', fontSize: 11, color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{L('Quitar ejemplos', 'Remove samples')}</button>}
+            {examples > 0 && <button className="hv" onClick={async () => { const r = await api.del('/api/artifacts/seed-examples'); toast(L(`${r.deleted} artefactos de ejemplo eliminados`, `${r.deleted} sample artifacts removed`)) }} style={{ padding: '3px 9px', borderRadius: 999, border: '1px dashed var(--line)', fontSize: 11, color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{L('Quitar ejemplos', 'Remove samples')}</button>}
             <span className="mono tnum" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}><CountUp value={list.length} duration={260} /> {L('de', 'of')} <CountUp value={pool.length} duration={260} /> {L('artefactos', 'artifacts')}</span>
           </div>
         </div>

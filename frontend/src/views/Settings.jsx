@@ -947,7 +947,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
             }
           />
           <CardRow
-            title={L("Activar avisos", "Enable notifications")}
+            title={L("Activar notificaciones", "Enable notifications")}
             sub={
               perm === "denied"
                 ? L(
@@ -962,7 +962,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
           >
             <Switch
               on={notif.enabled}
-              label={L("Activar avisos", "Enable notifications")}
+              label={L("Activar notificaciones", "Enable notifications")}
               onToggle={toggleNotif}
             />
           </CardRow>
@@ -2930,7 +2930,14 @@ function ReportDesignSection() {
                 label={L("Mostrar pie de página", "Show footer")}
               />
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 4 }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+                paddingTop: 4,
+              }}
+            >
               <span style={{ fontSize: 12, fontWeight: 500 }}>
                 {L("Ubicación del isotipo", "Logo position")}
               </span>
@@ -2949,12 +2956,29 @@ function ReportDesignSection() {
               </div>
             </div>
             {logoPos !== "none" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 2 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                  paddingTop: 2,
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                  }}
+                >
                   <span style={{ fontSize: 12, fontWeight: 500 }}>
                     {L("Tamaño del isotipo", "Logo size")}
                   </span>
-                  <span className="mono" style={{ fontSize: 11.5, color: "var(--muted)" }}>
+                  <span
+                    className="mono"
+                    style={{ fontSize: 11.5, color: "var(--muted)" }}
+                  >
                     {logoSize} px
                   </span>
                 </div>
@@ -2981,7 +3005,8 @@ function ReportDesignSection() {
                           borderRadius: 5,
                           fontSize: 10.5,
                           border: `1px solid ${logoSize === sz ? "var(--acc)" : "var(--line)"}`,
-                          background: logoSize === sz ? "var(--acc-soft)" : "var(--bg)",
+                          background:
+                            logoSize === sz ? "var(--acc-soft)" : "var(--bg)",
                           color: logoSize === sz ? "var(--fg)" : "var(--muted)",
                         }}
                       >
@@ -3047,7 +3072,9 @@ function ReportDesignSection() {
                   marginBottom: 10,
                 }}
               >
-                <Isotype size={Math.max(16, Math.min(96, Math.round(logoSize * 0.8)))} />
+                <Isotype
+                  size={Math.max(16, Math.min(96, Math.round(logoSize * 0.8)))}
+                />
               </div>
             )}
             <div
@@ -5212,7 +5239,7 @@ function SystemSection() {
           <div style={{ padding: 16 }}>
             <ResultConsole
               prefix="POST"
-              cmd="/api/actions/selftest"
+              cmd={L("Autodiagnóstico", "Self-test")}
               running={selfTestRunning}
               result={selfTestResult}
               onClose={() => setSelfTestResult(null)}

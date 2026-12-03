@@ -49,6 +49,7 @@ EXACT = {
     "Pide al agente que redacte el reporte a partir de esta materia prima.":
         "This artifact is not a written monthly report (sections «### 🔹 Project» with bullets «* **Task (N h):** …»). "
         "Ask the agent to write the report from this raw material.",
+    "Este proveedor no admite publicación directa de tareas": "This provider does not support direct task publishing",
     "Explica qué cambios pides": "Explain what changes you want",
     "Falta configurar la dirección o las claves": "The address or the keys are not configured",
     "Falta el id de la tarea": "The task id is missing",

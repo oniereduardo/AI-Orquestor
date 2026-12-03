@@ -144,7 +144,7 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
     try {
       const r = await api.post('/api/graph/sync', {})
       const total = Object.values(r.synced).reduce((n, x) => n + x.features, 0)
-      toast(L('Red sincronizada desde el código', 'Network synced from code'), `${total} ${L('módulos', 'modules')} · POST /api/graph/sync`)
+      toast(L('Red sincronizada desde el código', 'Network synced from code'), `${total} ${L('módulos', 'modules')}`)
       reload()
     } catch (e) { toast(L('No se pudo sincronizar', 'Sync failed'), e.message, true) } finally { setSyncing(false) }
   }

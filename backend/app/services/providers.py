@@ -250,4 +250,4 @@ def publish_item(iid: str, title: str, body: str = "", target: str = "") -> dict
         _http_json(hook, {}, {"text": text})
         return {"provider": "slack", "ok": True}
 
-    raise ValueError(f"El proveedor «{iid}» no soporta publicación directa desde este endpoint")
+    raise ValueError("Este proveedor no admite publicación directa de tareas")

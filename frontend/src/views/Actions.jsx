@@ -81,7 +81,7 @@ export default function Actions({ projects, project: globalProject = 'all', setP
     const body = bodyFn?.({ project, month })
     const ok = method === 'GET' || await confirm({
       title: L(`Ejecutar ${title}`, `Run ${title}`), detail: desc, prefix: method,
-      command: `${endpoint}${body ? '  ' + JSON.stringify(body) : ''}`,
+      command: title,
       warning: isExt ? L('Se conecta a un servicio externo.', 'Connects to an external service.') : null,
       danger: isExt,
     })
@@ -92,7 +92,7 @@ export default function Actions({ projects, project: globalProject = 'all', setP
       const data = method === 'GET' ? await api.get(endpoint) : await api.post(endpoint, body)
       const artPath = data?.artifact?.path ?? data?.artifact ?? null
       setResults((r) => ({ ...r, [id]: { ok: true, exit_code: 0, ...data, artifact: artPath, at: new Date().toISOString(), duration_ms: Math.round(performance.now() - started) } }))
-      toast(L(`${title} completada`, `${title} completed`), `${method} ${endpoint} · 200`)
+      toast(L(`${title} completada`, `${title} completed`), L('Ejecutada correctamente', 'Completed successfully'))
     } catch (e) {
       setResults((r) => ({ ...r, [id]: { ok: false, exit_code: 1, stderr: e.message, at: new Date().toISOString(), duration_ms: Math.round(performance.now() - started) } }))
       toast(L(`${title} falló`, `${title} failed`), e.message, true)
@@ -248,7 +248,7 @@ export default function Actions({ projects, project: globalProject = 'all', setP
                   </span>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: r ? (r.ok ? '#2FB67C' : '#F05252') : 'var(--line)' }} />
-                    <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{r ? `${r.ok ? '200' : 'error'} · ${ago(r.at, Date.now(), lang)}` : L('sin ejecutar', 'not run')}</span>
+                    <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{r ? `${r.ok ? 'OK' : 'error'} · ${ago(r.at, Date.now(), lang)}` : L('sin ejecutar', 'not run')}</span>
                   </span>
                   <Btn primary type="button" onClick={() => runBuiltin(a)} disabled={!!running || !!customRunning} loading={isRunning} style={{ padding: '6px 10px', fontSize: 12 }}>
                     <PlayIcon />{L('Ejecutar', 'Run')}
@@ -264,7 +264,7 @@ export default function Actions({ projects, project: globalProject = 'all', setP
                     )}
                     <ResultConsole
                       prefix={method}
-                      cmd={endpoint}
+                      cmd={title}
                       running={isRunning}
                       result={r}
                       onClose={() => setOpen(null)}
