@@ -294,13 +294,13 @@ def main():
     x = ts.add_parser("show"); x.add_argument("ref")
     x = ts.add_parser("new"); x.add_argument("title"); x.add_argument("-c", "--code"); x.add_argument("-d", "--description", default="")
     x.add_argument("--priority", default="medium"); x.add_argument("--agent", default=DEFAULT_AGENT); x.add_argument("--status", default="pending")
-    x.add_argument("--tags", default="")
-    x = ts.add_parser("sub"); x.add_argument("ref"); x.add_argument("title"); x.add_argument("--agent", default=""); x.add_argument("-c", "--code")
+    x.add_argument("--tags", default=""); x.add_argument("--hours", type=float, dest="estimated_hours")
+    x = ts.add_parser("sub"); x.add_argument("ref"); x.add_argument("title"); x.add_argument("--agent", default=""); x.add_argument("-c", "--code"); x.add_argument("--hours", type=float, dest="estimated_hours")
     x = ts.add_parser("status"); x.add_argument("ref"); x.add_argument("status"); x.add_argument("-m", "--message")
     x = ts.add_parser("delete"); x.add_argument("ref")
 
     x = sub.add_parser("plan"); x.add_argument("ref"); x.add_argument("-f", "--file"); x.add_argument("-m", "--message")
-    x.add_argument("--agent", default=DEFAULT_AGENT)
+    x.add_argument("--agent", default=DEFAULT_AGENT); x.add_argument("--hours", type=float, dest="estimated_hours")
     x = sub.add_parser("log"); x.add_argument("ref"); x.add_argument("message"); x.add_argument("--level", default="info")
     x.add_argument("--kind", default="log"); x.add_argument("--agent", default=DEFAULT_AGENT)
     x = sub.add_parser("test"); x.add_argument("ref"); x.add_argument("status", choices=["passed", "failed", "error", "skipped"])
@@ -382,13 +382,18 @@ def main():
             body = {"project_id": detect_project(project), "title": a.title, "code": a.code, "description": a.description,
                     "priority": a.priority, "agent": a.agent, "status": a.status,
                     "tags": [x for x in a.tags.split(",") if x]}
+            if a.estimated_hours is not None:
+                body["estimated_hours"] = a.estimated_hours
             r = call("POST", "/api/tasks", body)
             return out(r, None if J else f"✓ tarea {r['id']} {r['code'] or ''} creada")
         tid = task_id(a.ref, project)
         if a.action == "show":
             return out(call("GET", f"/api/tasks/{tid}"))
         if a.action == "sub":
-            r = call("POST", f"/api/tasks/{tid}/subtasks", {"title": a.title, "agent": a.agent, "code": a.code})
+            sub_body = {"title": a.title, "agent": a.agent, "code": a.code}
+            if a.estimated_hours is not None:
+                sub_body["estimated_hours"] = a.estimated_hours
+            r = call("POST", f"/api/tasks/{tid}/subtasks", sub_body)
             return out(r, None if J else f"✓ subtarea {r['id']} creada")
         if a.action == "status":
             r = call("PATCH", f"/api/tasks/{tid}", {"status": a.status, "note": a.message})
@@ -397,7 +402,10 @@ def main():
             return out(call("DELETE", f"/api/tasks/{tid}"))
     if a.cmd == "plan":
         text = open(a.file, encoding="utf-8").read() if a.file else (a.message or sys.stdin.read())
-        r = call("POST", f"/api/tasks/{task_id(a.ref, project)}/plan", {"plan": text, "agent": a.agent})
+        plan_body = {"plan": text, "agent": a.agent}
+        if a.estimated_hours is not None:
+            plan_body["estimated_hours"] = a.estimated_hours
+        r = call("POST", f"/api/tasks/{task_id(a.ref, project)}/plan", plan_body)
         if not J and r.get("review_state") == "pending_review":
             print("⏸  Plan registrado: espera la aprobación del usuario. No implementes hasta que `orch inbox` muestre «APROBADO».")
             return

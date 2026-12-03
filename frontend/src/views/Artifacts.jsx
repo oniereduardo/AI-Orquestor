@@ -40,7 +40,7 @@ const DocIcon = ({ kind, size = 15, style }) => (
   />
 )
 
-export default function Artifacts({ project, projects, byId, arg, go, setCrumb }) {
+export default function Artifacts({ project, projects, byId, configuredAgents = [], arg, go, setCrumb }) {
   const { lang, en, L } = useT()
   const toast = useToast()
   const { data, error } = useData('/api/artifacts', ['artifact'])
@@ -162,7 +162,7 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
 
       {showPreview && <div className="resizable-col" style={{ flex: 'none', width: panel.width, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--card)', minHeight: 0, position: 'relative' }}>
         <ResizeHandle panel={panel} label={L('Cambiar el ancho de la vista previa', 'Resize preview panel')} />
-        {sel ? <Preview key={sel.path} a={sel} p={projOf(sel.project_id)} go={go} toast={toast} exportArt={exportArt} isBusy={isBusy} onEdit={() => setEditor({ artifact: sel })} onDelete={() => remove(sel)} onBasecamp={() => setBc(sel)} onClose={closePreview} /> : (
+        {sel ? <Preview key={sel.path} a={sel} p={projOf(sel.project_id)} agents={configuredAgents} go={go} toast={toast} exportArt={exportArt} isBusy={isBusy} onEdit={() => setEditor({ artifact: sel })} onDelete={() => remove(sel)} onBasecamp={() => setBc(sel)} onClose={closePreview} /> : (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 32, background: 'var(--elev)', textAlign: 'center' }}>
             <DocIcon kind="document" size={48} />
             <span style={{ fontWeight: 500 }}>{L('Sin vista previa', 'No preview')}</span>
@@ -175,25 +175,28 @@ export default function Artifacts({ project, projects, byId, arg, go, setCrumb }
   )
 }
 
-function Preview({ a, p, go, toast, exportArt, isBusy, onEdit, onDelete, onBasecamp, onClose }) {
+function Preview({ a, p, agents = [], go, toast, exportArt, isBusy, onEdit, onDelete, onBasecamp, onClose }) {
   const { lang, en, L } = useT()
   const { data: full } = useData(`/api/artifacts/${a.project_id}/${encodeURIComponent(a.name)}`, ['artifact.updated'])
   const [asking, setAsking] = useState(false)
+  const [draftOpen, setDraftOpen] = useState(false)
+  const agentNames = agents.map((x) => x.name).filter(Boolean)
   const k = kindOf(a.type, en)
   const content = full?.content ?? ''
   const pages = Math.max(1, Math.round(content.length / 1600))
-  const requestDraft = async () => {
-    if (asking) return
+  const requestDraft = async (recipient) => {
+    if (asking || !recipient) return
+    setDraftOpen(false)
     setAsking(true)
     try {
       await api.post('/api/messages', {
-        recipient: 'Claude Code',
+        recipient,
         sender: 'Usuario',
         kind: 'comment',
         project_id: a.project_id === 'general' ? null : a.project_id,
         body: buildMonthlyDraftPrompt(a),
       })
-      toast(L('Redacción pedida a Claude Code', 'Draft requested from Claude Code'), L('enviado a su buzón', 'sent to its inbox'))
+      toast(L(`Redacción pedida a ${recipient}`, `Draft requested from ${recipient}`), L('enviado a su buzón', 'sent to its inbox'))
     } catch (e) { toast(L('No se pudo enviar la petición', 'Could not send request'), e.message, true) } finally { setAsking(false) }
   }
   return (
@@ -219,9 +222,26 @@ function Preview({ a, p, go, toast, exportArt, isBusy, onEdit, onDelete, onBasec
           </Btn>
           <button className="hv" onClick={onEdit} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 7, border: '1px solid var(--line)' }}><Icon name="edit" size={13} />{L('Editar', 'Edit')}</button>
           {a.type === 'monthly' && (
-            <Btn type="button" onClick={requestDraft} loading={asking} style={{ padding: '7px 11px' }}>
-              <Icon name="spark" size={13} />{L('Pedir redacción a Claude Code', 'Ask Claude Code to draft')}
-            </Btn>
+            <div style={{ position: 'relative' }}>
+              <Btn
+                type="button"
+                disabled={!agentNames.length}
+                onClick={() => (agentNames.length === 1 ? requestDraft(agentNames[0]) : setDraftOpen((o) => !o))}
+                loading={asking}
+                title={!agentNames.length ? L('Configura al menos un agente para redactar', 'Configure at least one agent to draft') : undefined}
+                style={{ padding: '7px 11px' }}
+              >
+                <Icon name="spark" size={13} />{L('Redactar tareas', 'Draft tasks')}{agentNames.length > 1 && <Icon name="chevron" size={12} stroke={2} />}
+              </Btn>
+              {draftOpen && agentNames.length > 1 && (
+                <div className="menu-pop glass" data-state="open" style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, minWidth: 200, padding: 5, borderRadius: 10, zIndex: 40, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontSize: 10.5, color: 'var(--muted)', padding: '4px 8px', textTransform: 'uppercase', letterSpacing: '.04em' }}>{L('Elegir agente', 'Choose agent')}</span>
+                  {agentNames.map((name) => (
+                    <button key={name} type="button" className="hv" onClick={() => requestDraft(name)} style={{ width: '100%', padding: '7px 10px', borderRadius: 6, textAlign: 'left', fontSize: 12.5, color: 'var(--fg)' }}>{name}</button>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
           {a.type === 'monthly' && <button className="hv" onClick={onBasecamp} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 11px', borderRadius: 7, border: '1px solid var(--line)' }}><Icon name="send" size={13} />{L('Publicar en Basecamp', 'Publish to Basecamp')}</button>}
           <CopyBtn onClick={() => { try { navigator.clipboard.writeText(full?.raw ?? content) } catch { /* */ } toast(L('Contenido copiado', 'Content copied'), a.title) }} label={L('Copiar texto', 'Copy text')} icon={<DocIcon kind="markdown" size={14} />} style={{ padding: '7px 11px', borderRadius: 7, color: 'var(--muted)' }} />

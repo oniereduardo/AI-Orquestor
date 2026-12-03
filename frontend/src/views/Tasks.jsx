@@ -263,6 +263,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
                           {selecting && <input type="checkbox" checked={isChecked} onChange={() => {}} aria-label={L(`Seleccionar ${t.ref}`, `Select ${t.ref}`)} style={{ accentColor: 'var(--acc)', pointerEvents: 'none' }} />}
                           <ProjBadge p={t.p} />
                           {t.sprint && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{t.sprint}</span>}
+                          {t.estimated_hours != null && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{t.estimated_hours} h</span>}
                           {(t.blocked_by?.length > 0 || t.tags?.includes('blocked')) && (
                             <span className="mono" title={t.blocked_by?.length ? `${L('Bloqueada por', 'Blocked by')}: ${t.blocked_by.map((d) => `${d.code || '#' + d.id} ${d.title}`).join(', ')}` : L('Bloqueada', 'Blocked')}
                               style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, color: '#F05252', border: '1px solid rgba(240,82,82,.35)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
@@ -590,6 +591,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
             <div className="mono" style={{ display: 'flex', gap: 16, fontSize: 11, color: 'var(--muted)', flexWrap: 'wrap' }}>
               <span>{L('subtareas', 'subtasks')} {doneSubs}/{t.subtasks.length}</span><span>{L('actualizada', 'updated')} {ago(t.updated_at, Date.now(), lang)}</span><span>{L('agente', 'agent')}: {t.agent || '—'}</span>
               {t.sprint && <span>sprint: {t.sprint}</span>}
+              {t.estimated_hours != null && <span>{L('estimado', 'estimate')}: {t.estimated_hours} h</span>}
               {t.review_state === 'approved' && <span style={{ color: '#2FB67C' }}>✓ {L('plan aprobado', 'plan approved')}</span>}
             </div>
           )}

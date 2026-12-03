@@ -37,12 +37,12 @@ def insert_task(conn, body: dict) -> dict:
     ts = now()
     cur = conn.execute(
         "INSERT INTO tasks(project_id,parent_id,code,title,description,status,priority,agent,plan,tags,files,"
-        "sprint,position,created_at,updated_at,completed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "sprint,estimated_hours,position,created_at,updated_at,completed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (body["project_id"], body.get("parent_id"), body.get("code") or None, body["title"],
          body.get("description", ""), body.get("status", "pending"), body.get("priority", "medium"),
          body.get("agent", ""), body.get("plan", ""), json.dumps(body.get("tags", []), ensure_ascii=False),
          json.dumps(body.get("files", []), ensure_ascii=False), (body.get("sprint") or "").strip(),
-         body.get("position", 0), ts, ts, ts if body.get("status") == "done" else None))
+         body.get("estimated_hours"), body.get("position", 0), ts, ts, ts if body.get("status") == "done" else None))
     return get_task_or_404(conn, cur.lastrowid)
 
 
@@ -341,11 +341,18 @@ def set_plan(task_id: int, body: PlanIn):
     with get_conn() as conn:
         t = get_task_or_404(conn, task_id)
         changes = {"plan": body.plan, "review_state": "pending_review" if needs_review(t) else ""}
+        if body.estimated_hours is not None:
+            changes["estimated_hours"] = body.estimated_hours
+        elif t.get("estimated_hours") is None:
+            m = re.search(r"(?:estimad[oa]|duraci[oó]n|tiempo|effort|estimate)[^0-9]{0,20}(\d+(?:[.,]\d+)?)\s*h\b", body.plan, re.I)
+            if m:
+                changes["estimated_hours"] = float(m.group(1).replace(",", "."))
         if body.set_status and t["status"] == "pending":
             changes["status"] = "planning"
         t = _patch(conn, task_id, changes, agent=body.agent)
         add_log(conn, project_id=t["project_id"], task_id=task_id, kind="plan", agent=body.agent,
-                message="Plan de implementación actualizado", data={"plan": body.plan})
+                message="Plan de implementación actualizado" + (f" ({t['estimated_hours']:g} h)" if t.get("estimated_hours") else ""),
+                data={"plan": body.plan, "estimated_hours": t.get("estimated_hours")})
         _plan_artifact(conn, t, body.agent)
     publish("task.updated", t)
     if t.get("review_state") == "pending_review":
@@ -366,9 +373,10 @@ def _art_name(prefix: str, t: dict) -> str:
 def _plan_artifact(conn, t: dict, agent: str) -> None:
     from .artifacts import upsert
     subs = rows(conn.execute("SELECT title, status, agent FROM tasks WHERE parent_id=? AND deleted_at IS NULL ORDER BY position, id", (t["id"],)))
+    est = f"  \n**Tiempo estimado:** {t['estimated_hours']:g} h" if t.get("estimated_hours") else ""
     body = [f"# Plan técnico · {t['title']}", "",
             f"**Tarea:** {t['code'] or '#' + str(t['id'])}  ", f"**Fase actual:** {STATUS_ES[t['status']]}  ",
-            f"**Generado por:** {agent or t['agent'] or 'agente'}", ""]
+            f"**Generado por:** {agent or t['agent'] or 'agente'}{est}", ""]
     if t["description"]:
         body += ["## Objetivo", "", t["description"], ""]
     body += ["## Plan", "", t["plan"].strip(), ""]

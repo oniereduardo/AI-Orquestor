@@ -170,6 +170,8 @@ MIGRATIONS = [
     "CREATE INDEX IF NOT EXISTS ix_task_deps_target ON task_deps(depends_on_id)",
     # Conexión git del proyecto: '' = automática (por el servidor del remoto) o el id de una conexión (git_connections.py)
     "ALTER TABLE projects ADD COLUMN repo_connection TEXT NOT NULL DEFAULT ''",
+    # Tiempo estimado de realización en horas (S2S-025.3)
+    "ALTER TABLE tasks ADD COLUMN estimated_hours REAL",
 ]
 
 

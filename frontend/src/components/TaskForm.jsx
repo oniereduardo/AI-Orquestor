@@ -24,6 +24,7 @@ export default function TaskForm({ task, projects, agentsList = AGENTS, defaultP
     status: task?.status ?? 'pending',
     agent: task?.agent ?? '',
     sprint: task?.sprint ?? '',
+    estimated_hours: task?.estimated_hours != null ? String(task.estimated_hours) : '',
     tags: (task?.tags ?? []).join(', '),
   }))
   const [suggested, setSuggested] = useState('')
@@ -55,10 +56,14 @@ export default function TaskForm({ task, projects, agentsList = AGENTS, defaultP
     const errors = {}
     if (!f.title.trim()) errors.title = L('Escribe un título', 'Enter a title')
     if (!f.project_id) errors.project_id = L('Elige un proyecto', 'Select a project')
+    const estNum = f.estimated_hours.trim() === '' ? null : Number(f.estimated_hours.replace(',', '.'))
+    if (estNum !== null && (Number.isNaN(estNum) || estNum < 0 || estNum > 2000)) {
+      errors.estimated_hours = L('Introduce un número válido de horas', 'Enter a valid number of hours')
+    }
     setErr(errors)
     if (Object.keys(errors).length) { setErrSeq((n) => n + 1); return }
     setBusy(true)
-    const body = { title: f.title.trim(), code: f.code.trim() || null, description: f.description, priority: f.priority, status: f.status, agent: f.agent, sprint: f.sprint.trim(), tags: tagsToList(f.tags) }
+    const body = { title: f.title.trim(), code: f.code.trim() || null, description: f.description, priority: f.priority, status: f.status, agent: f.agent, sprint: f.sprint.trim(), estimated_hours: estNum, tags: tagsToList(f.tags) }
     try {
       let t
       if (editing) {
@@ -136,6 +141,9 @@ export default function TaskForm({ task, projects, agentsList = AGENTS, defaultP
             <datalist id="task-sprints-list">
               {sprints.map((sp) => <option key={sp} value={sp} />)}
             </datalist>
+          </Field>
+          <Field label={L('Tiempo estimado (h)', 'Estimated time (h)')} error={err.estimated_hours} errorKey={errSeq}>
+            <input type="number" min="0" max="2000" step="0.5" value={f.estimated_hours} onChange={set('estimated_hours')} placeholder="4" style={inputStyle} />
           </Field>
         </div>
         <Field label={L('Etiquetas', 'Tags')} hint={L('Separadas por comas. «blocked» marca la tarea como bloqueada.', 'Comma-separated. “blocked” marks the task as blocked.')}>

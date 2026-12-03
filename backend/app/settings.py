@@ -34,7 +34,15 @@ DEFAULTS: dict[str, Any] = {
                  "todoset_id": None, "lista_id": None, "sprint_todosets": {},
                  # rules: [{"match": ["palabra", …], "group": "Grupo en Basecamp"}]; exclude: secciones que no se publican
                  "rules": [], "exclude": [], "account_id": None, "user_agent": ""},
-    "report": {"hours": 160, "language": "es", "title": "Reporte mensual · {mes}"},
+    "report": {
+        "language": "es",
+        "title": "Reporte mensual · {mes}",
+        "accent": "#7C7CF0",
+        "font": "sans",
+        "density": "normal",
+        "show_header": True,
+        "show_footer": True,
+    },
     # [{"name", "role", "color", "delivery": claude-hook|antigravity-hook|opencode-plugin|manual|none}]
     "agents": [],
 }
