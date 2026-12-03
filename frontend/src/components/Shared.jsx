@@ -176,6 +176,82 @@ export function humanSkillName(name = '') {
   }).join(' ')
 }
 
+// Iconos de tecnologías para el stack de cada proyecto (public/languages).
+const STACK_ICONS = [
+  [/flutter/, 'flutter.webp'],
+  [/dart/, 'dart.png'],
+  [/spring/, 'springboot.png'],
+  [/kotlin/, 'kotlin.png'],
+  [/scala/, 'scala.png'],
+  [/\bjava\b/, 'java.webp'],
+  [/maven/, 'maven.png'],
+  [/gradle/, 'gradle.png'],
+  [/android/, 'android.svg'],
+  [/swift/, 'swift.png'],
+  [/\bios\b/, 'ios.png'],
+  [/fastapi/, 'fastapi.svg'],
+  [/django/, 'django.svg'],
+  [/python/, 'python.webp'],
+  [/tailwind/, 'tailwind.svg'],
+  [/vite/, 'vite.svg'],
+  [/react/, 'react.png'],
+  [/typescript|\bts\b/, 'typescript.png'],
+  [/javascript|\bjs\b/, 'js.png'],
+  [/node/, 'node.webp'],
+  [/laravel/, 'laravel.svg'],
+  [/php/, 'php.svg'],
+  [/rails/, 'rails.png'],
+  [/ruby/, 'ruby.svg'],
+  [/rust/, 'rust.png'],
+  [/elixir|phoenix/, 'elixir.png'],
+  [/\bgo\b|golang/, 'go.png'],
+  [/dotnet|\.net/, 'dotnet.png'],
+  [/c#|csharp/, 'csharp.svg'],
+  [/f#|fsharp/, 'fsharp.svg'],
+  [/cmake/, 'cmake.png'],
+  [/c\+\+|cpp/, 'cpp.png'],
+  [/\bc\b/, 'c.png'],
+  [/isar/, 'isar.svg'],
+  [/\bble\b|bluetooth/, 'ble.svg'],
+  [/\bnfc\b/, 'nfc.svg'],
+]
+const STACK_DARK_INVERT = new Set(['rust.png', 'gradle.png'])
+
+export function stackIconFile(label = '') {
+  const n = String(label).toLowerCase()
+  return STACK_ICONS.find(([re]) => re.test(n))?.[1] ?? null
+}
+
+/** Muestra el stack de un proyecto («Flutter · Isar · NFC») con el icono correspondiente junto a cada tecnología. */
+export function StackBadges({ stack, size = 13, align = 'left', fallback = '—' }) {
+  const parts = String(stack || '').split(/\s*[·,]\s*/).map((s) => s.trim()).filter(Boolean)
+  if (!parts.length) return <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{fallback}</span>
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: align === 'right' ? 'flex-end' : 'flex-start', flexWrap: 'wrap', gap: '4px 10px', minWidth: 0 }}>
+      {parts.map((part, idx) => {
+        const file = stackIconFile(part)
+        return (
+          <span key={`${part}-${idx}`} className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+            {file && (
+              <img
+                src={`${import.meta.env.BASE_URL}languages/${file}`}
+                alt=""
+                aria-hidden="true"
+                width={size}
+                height={size}
+                draggable={false}
+                className={STACK_DARK_INVERT.has(file) ? 'lang-dark-invert' : undefined}
+                style={{ width: size, height: size, objectFit: 'contain', display: 'block', flex: 'none' }}
+              />
+            )}
+            <span>{part}</span>
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
 export function ErrorLine({ text, nonce = 0 }) {
   const shake = useShake(text, nonce)
   return (

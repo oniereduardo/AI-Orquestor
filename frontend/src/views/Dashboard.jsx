@@ -4,7 +4,7 @@ import { useData, useLive, useToast } from '../lib/live'
 import { COLUMNS, STATUS, ago, tint } from '../lib/util'
 import { statusLabel, useT } from '../lib/i18n'
 import Icon from '../components/Icons'
-import { CountUp, ErrorLine } from '../components/Shared'
+import { CountUp, ErrorLine, StackBadges } from '../components/Shared'
 import InfoNote from '../components/InfoNote'
 
 const pct = (n, d) => (d ? Math.round((n / d) * 100) : 0)
@@ -144,9 +144,9 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
             <div key={p.id} className={`card dash-card ${(data?.projects?.length ?? 0) <= 60 ? 'stagger-item' : ''}`} style={{ '--i': idx, ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ width: 30, height: 30, borderRadius: 8, display: 'grid', placeItems: 'center', background: tint(meta.color, 0.16), color: meta.color, flex: 'none' }}><Icon name="hex" size={15} stroke={2} /></span>
-                <span style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
                   <span style={{ fontWeight: 600, fontSize: 14 }}>{p.name}</span>
-                  <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }}>{p.stack || '—'}</span>
+                  <StackBadges stack={p.stack} size={13} />
                 </span>
                 <button className="hv" onClick={() => go('tasks', null, p.id)} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, whiteSpace: 'nowrap' }}>{L('Ver tablero', 'Open board')}</button>
               </div>

@@ -13,7 +13,7 @@ import Icon from './Icons'
 import Markdown from './Markdown'
 import ConnectorModal from './ConnectorModal'
 import { AgentModal, HookPreviewModal } from './AgentModals'
-import { AGENT_PRESETS, AgentAvatar, DeliveryBadge, IntegrationItem } from './Shared'
+import { AGENT_PRESETS, AgentAvatar, DeliveryBadge, IntegrationItem, stackIconFile } from './Shared'
 
 const STEP_NAMES_ES = ['Bienvenida', 'Proyectos', 'Agentes', 'Integraciones', 'Reglas', 'Listo']
 const STEP_NAMES_EN = ['Welcome', 'Projects', 'Agents', 'Integrations', 'Rules', 'All set']
@@ -436,7 +436,10 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
                         <input type="checkbox" disabled={!!r.reg} checked={on} onChange={() => setSel((x) => ({ ...x, [r.path]: !x[r.path] }))} style={{ accentColor: 'var(--acc)', width: 15, height: 15, flex: 'none' }} />
                         <span style={{ fontWeight: 600, flex: 1, minWidth: 0 }} className="trunc">{r.name}</span>
                         <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, padding: '2px 7px', borderRadius: 999, background: tint(r.color, 0.14), color: 'var(--fg)', flex: 'none' }}>
-                          <span style={{ width: 6, height: 6, borderRadius: '50%', background: r.color }} />{r.stack || L('Otra', 'Other')}
+                          {stackIconFile(r.stack)
+                            ? <img src={`${import.meta.env.BASE_URL}languages/${stackIconFile(r.stack)}`} alt="" aria-hidden="true" width={12} height={12} style={{ width: 12, height: 12, objectFit: 'contain', display: 'block' }} />
+                            : <span style={{ width: 6, height: 6, borderRadius: '50%', background: r.color }} />}
+                          {r.stack || L('Otra', 'Other')}
                         </span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="isar-g" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#6366F1"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="12" cy="5.5" rx="7.5" ry="3" fill="url(#isar-g)" fill-opacity=".28" stroke="url(#isar-g)" stroke-width="1.8"/>
+  <path d="M4.5 5.5v5.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V5.5" stroke="url(#isar-g)" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M4.5 11v6.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V11" stroke="url(#isar-g)" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

@@ -15,7 +15,7 @@ import { AgentModal, HookPreviewModal } from '../components/AgentModals'
 import { Btn, Seg, inputStyle } from '../components/Form'
 import {
   AUTO_DELIVERY_TYPES, AgentAvatar, Card, CardHead, CardRow, ChipInput,
-  DELIVERY_FILE_LABEL, DeliveryBadge, IntegrationItem, Switch,
+  DELIVERY_FILE_LABEL, DeliveryBadge, IntegrationItem, StackBadges, Switch,
 } from '../components/Shared'
 
 const LOCAL_URL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
@@ -236,7 +236,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 18px', borderBottom: i === allProjects.length - 1 ? 0 : '1px solid var(--line)', flexWrap: 'wrap' }}>
               <span style={{ width: 10, height: 10, borderRadius: 3, background: p.color, flex: 'none' }} />
               <span style={{ fontWeight: 500, flex: 1, minWidth: 140 }}>{p.name}</span>
-              <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', minWidth: 110 }}>{p.stack || '—'}</span>
+              <StackBadges stack={p.stack} size={14} align="right" />
               <Switch on={visible} label={L(`Mostrar ${p.name} en el panel`, `Show ${p.name} in dashboard`)} onToggle={() => {
                 const next = visible ? [...hidden, p.id] : [...hidden].filter((x) => x !== p.id)
                 save({ hidden_projects: next }, visible ? L(`${p.short} oculto del panel`, `${p.short} hidden from dashboard`) : L(`${p.short} visible en el panel`, `${p.short} visible in dashboard`))
