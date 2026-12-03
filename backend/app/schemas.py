@@ -172,6 +172,7 @@ class HandoffIn(BaseModel):
 
 class MonthlyReportIn(BaseModel):
     month: str = Field(..., pattern=r"^\d{4}-\d{2}$")
+    project_id: Optional[str] = None
     project_ids: list[str] = []
 
 

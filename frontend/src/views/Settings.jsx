@@ -924,7 +924,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
       <div id="set-notifications" style={{ scrollMarginTop: 16 }}>
         <Card>
           <CardHead
-            title={L("Avisos", "Notifications")}
+            title={L("Notificaciones", "Notifications")}
             sub={L(
               "En el navegador si el panel está en otra pestaña, y en el sistema cuando el panel está cerrado.",
               "In the browser when the dashboard is in another tab, and via OS when closed.",

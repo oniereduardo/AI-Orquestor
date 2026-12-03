@@ -310,7 +310,7 @@ export function Shell() {
       document.documentElement.classList.toggle('light', next === 'light')
     }, src)
   }, [theme, setTheme])
-  const ctx = { project, projects, allProjects, byId, configuredAgents, go, arg: route.arg, setCrumb, openOnboarding: () => setObOpen(true), theme, setTheme: changeTheme }
+  const ctx = { project, setProject, projects, allProjects, byId, configuredAgents, go, arg: route.arg, setCrumb, openOnboarding: () => setObOpen(true), theme, setTheme: changeTheme }
   const offMin = offline ? Math.max(1, Math.round((Date.now() - live.offline.since) / 60000)) : 0
   const backendHost = (settings.backend_url || 'http://127.0.0.1:8000').replace(/^https?:\/\//, '')
 

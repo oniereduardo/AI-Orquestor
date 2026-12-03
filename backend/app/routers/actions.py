@@ -181,15 +181,23 @@ def regenerate_project_map(body: ProjectMapIn):
 
 @router.post("/monthly-report")
 def monthly_report(body: MonthlyReportIn):
-    """Materia prima del reporte: tareas cerradas en el mes + commits (sin merges) de cada repo.
-    La redacción final (pasado, sin códigos, horas) la hace el agente siguiendo core-rules."""
+    """Materia prima del reporte mensual: genera un artefacto independiente por proyecto
+    (solo el proyecto activo, o un documento separado por cada proyecto si se elige «all»)."""
     start = f"{body.month}-01"
     y, m = map(int, body.month.split("-"))
     end = f"{y + (m == 12)}-{(m % 12) + 1:02d}-01"
+    target_ids: list[str] = []
+    if body.project_id and body.project_id != "all":
+        target_ids = [body.project_id]
+    elif body.project_ids:
+        target_ids = [pid for pid in body.project_ids if pid and pid != "all"]
+
     with get_conn() as conn:
         projects = rows(conn.execute("SELECT * FROM projects" + (
-            f" WHERE id IN ({','.join('?' * len(body.project_ids))})" if body.project_ids else ""),
-            body.project_ids))
+            f" WHERE id IN ({','.join('?' * len(target_ids))})" if target_ids else " ORDER BY name"),
+            target_ids))
+        if target_ids and not projects:
+            raise HTTPException(404, f"Proyecto '{target_ids[0]}' no existe")
         out: list[dict[str, Any]] = []
         for p in projects:
             done = rows(conn.execute(
@@ -205,11 +213,27 @@ def monthly_report(body: MonthlyReportIn):
             est_hours = round(sum(float(t.get("estimated_hours") or 0) for t in done), 1)
             out.append({"project_id": p["id"], "project": p["name"], "tasks_done": done, "commits": commits,
                         "active_days": len({c["date"] for c in commits}), "suggested_hours": est_hours})
-    out_file = PROJECTS_DIR / f"report-{body.month}.json"
-    out_file.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
-    art = _monthly_artifact(body.month, out)
-    return {"month": body.month, "projects": out, "saved_to": str(out_file), "artifact": art["path"],
-            "note": "Horas calculadas a partir del tiempo estimado de cada tarea completada."}
+
+    arts: list[dict[str, Any]] = []
+    saved_files: list[str] = []
+    for entry in out:
+        pdir = PROJECTS_DIR / entry["project_id"]
+        pdir.mkdir(parents=True, exist_ok=True)
+        out_file = pdir / f"report-{body.month}.json"
+        out_file.write_text(json.dumps(entry, indent=2, ensure_ascii=False), encoding="utf-8")
+        saved_files.append(str(out_file))
+        arts.append(_monthly_project_artifact(body.month, entry))
+
+    return {
+        "month": body.month,
+        "project_id": body.project_id or ("all" if not target_ids else target_ids[0]),
+        "projects": out,
+        "count": len(arts),
+        "saved_to": saved_files[0] if len(saved_files) == 1 else saved_files,
+        "artifact": arts[0]["path"] if arts else None,
+        "artifacts": [a["path"] for a in arts],
+        "note": "Se generó un reporte mensual independiente por cada proyecto seleccionado.",
+    }
 
 
 def _report_cfg() -> dict:
@@ -221,8 +245,8 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
 MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 
-def _monthly_artifact(month: str, data: list[dict]) -> dict:
-    """Materia prima del reporte mensual como artefacto general (la redacción final la hace el agente)."""
+def _monthly_project_artifact(month: str, p: dict) -> dict:
+    """Materia prima del reporte mensual guardada como artefacto propio del proyecto."""
     from .artifacts import upsert
     y, m = month.split("-")
     rc = _report_cfg()
@@ -233,32 +257,32 @@ def _monthly_artifact(month: str, data: list[dict]) -> dict:
         raw_title = re.sub(r"(?i)^reporte mensual", "Monthly report", raw_title) if raw_title else "Monthly report · {mes}"
     elif not is_en and (not raw_title or raw_title.lower().startswith("monthly report")):
         raw_title = re.sub(r"(?i)^monthly report", "Reporte mensual", raw_title) if raw_title else "Reporte mensual · {mes}"
-    title = re.sub(r"(?i)\{mes\}", label, raw_title)
-    total_hours = round(sum(float(p.get("suggested_hours") or 0) for p in data), 1)
+    base_title = re.sub(r"(?i)\{mes\}", label, raw_title)
+    title = f"{base_title} · {p['project']}"
+    est_hours = round(float(p.get("suggested_hours") or 0), 1)
     if is_en:
         lines = [f"# {title}", "",
-                 "> [!NOTE]", "> Raw material generated from Actions: completed tasks and commits of the month per project. "
-                 f"Estimated total from completed tasks: {total_hours:g} h.", "",
+                 "> [!NOTE]", f"> Raw material generated from Actions for **{p['project']}**: completed tasks and commits of the month. "
+                 f"Estimated total from completed tasks: {est_hours:g} h.", "",
                  "## Summary", "", "| Project | Completed tasks | Commits | Active days | Estimated hours |",
                  "| --- | --- | --- | --- | --- |"]
     else:
         lines = [f"# {title}", "",
-                 "> [!NOTE]", "> Materia prima generada desde Acciones: tareas cerradas y commits del mes por proyecto. "
-                 f"Total estimado según las tareas completadas: {total_hours:g} h.", "",
+                 "> [!NOTE]", f"> Materia prima generada desde Acciones para **{p['project']}**: tareas cerradas y commits del mes. "
+                 f"Total estimado según las tareas completadas: {est_hours:g} h.", "",
                  "## Resumen", "", "| Proyecto | Tareas cerradas | Commits | Días con actividad | Horas estimadas |",
                  "| --- | --- | --- | --- | --- |"]
-    for p in data:
-        lines.append(f"| {p['project']} | {len(p['tasks_done'])} | {len(p['commits'])} | {p['active_days']} | {p['suggested_hours']:g} h |")
-    for p in data:
-        if not (p["tasks_done"] or p["commits"]):
-            continue
+    lines.append(f"| {p['project']} | {len(p['tasks_done'])} | {len(p['commits'])} | {p['active_days']} | {est_hours:g} h |")
+    if p["tasks_done"] or p["commits"]:
         lines += ["", f"## {p['project']}", ""]
         if p["tasks_done"]:
             lines += ["### Completed tasks" if is_en else "### Tareas cerradas", ""] + [f"- {t['title']}" for t in p["tasks_done"]] + [""]
         if p["commits"]:
             lines += ["### Commits", ""] + [f"- {c['date']} · {c['subject']}" for c in p["commits"][:80]]
-    return upsert("general", f"reporte-mensual-{month}.md", title, "monthly", "\n".join(lines) + "\n",
-                  author="monthly-report", tags=["reporte", month])
+    else:
+        lines += ["", "_No completed tasks or commits recorded for this month._" if is_en else "_Sin tareas cerradas ni commits registrados en este mes._"]
+    return upsert(p["project_id"], f"reporte-mensual-{month}.md", title, "monthly", "\n".join(lines) + "\n",
+                  author="monthly-report", tags=["reporte", month, p["project_id"]])
 
 
 EXAMPLES = [

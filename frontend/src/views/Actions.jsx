@@ -6,7 +6,7 @@ import { ago, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
 import Icon, { PlayIcon } from '../components/Icons'
 import { Btn, GlassTabs, MonthPicker } from '../components/Form'
-import { ResultConsole } from '../components/Shared'
+import { ProjectIcon, ResultConsole } from '../components/Shared'
 import InfoNote from '../components/InfoNote'
 import { CustomActionModal, ImportExportModal, PresetsModal, RunActionModal, ShareToRepoModal, joinArgs } from '../components/ActionModals'
 
@@ -18,7 +18,7 @@ const GRID = 'minmax(260px, 1.8fr) minmax(150px, .9fr) 132px 112px'
 const BUILTIN_ACTIONS = [
   ['workflow-status', 'Estado del flujo', 'Workflow status', 'GET', 'Tareas activas por proyecto y agente, y último relevo', 'Active tasks by project and agent, plus latest handoff', [], false, '/api/actions/workflow-status'],
   ['project-map', 'Mapa del proyecto', 'Project map', 'POST', 'Regenera el mapa de arquitectura del proyecto en el orquestador', 'Regenerates the project architecture map inside the orchestrator', ['PROJECT'], false, '/api/actions/project-map', (c) => ({ project_id: c.project })],
-  ['monthly-report', 'Reporte mensual', 'Monthly report', 'POST', 'Reúne tareas cerradas y commits del mes para el reporte', 'Collects closed tasks and commits for the monthly report', ['MONTH'], false, '/api/actions/monthly-report', (c) => ({ month: c.month })],
+  ['monthly-report', 'Reporte mensual', 'Monthly report', 'POST', 'Reúne tareas cerradas y commits del mes para el reporte', 'Collects closed tasks and commits for the monthly report', ['PROJECT_OR_ALL', 'MONTH'], false, '/api/actions/monthly-report', (c) => ({ month: c.month, project_id: c.project || 'all' })],
   ['graph-sync', 'Sincronizar red', 'Sync network', 'POST', 'Regenera los módulos y dependencias de la red desde el código', 'Rebuilds use-case network modules and dependencies from code', ['PROJECT'], false, '/api/graph/sync', (c) => ({ project_id: c.project })],
 ]
 
@@ -36,11 +36,16 @@ function parseArtifactArg(pathStr) {
   return ''
 }
 
-export default function Actions({ projects, project: globalProject, go, setCrumb }) {
+export default function Actions({ projects, project: globalProject = 'all', setProject: setGlobalProject, go, setCrumb }) {
   const { lang, en, L } = useT()
   const toast = useToast()
   const confirm = useConfirm()
-  const [project, setProject] = useState(() => (globalProject !== 'all' ? globalProject : projects[0]?.id ?? ''))
+  const [localProject, setLocalProject] = useState(() => globalProject || 'all')
+  const project = setGlobalProject ? (globalProject || 'all') : localProject
+  const setProject = (next) => {
+    setLocalProject(next)
+    setGlobalProject?.(next)
+  }
   const [month, setMonth] = useState(() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7) })
   const [open, setOpen] = useState(null)
   const [running, setRunning] = useState(null)
@@ -59,10 +64,9 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
   const [customResults, setCustomResults] = useState({})
 
   useEffect(() => {
-    if (globalProject !== 'all') setProject(globalProject)
-    else if (!project && projects[0]?.id) setProject(projects[0].id)
-  }, [globalProject, projects, project])
-  useEffect(() => { setCrumb(`${L('acciones', 'actions')} / ${project || L('todas', 'all')}`) }, [project, setCrumb, en]) // eslint-disable-line react-hooks/exhaustive-deps
+    setLocalProject(globalProject || 'all')
+  }, [globalProject])
+  useEffect(() => { setCrumb(`${L('acciones', 'actions')} / ${project === 'all' ? L('todos', 'all') : project}`) }, [project, setCrumb, en]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const openArtifact = (pathStr) => go('artifacts', parseArtifactArg(pathStr))
 
@@ -73,7 +77,7 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
     const desc = en ? descEn : descEs
     setOpen(id)
     if (isExt && !confirmExt) { toast(L('Confirma la llamada a la red externa', 'Confirm external network call'), title, true); return }
-    if (params.includes('PROJECT') && !project) { toast(L('Elige un proyecto antes de ejecutar', 'Select a project first'), title, true); return }
+    if (params.includes('PROJECT') && (!project || project === 'all')) { toast(L('Elige un proyecto específico antes de ejecutar', 'Select a specific project first'), title, true); return }
     const body = bodyFn?.({ project, month })
     const ok = method === 'GET' || await confirm({
       title: L(`Ejecutar ${title}`, `Run ${title}`), detail: desc, prefix: method,
@@ -188,9 +192,17 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{L('Proyecto', 'Project')}</span>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`pill ${project === 'all' ? 'on' : ''}`}
+            onClick={() => setProject('all')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 11px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 12 }}
+          >
+            {L('Todos', 'All')}
+          </button>
           {projects.map((p) => (
             <button key={p.id} type="button" className={`pill ${project === p.id ? 'on' : ''}`} onClick={() => setProject(p.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 11px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 12 }}>
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: p.color }} />{p.short}
+              <ProjectIcon project={p} size={15} />{p.short}
             </button>
           ))}
         </div>
@@ -211,7 +223,15 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
             const title = en ? titleEn : titleEs
             const r = results[id]
             const isRunning = running === id
-            const params = paramsDef.map((x) => (x === 'PROJECT' ? proj?.short ?? (project || '—') : x === 'MONTH' ? month : x))
+            const params = paramsDef.map((x) => (
+              x === 'PROJECT'
+                ? (proj?.short ?? (project === 'all' ? L('elige proyecto', 'pick project') : project || '—'))
+                : x === 'PROJECT_OR_ALL'
+                  ? (project === 'all' ? L('Todos', 'All') : (proj?.short ?? project))
+                  : x === 'MONTH'
+                    ? month
+                    : x
+            ))
             return (
               <div key={id} style={{ borderBottom: idx === BUILTIN_ACTIONS.length - 1 ? 0 : '1px solid var(--line)' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '12px 16px', alignItems: 'center' }}>

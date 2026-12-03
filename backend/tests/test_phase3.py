@@ -78,18 +78,23 @@ def test_github_and_hosting(client, root, monkeypatch):
 
 def test_report_template(client, root):
     client.patch("/api/settings", json={"report": {"title": "Informe de {mes}", "accent": "#2FB67C", "font": "serif", "density": "airy"}})
-    r = client.post("/api/actions/monthly-report", json={"month": "2026-11"}).json()
-    assert isinstance(r["projects"], list)
-    art = client.get("/api/artifacts/general/reporte-mensual-2026-11.md").json()
-    assert art["title"] == "Informe de noviembre 2026"
+    r = client.post("/api/actions/monthly-report", json={"month": "2026-11", "project_id": "all"}).json()
+    assert isinstance(r["projects"], list) and len(r["artifacts"]) >= 2
+    art_a = client.get("/api/artifacts/alpha/reporte-mensual-2026-11.md").json()
+    art_b = client.get("/api/artifacts/beta/reporte-mensual-2026-11.md").json()
+    assert art_a["title"].startswith("Informe de noviembre 2026")
+    assert art_b["title"].startswith("Informe de noviembre 2026")
     rep = client.get("/api/settings").json()["report"]
     assert rep["language"] == "es" and rep["accent"] == "#2FB67C" and rep["font"] == "serif" and "hours" not in rep
 
-    # Switching report language to English translates the default title & month
+    # Switching report language to English and running for only 'alpha' updates only alpha, leaving beta intact
     client.patch("/api/settings", json={"report": {"language": "en", "title": "Reporte mensual · {mes}"}})
-    client.post("/api/actions/monthly-report", json={"month": "2026-11"})
-    art_en = client.get("/api/artifacts/general/reporte-mensual-2026-11.md").json()
-    assert art_en["title"] == "Monthly report · November 2026" and "## Summary" in art_en["content"]
+    r_one = client.post("/api/actions/monthly-report", json={"month": "2026-11", "project_id": "alpha"}).json()
+    assert r_one["count"] == 1
+    art_en = client.get("/api/artifacts/alpha/reporte-mensual-2026-11.md").json()
+    art_b_after = client.get("/api/artifacts/beta/reporte-mensual-2026-11.md").json()
+    assert art_en["title"].startswith("Monthly report · November 2026") and "## Summary" in art_en["content"]
+    assert art_b_after["title"].startswith("Informe de noviembre 2026")
     client.patch("/api/settings", json={"report": {"language": "es", "title": "Reporte mensual · {mes}"}})
 
 
