@@ -766,10 +766,37 @@ function ConfigureIntegrationsSection({ goTab }) {
     return { group: null, excluded: false }
   }
 
-  const otherConnectors = (ints?.integrations ?? []).filter((i) => i.provider !== 'basecamp')
+  const configuredList = (ints?.integrations ?? []).filter((i) => i.configured)
+  const basecampConfigured = configuredList.some((i) => (i.provider || i.id) === 'basecamp')
+  const otherConnectors = configuredList.filter((i) => (i.provider || i.id) !== 'basecamp')
+
+  if (ints && configuredList.length === 0) {
+    return (
+      <Card>
+        <div style={{ padding: '44px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center' }}>
+          <span style={{ width: 46, height: 46, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--muted)' }}>
+            <Icon name="plug" size={20} />
+          </span>
+          <div style={{ fontWeight: 600, fontSize: 15 }}>
+            {L('No hay integraciones configuradas', 'No integrations configured')}
+          </div>
+          <p style={{ margin: 0, maxWidth: 420, fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.55 }}>
+            {L(
+              'Conecta primero una integración (Basecamp, Jira, Linear, GitLab, GitHub, Bitbucket o Slack) para personalizar aquí sus reglas y opciones.',
+              'Connect an integration first (Basecamp, Jira, Linear, GitLab, GitHub, Bitbucket, or Slack) to customize its rules and options here.',
+            )}
+          </p>
+          <Btn primary type="button" onClick={() => goTab('integrations')} style={{ marginTop: 4, padding: '7px 14px', fontSize: 12.5 }}>
+            <Icon name="plug" size={13} />{L('Ir a Integraciones', 'Go to Integrations')}
+          </Btn>
+        </div>
+      </Card>
+    )
+  }
 
   return (
     <>
+      {basecampConfigured && (
       <Card>
         <CardHead
           title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><IntegrationLogo provider="basecamp" size={20} />Basecamp</span>}
@@ -872,11 +899,12 @@ function ConfigureIntegrationsSection({ goTab }) {
           </div>
         </div>
       </Card>
+      )}
 
       {otherConnectors.length > 0 && (
         <Card>
           <CardHead
-            title={L('Otros conectores', 'Other connectors')}
+            title={L('Conectores configurados', 'Configured connectors')}
             sub={L('Gestiona credenciales y conexiones activas desde Integraciones.', 'Manage credentials and active connections from Integrations.')}
             right={<button type="button" className="hv" onClick={() => goTab('integrations')} style={{ padding: '6px 11px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{L('Abrir Integraciones', 'Open Integrations')}</button>}
           />
@@ -884,10 +912,10 @@ function ConfigureIntegrationsSection({ goTab }) {
             <CardRow
               key={item.id}
               title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><IntegrationLogo provider={item.provider || item.id} size={18} />{item.name}</span>}
-              sub={item.url || (item.configured ? L('Conectado', 'Connected') : L('Sin configurar', 'Not configured'))}
+              sub={item.url || L('Conectado', 'Connected')}
             >
-              <span className="mono" style={{ fontSize: 11, color: item.configured ? '#2FB67C' : 'var(--muted)' }}>
-                {item.configured ? L('Activo', 'Active') : L('Pendiente', 'Pending')}
+              <span className="mono" style={{ fontSize: 11, color: '#2FB67C' }}>
+                {L('Activo', 'Active')}
               </span>
             </CardRow>
           ))}
