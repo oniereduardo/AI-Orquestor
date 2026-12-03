@@ -222,30 +222,29 @@ export function stackIconFile(label = '') {
   return STACK_ICONS.find(([re]) => re.test(n))?.[1] ?? null
 }
 
-/** Muestra el stack de un proyecto («Flutter · Isar · NFC») con el icono correspondiente junto a cada tecnología. */
-export function StackBadges({ stack, size = 13, align = 'left', fallback = '—' }) {
+/** Muestra el stack de un proyecto («Flutter · Isar · NFC») usando solo los iconos de cada tecnología (con tooltip). */
+export function StackBadges({ stack, size = 16, align = 'left', fallback = '—' }) {
   const parts = String(stack || '').split(/\s*[·,]\s*/).map((s) => s.trim()).filter(Boolean)
   if (!parts.length) return <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{fallback}</span>
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: align === 'right' ? 'flex-end' : 'flex-start', flexWrap: 'wrap', gap: '4px 10px', minWidth: 0 }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: align === 'right' ? 'flex-end' : 'flex-start', flexWrap: 'wrap', gap: 8, minWidth: 0 }}>
       {parts.map((part, idx) => {
         const file = stackIconFile(part)
+        if (!file) {
+          return <span key={`${part}-${idx}`} className="mono" style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{part}</span>
+        }
         return (
-          <span key={`${part}-${idx}`} className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-            {file && (
-              <img
-                src={`${import.meta.env.BASE_URL}languages/${file}`}
-                alt=""
-                aria-hidden="true"
-                width={size}
-                height={size}
-                draggable={false}
-                className={STACK_DARK_INVERT.has(file) ? 'lang-dark-invert' : undefined}
-                style={{ width: size, height: size, objectFit: 'contain', display: 'block', flex: 'none' }}
-              />
-            )}
-            <span>{part}</span>
-          </span>
+          <img
+            key={`${part}-${idx}`}
+            src={`${import.meta.env.BASE_URL}languages/${file}`}
+            alt={part}
+            title={part}
+            width={size}
+            height={size}
+            draggable={false}
+            className={STACK_DARK_INVERT.has(file) ? 'lang-dark-invert' : undefined}
+            style={{ width: size, height: size, objectFit: 'contain', display: 'block', flex: 'none' }}
+          />
         )
       })}
     </span>

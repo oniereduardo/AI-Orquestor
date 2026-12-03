@@ -322,7 +322,7 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
       const act = tasks.filter((t) => t.project_id === n.project_id && t.status !== 'done')
       insp = {
         actions: [[L('Editar', 'Edit'), 'edit', () => onEdit({ kind: 'node', node: n })], [L('Conectar', 'Connect'), 'network', () => onEdit({ kind: 'edge', source: n.id })]],
-        kind: L('Proyecto', 'Project'), title: p.name, sub: p.stack ? <StackBadges stack={p.stack} size={13} /> : 'general', color: p.color,
+        kind: L('Proyecto', 'Project'), title: p.name, sub: p.stack ? <StackBadges stack={p.stack} size={16} /> : 'general', color: p.color,
         stats: Object.entries(UCST).map(([k, v]) => ({ v: ucs.filter((u) => u.status === k).length, l: ucStatusLabel(k, lang), c: v.color })),
         sections: [
           { title: L('Casos de uso', 'Use cases'), items: ucs.map((u) => ({ key: u.id, label: u.label, meta: ucStatusLabel(u.status, lang), c: UCST[u.status]?.color, go: () => onSelect(u.id) })) },

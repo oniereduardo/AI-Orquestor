@@ -236,7 +236,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 18px', borderBottom: i === allProjects.length - 1 ? 0 : '1px solid var(--line)', flexWrap: 'wrap' }}>
               <span style={{ width: 10, height: 10, borderRadius: 3, background: p.color, flex: 'none' }} />
               <span style={{ fontWeight: 500, flex: 1, minWidth: 140 }}>{p.name}</span>
-              <StackBadges stack={p.stack} size={14} align="right" />
+              <StackBadges stack={p.stack} size={17} align="right" />
               <Switch on={visible} label={L(`Mostrar ${p.name} en el panel`, `Show ${p.name} in dashboard`)} onToggle={() => {
                 const next = visible ? [...hidden, p.id] : [...hidden].filter((x) => x !== p.id)
                 save({ hidden_projects: next }, visible ? L(`${p.short} oculto del panel`, `${p.short} hidden from dashboard`) : L(`${p.short} visible en el panel`, `${p.short} visible in dashboard`))

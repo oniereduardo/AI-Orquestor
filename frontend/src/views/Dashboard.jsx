@@ -146,7 +146,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
                 <span style={{ width: 30, height: 30, borderRadius: 8, display: 'grid', placeItems: 'center', background: tint(meta.color, 0.16), color: meta.color, flex: 'none' }}><Icon name="hex" size={15} stroke={2} /></span>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
                   <span style={{ fontWeight: 600, fontSize: 14 }}>{p.name}</span>
-                  <StackBadges stack={p.stack} size={13} />
+                  <StackBadges stack={p.stack} size={15} />
                 </span>
                 <button className="hv" onClick={() => go('tasks', null, p.id)} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, whiteSpace: 'nowrap' }}>{L('Ver tablero', 'Open board')}</button>
               </div>
