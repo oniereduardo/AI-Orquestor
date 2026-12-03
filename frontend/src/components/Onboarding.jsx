@@ -1008,10 +1008,15 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
                 </p>
               </div>
               <div
+                className="scroll-shadows"
                 style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
                   gap: 10,
+                  maxHeight: 268,
+                  overflowY: "auto",
+                  paddingRight: 4,
+                  alignContent: "start",
                 }}
               >
                 {AGENT_PRESETS.map((p) => {
@@ -1141,7 +1146,15 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
                   </span>
                 ) : (
                   <div
-                    style={{ display: "flex", flexDirection: "column", gap: 6 }}
+                    className="scroll-shadows"
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 6,
+                      maxHeight: 152,
+                      overflowY: "auto",
+                      paddingRight: 4,
+                    }}
                   >
                     {agentsCfg.map((a) => (
                       <div
@@ -1208,10 +1221,15 @@ export default function Onboarding({ onClose, projects, go, initialStep = 0 }) {
                 </p>
               </div>
               <div
+                className="scroll-shadows"
                 style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
                   gap: 12,
+                  maxHeight: 360,
+                  overflowY: "auto",
+                  paddingRight: 4,
+                  alignContent: "start",
                 }}
               >
                 {integrations.map((item) => (

@@ -85,7 +85,7 @@ export function presenceLabel(presence, lang = 'es') {
 // Logos de agentes conocidos (public/agents). Se reconocen por el nombre: «Claude Code», «Gemini CLI», «Codex»…
 const AGENT_ICONS = [
   [/antigravity/, 'antigravity.png'], [/claude/, 'claude.png'], [/codex|openai|chatgpt/, 'codex.svg'],
-  [/cursor/, 'cursor.png'], [/gemini/, 'gemini.png'], [/opencode/, 'opencode.png'],
+  [/copilot/, 'copilot.svg'], [/cursor/, 'cursor.png'], [/gemini/, 'gemini.png'], [/opencode/, 'opencode.png'],
   [/openrouter/, 'openrouter.png'], [/windsurf|winsurf|codeium/, 'windsurf.png'],
 ]
 
@@ -109,6 +109,9 @@ const INTEGRATION_ICONS = [
   [/github/, 'github.png'],
   [/basecamp/, 'basecamp.png'],
   [/jira/, 'jira.svg'],
+  [/linear/, 'linear.svg'],
+  [/bitbucket/, 'bitbucket.svg'],
+  [/slack/, 'slack.svg'],
   [/figma/, 'figma.svg'],
   [/wso2/, 'wso2.png'],
   [/swagger/, 'swagger.svg'],
