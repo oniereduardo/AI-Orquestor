@@ -256,7 +256,7 @@ def _patch(conn, task_id: int, changes: dict, note: Optional[str] = None, agent:
             "pending": "Pendiente",
             "planning": "Planificación",
             "in_progress": "Implementación",
-            "testing": "Testing / QA",
+            "testing": "Pruebas / QA",
             "done": "Completada",
         }
         if after["status"] == "done":
@@ -397,7 +397,7 @@ def set_plan(task_id: int, body: PlanIn):
 
 
 # ---------- artefactos automáticos (diseño: «aparecen en cuanto una tarea cierra una fase») ----------
-STATUS_ES = {"pending": "Pendiente", "planning": "Planificación", "in_progress": "Implementación", "testing": "Testing / QA", "done": "Completada"}
+STATUS_ES = {"pending": "Pendiente", "planning": "Planificación", "in_progress": "Implementación", "testing": "Pruebas / QA", "done": "Completada"}
 
 
 def _art_name(prefix: str, t: dict) -> str:

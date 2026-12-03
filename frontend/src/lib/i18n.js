@@ -52,12 +52,12 @@ export const UCST_EN = {
 }
 
 export function statusLabel(key, lang = currentLang) {
-  const es = { pending: 'Pendiente', planning: 'Planificación', in_progress: 'Implementación', testing: 'Testing / QA', done: 'Completada' }
+  const es = { pending: 'Pendiente', planning: 'Planificación', in_progress: 'Implementación', testing: 'Pruebas / QA', done: 'Completada' }
   return (lang === 'en' ? STATUS_EN[key] : es[key]) ?? key
 }
 
 export function columnLabel(id, lang = currentLang) {
-  const es = { planning: 'Planificación', implementation: 'Implementación', testing: 'Testing / QA', done: 'Completadas' }
+  const es = { planning: 'Planificación', implementation: 'Implementación', testing: 'Pruebas / QA', done: 'Completadas' }
   return (lang === 'en' ? COLUMN_EN[id] : es[id]) ?? id
 }
 

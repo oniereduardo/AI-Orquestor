@@ -19,7 +19,7 @@ PHASE_META = [
     ("pending", "Pendiente"),
     ("planning", "Planificación"),
     ("in_progress", "Implementación"),
-    ("testing", "Testing / QA"),
+    ("testing", "Pruebas / QA"),
 ]
 CREATED_STATUS_RE = re.compile(r"estado\s+(pending|planning|in_progress|testing|done)\b")
 
