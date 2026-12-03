@@ -455,7 +455,7 @@ function IntegrationsSection() {
     const ok = await confirm({
       always: true, danger: true, ok: L('Quitar integración', 'Remove integration'),
       title: L(`¿Quitar ${item.name}?`, `Remove ${item.name}?`),
-      detail: L(`Las claves se borrarán de este equipo.${item.legacy_keychain ? ' También se borran las credenciales antiguas del llavero (cuenta «basecamp»).' : ''}`, `Keys will be deleted from this machine.${item.legacy_keychain ? ' The old keychain credentials (account “basecamp”) are deleted too.' : ''}`),
+      detail: L('Las claves se borrarán de este equipo.', 'Keys will be deleted from this machine.'),
       prefix: 'DELETE', command: `/api/integrations/${item.id}`,
     })
     if (!ok) return

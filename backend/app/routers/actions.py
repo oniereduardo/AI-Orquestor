@@ -1,5 +1,4 @@
-"""Acciones nativas del panel: relevos, mapa del proyecto, reporte mensual, avisos y pruebas (sustituyen a los
-antiguos sync_agents.sh y update_project_map.py). El contrato OpenAPI → tareas es un conector: routers/openapi.py."""
+"""Acciones nativas del panel: relevos, mapa del proyecto, reporte mensual, avisos y pruebas."""
 import json
 import subprocess
 import sys
@@ -20,18 +19,18 @@ from .tasks import _patch, add_log, get_task_or_404, insert_task
 router = APIRouter(prefix="/api/actions", tags=["actions"])
 
 CATALOG = [
-    {"id": "workflow-status", "method": "GET", "replaces": "sync_agents.sh status",
+    {"id": "workflow-status", "method": "GET",
      "description": "Estado del orquestador: tareas activas por proyecto y agente."},
-    {"id": "claim", "method": "POST", "replaces": "sync_agents.sh claim",
+    {"id": "claim", "method": "POST",
      "description": "Un agente toma una tarea (pasa a in_progress)."},
-    {"id": "handoff", "method": "POST", "replaces": "sync_agents.sh handoff",
+    {"id": "handoff", "method": "POST",
      "description": "Relevo entre agentes con resumen y archivos modificados."},
-    {"id": "project-map", "method": "POST", "replaces": "update_project_map.py",
-     "description": "Regenera PROJECT_MAP.md en projects/<id>/context."},
-    {"id": "monthly-report", "method": "POST", "replaces": "reporte mensual manual",
+    {"id": "project-map", "method": "POST",
+     "description": "Regenera el mapa estructural del proyecto."},
+    {"id": "monthly-report", "method": "POST",
      "description": "Reúne tareas cerradas y commits del mes como materia prima del reporte."},
-    {"id": "notify", "method": "POST", "replaces": "notify_macos",
-     "description": "Notificación nativa de macOS."},
+    {"id": "notify", "method": "POST",
+     "description": "Notificación nativa del sistema operativo (macOS, Linux o Windows)."},
 ]
 
 
@@ -61,10 +60,7 @@ def notify_desktop(title: str, message: str) -> bool:
         return False
 
 
-notify_macos = notify_desktop  # nombre anterior
-
-
-_notify = notify_macos
+_notify = notify_desktop
 
 
 def notify_if_closed(kind: str, title: str, message: str) -> bool:
@@ -140,7 +136,7 @@ def handoff(body: HandoffIn):
                       message=f"{body.from_agent} → {body.to_agent}: {body.summary}",
                       data={"from": body.from_agent, "to": body.to_agent, "files": body.files})
     if body.notify:
-        notify_macos(f"Relevo → {body.to_agent}", f"{t['code'] or t['title']}: {body.summary}")
+        notify_desktop(f"Relevo → {body.to_agent}", f"{t['code'] or t['title']}: {body.summary}")
     publish("handoff", log)
     publish("task.updated", t)
     return {"task": t, "log": log}
@@ -289,7 +285,7 @@ def remove_examples():
 
 @router.post("/notify")
 def notify(body: NotifyIn):
-    notify_macos(body.title, body.message)
+    notify_desktop(body.title, body.message)
     return {"sent": True, "at": now()}
 
 

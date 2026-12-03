@@ -32,7 +32,6 @@ export default function ConnectorModal({
   const toast = useToast();
   const confirm = useConfirm();
   const [item, setItem] = useState(initialItem);
-  const [removeLegacy, setRemoveLegacy] = useState(false);
   const isBc = item.id === "basecamp";
   const kind = item.provider ?? item.id;
   const isNew = !item.id;
@@ -182,8 +181,8 @@ export default function ConnectorModal({
             "The connection and its key are deleted from this machine. Projects that used it go back to the automatic connection.",
           )
         : L(
-            `Las claves se borrarán de este equipo.${hasLegacy ? " También se borran las credenciales antiguas del llavero (cuenta «basecamp»)." : ""} Tus proyectos y tareas no se ven afectados.`,
-            `Keys will be deleted from this machine.${hasLegacy ? " The old keychain credentials (account “basecamp”) are deleted too." : ""} Your projects and tasks are unaffected.`,
+            "Las claves se borrarán de este equipo. Tus proyectos y tareas no se ven afectados.",
+            "Keys will be deleted from this machine. Your projects and tasks are unaffected.",
           ),
       prefix: "✕",
       command: `DELETE /api/integrations/${item.id}`,
@@ -223,13 +222,8 @@ export default function ConnectorModal({
   };
   const WHERE = {
     keyring: [L("Guardada en el llavero", "Saved in the keychain"), "#2FB67C"],
-    legacy: [
-      L("En el llavero antiguo", "In the old keychain entry"),
-      "#D29922",
-    ],
     file: [L("Guardada localmente", "Saved locally"), "#D29922"],
   };
-  const hasLegacy = keys.some((k) => k.where === "legacy");
   const savedPh = (field) => {
     const w = keyOf(field)?.where;
     return w === "keyring"
@@ -237,29 +231,6 @@ export default function ConnectorModal({
       : w
         ? L("•••••••• (guardada)", "•••••••• (saved)")
         : "";
-  };
-  const adopt = async () => {
-    setBusy("adopt");
-    try {
-      const r = await api.post("/api/integrations/basecamp/adopt-legacy", {
-        remove_legacy: removeLegacy,
-      });
-      setItem(r);
-      onSaved?.(r);
-      toast(
-        L(
-          "Credenciales de Basecamp guardadas en el llavero",
-          "Basecamp credentials saved in the keychain",
-        ),
-        r.legacy_removed?.length
-          ? L("se borraron las entradas antiguas", "old entries were deleted")
-          : L("las entradas antiguas se conservan", "old entries were kept"),
-      );
-    } catch (e2) {
-      toast(L("No se pudieron pasar", "Could not move them"), e2.message, true);
-    } finally {
-      setBusy("");
-    }
   };
 
   return (
@@ -465,58 +436,6 @@ export default function ConnectorModal({
           {testState.ok ? "✓ " : "✕ "}
           {testState.detail}
         </div>
-      )}
-
-      {hasLegacy && (
-        <InfoNote
-          tone="warn"
-          title={L(
-            "Credenciales en el llavero antiguo",
-            "Credentials in the old keychain entry",
-          )}
-        >
-          <span style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span>
-              {L(
-                "Estas claves se guardaron a mano en el llavero (cuenta «basecamp»). Funcionan, pero no se gestionan desde aquí. Pásalas al llavero del orquestador para poder cambiarlas o quitarlas desde el panel.",
-                "These keys were saved by hand in the keychain (account “basecamp”). They work, but are not managed here. Move them to the orchestrator keychain entry to change or remove them from the dashboard.",
-              )}
-            </span>
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                color: "var(--fg)",
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={removeLegacy}
-                onChange={(e) => setRemoveLegacy(e.target.checked)}
-                style={{ accentColor: "var(--acc)" }}
-              />
-              {L(
-                "Borrar las entradas antiguas después de copiarlas",
-                "Delete the old entries after copying them",
-              )}
-            </label>
-            <span>
-              <Btn
-                type="button"
-                disabled={!!busy}
-                loading={busy === "adopt"}
-                onClick={adopt}
-                style={{ padding: "5px 11px", fontSize: 12 }}
-              >
-                {L(
-                  "Pasar al llavero del orquestador",
-                  "Move to the orchestrator keychain",
-                )}
-              </Btn>
-            </span>
-          </span>
-        </InfoNote>
       )}
 
       <InfoNote

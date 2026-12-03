@@ -478,7 +478,6 @@ export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, on
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontWeight: 600, fontSize: 14 }}>{item.name}</span>
             <IntegrationStatusPill status={item.status} />
-            {item.legacy_keychain && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'rgba(210,153,34,.14)', color: '#D29922' }}>{L('llavero antiguo', 'legacy keychain')}</span>}
           </div>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
             {desc}{item.url ? ` · ${item.url}` : item.account_id ? ` · ${L('Cuenta', 'Account')} #${item.account_id}` : ''}
@@ -504,7 +503,7 @@ export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, on
             )}
             <button type="button" className={item.configured ? 'hv' : 'btnp'} onClick={() => onConfigure(item)}
               style={{ padding: '6px 11px', borderRadius: 7, border: item.configured ? '1px solid var(--line)' : 0, background: item.configured ? 'transparent' : 'var(--acc)', color: item.configured ? 'var(--fg)' : 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
-              {item.legacy_keychain ? L('Guardar aquí', 'Save here') : item.configured ? L('Editar', 'Edit') : L('Configurar', 'Configure')}
+              {item.configured ? L('Editar', 'Edit') : L('Configurar', 'Configure')}
             </button>
             {item.configured && onRemove && (
               <button type="button" className="hv" onClick={() => onRemove(item)} style={{ padding: '6px 10px', borderRadius: 7, border: '1px solid rgba(240,82,82,.4)', color: '#F05252', fontSize: 12 }}>

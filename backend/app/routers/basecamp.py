@@ -35,9 +35,9 @@ def _cfg() -> dict:
 
 
 def _keychain_ok() -> bool:
-    from .integrations import LEGACY_BC, basecamp_credentials
+    from .integrations import basecamp_credentials
     creds = basecamp_credentials()
-    return all(creds.get(k) for k in LEGACY_BC)
+    return bool(creds) and all(creds.values())
 
 
 def _known_sprints(month: Optional[str] = None) -> tuple[list[str], str]:

@@ -118,27 +118,16 @@ def test_integration_keys_status_never_expose_values(client):
     client.delete("/api/integrations/github")
     gh = next(i for i in client.get("/api/integrations").json()["integrations"] if i["id"] == "github")
     assert gh["keys"][0]["where"] is None
-    # sin credenciales antiguas en el llavero: no hay nada que pasar
-    assert client.post("/api/integrations/basecamp/adopt-legacy", json={}).status_code == 404
 
 
-def test_removing_basecamp_also_drops_legacy_credentials(client, tmp_path, monkeypatch):
-    legacy = {"client_id": "old-id", "client_secret": "old-secret", "refresh_token": "old-rt"}
-    deleted = []
-    monkeypatch.setattr(integrations, "_legacy_keychain", lambda k: "" if deleted else legacy[k])
-    monkeypatch.setattr(integrations, "_delete_legacy_basecamp", lambda: deleted.extend(["BC_CLIENT_ID"]) or ["BC_CLIENT_ID"])
-    client.patch("/api/basecamp/config", json={"account_id": 99})
-    client.patch("/api/settings", json={})  # sin cambios
+def test_removing_basecamp_clears_stored_credentials(client):
+    client.put("/api/integrations/basecamp", json={
+        "account_id": 99, "client_id": "cid", "client_secret": "csec", "refresh_token": "rtok",
+    })
     item = lambda: next(i for i in client.get("/api/integrations").json()["integrations"] if i["id"] == "basecamp")  # noqa: E731
-    assert item()["configured"] and item()["legacy_keychain"]
+    assert item()["configured"] is True
     r = client.delete("/api/integrations/basecamp").json()
-    assert r["status"] == "off" and r["configured"] is False and r["legacy_removed"] == ["BC_CLIENT_ID"]
-    # aunque una entrada antigua no se hubiera podido borrar, ya no cuenta como configurado
-    deleted.clear()
+    assert r["status"] == "off" and r["configured"] is False
     assert item()["configured"] is False
     body = {"project_id": 1, "todoset_id": 2, "listas": [{"nombre": "G", "tareas": [{"titulo": "t", "dias": 1}]}]}
     assert client.post("/api/basecamp/run", json=body).status_code == 400
-    # volver a usar las antiguas es una decisión explícita
-    assert client.post("/api/integrations/basecamp/adopt-legacy", json={}).status_code == 200
-    assert item()["configured"]
-    client.delete("/api/integrations/basecamp")

@@ -3,9 +3,6 @@
 Los tokens y credenciales se guardan con services.secrets (llavero del sistema) y nunca se devuelven.
 """
 import json
-import os
-import platform
-import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -33,32 +30,13 @@ CATALOG = {
                              "refresh_token": "basecamp_refresh_token"}},
     "jira": {"name": "Jira", "desc": "Incidencias y sprints", "soon": True},
 }
-LEGACY_BC = {"client_id": "BC_CLIENT_ID", "client_secret": "BC_CLIENT_SECRET", "refresh_token": "BC_REFRESH_TOKEN"}
 _last_test: dict[str, dict] = {}
 UA = "Spec2Ship AI Assistant (local)"
 
 
-def _legacy_keychain(key: str) -> str:
-    """Credenciales de Basecamp guardadas antes a mano en el llavero de macOS (cuenta «basecamp»)."""
-    if platform.system() != "Darwin" or os.environ.get("ORCH_SECRETS") == "file":
-        return ""
-    try:
-        p = subprocess.run(["security", "find-generic-password", "-a", "basecamp", "-s", LEGACY_BC[key], "-w"],
-                           capture_output=True, text=True, timeout=5)
-        return p.stdout.strip() if p.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        return ""
-
-
 def basecamp_credentials() -> dict[str, str]:
-    """client_id, client_secret y refresh_token: del almacén del orquestador o, si no, del llavero antiguo."""
-    out = {k: secrets.get(v) for k, v in CATALOG["basecamp"]["secrets"].items()}
-    legacy_off = settings.load().get("basecamp", {}).get("legacy_disabled", False)
-    if not all(out.values()) and not legacy_off:
-        legacy = {k: _legacy_keychain(k) for k in LEGACY_BC}
-        if all(legacy.values()):
-            return {**legacy, "source": "legacy"}
-    return {**out, "source": "store"}
+    """client_id, client_secret y refresh_token del almacén seguro del orquestador."""
+    return {k: secrets.get(v) for k, v in CATALOG["basecamp"]["secrets"].items()}
 
 
 def _is_git(iid: str) -> bool:
@@ -73,7 +51,7 @@ def _configured(iid: str) -> bool:
         return False
     if iid == "basecamp":
         creds = basecamp_credentials()
-        return all(creds[k] for k in LEGACY_BC) and bool(settings.load().get("basecamp", {}).get("account_id"))
+        return all(creds.values()) and bool(settings.load().get("basecamp", {}).get("account_id"))
     return all(secrets.get(v) for v in c["secrets"].values()) and bool(settings.load().get(c["url_key"]))
 
 
@@ -120,15 +98,12 @@ def _public(iid: str, used: dict | None = None) -> dict:
         out["url_example"] = c["url_example"]
         out["fields"] = ["url", "token"]
     # Qué claves hay guardadas y dónde (nunca el valor): entrada del llavero = servicio «ai-orchestrator», cuenta = clave.
-    legacy = iid == "basecamp" and basecamp_credentials()["source"] == "legacy"
-    out["keys"] = [{"field": f, "key": k, "where": secrets.where(k) or ("legacy" if legacy else None),
-                    "entry": f"{secrets.SERVICE} › {k}" if secrets.where(k) == "keyring" else
-                             (f"basecamp › {LEGACY_BC[f]}" if legacy and not secrets.where(k) else None)}
+    out["keys"] = [{"field": f, "key": k, "where": secrets.where(k),
+                    "entry": f"{secrets.SERVICE} › {k}" if secrets.where(k) == "keyring" else None}
                    for f, k in c.get("secrets", {}).items()]
     if iid == "basecamp":
         out["account_id"] = cfg.get("basecamp", {}).get("account_id")
         out["fields"] = ["account_id", "client_id", "client_secret", "refresh_token"]
-        out["legacy_keychain"] = basecamp_credentials()["source"] == "legacy"
     return out
 
 
@@ -192,21 +167,6 @@ def save_integration(iid: str, body: IntegrationIn):
     return _public(iid)
 
 
-def _delete_legacy_basecamp() -> list[str]:
-    """Borra las entradas antiguas del llavero (cuenta «basecamp»). Devuelve las que se borraron."""
-    if platform.system() != "Darwin" or os.environ.get("ORCH_SECRETS") == "file":
-        return []
-    removed = []
-    for svc in LEGACY_BC.values():
-        try:
-            if subprocess.run(["security", "delete-generic-password", "-a", "basecamp", "-s", svc],
-                              capture_output=True, timeout=5).returncode == 0:
-                removed.append(svc)
-        except (OSError, subprocess.SubprocessError):
-            pass
-    return removed
-
-
 class ConnectionIn(BaseModel):
     provider: str = Field(..., pattern="^(gitlab|github)$")
     name: str = Field(..., min_length=1, max_length=80)
@@ -240,18 +200,12 @@ def remove_integration(iid: str):
         _last_test.pop(iid, None)
         publish("integration.updated", {"id": iid, "removed": True})
         return {**({} if extra else _public(iid)), "id": iid, "removed": True, "deleted": extra,
-                "projects_released": released, "note": "Las claves se borraron de este equipo.", "legacy_removed": []}
+                "projects_released": released, "note": "Las claves se borraron de este equipo."}
     for key in c.get("secrets", {}).values():
         secrets.put(key, "")
-    legacy_removed = []
-    if iid == "basecamp":
-        # Quitar = Basecamp deja de estar configurado: también las credenciales antiguas (y, por si alguna
-        # no se pudiera borrar, se marcan como no utilizables hasta que se vuelva a configurar).
-        legacy_removed = _delete_legacy_basecamp()
-        settings.update({"basecamp": {**settings.load().get("basecamp", {}), "legacy_disabled": True}})
     _last_test.pop(iid, None)
     publish("integration.updated", {"id": iid, "removed": True})
-    return {**_public(iid), "note": "Las claves se borraron de este equipo.", "legacy_removed": legacy_removed}
+    return {**_public(iid), "note": "Las claves se borraron de este equipo."}
 
 
 def _http(url: str, headers: dict, data: bytes | None = None):
@@ -286,25 +240,6 @@ def _test(iid: str) -> tuple[bool, str]:
     except (urllib.error.URLError, TimeoutError, OSError, KeyError, ValueError):
         return False, f"No se pudo conectar con {conn['name'] if conn else CATALOG[iid]['name']}. Revisa la dirección o tu conexión."
     return False, "Integración desconocida"
-
-
-class AdoptIn(BaseModel):
-    remove_legacy: bool = False
-
-
-@router.post("/basecamp/adopt-legacy")
-def adopt_legacy(body: AdoptIn):
-    """Copia las credenciales antiguas de Basecamp (llavero, cuenta «basecamp») al almacén del orquestador."""
-    settings.update({"basecamp": {**settings.load().get("basecamp", {}), "legacy_disabled": False}})
-    legacy = {k: _legacy_keychain(k) for k in LEGACY_BC}
-    if not all(legacy.values()):
-        raise HTTPException(404, "No se encontraron las credenciales antiguas de Basecamp en el llavero")
-    stored = {f: secrets.put(CATALOG["basecamp"]["secrets"][f], v) for f, v in legacy.items()}
-    removed = []
-    if body.remove_legacy and all(w == "keyring" for w in stored.values()):
-        removed = _delete_legacy_basecamp()
-    publish("integration.updated", {"id": "basecamp", "adopted": True})
-    return {**_public("basecamp"), "adopted": list(stored), "stored_in": sorted(set(stored.values())), "legacy_removed": removed}
 
 
 @router.post("/{iid}/test")
