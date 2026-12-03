@@ -148,7 +148,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
           {activeFilters ? L(`${tasks.length} de ${allTasks.length}`, `${tasks.length} of ${allTasks.length}`) : tasks.length} {L('tareas', 'tasks')} · {activeN} {L('activas', 'active')} · {curName}
         </span>
         {examples > 0 && <button className="hv" onClick={removeExamples} style={{ padding: '4px 10px', borderRadius: 999, border: '1px dashed var(--line)', fontSize: 11.5, color: 'var(--muted)' }}>{L(`Quitar ${examples} tareas de ejemplo`, `Remove ${examples} sample tasks`)}</button>}
-        <span className="mono trunc" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)', maxWidth: 380 }}>{live.lastEvent}</span>
+        <span style={{ marginLeft: 'auto' }} />
         {allTasks.length > 0 && (
           <button className={`hv ${selecting ? 'seg on' : ''}`} onClick={toggleSelecting} style={{ padding: '6px 11px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
             {selecting ? L('Salir de selección', 'Exit selection') : L('Seleccionar', 'Select')}
