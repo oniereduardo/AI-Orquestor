@@ -327,25 +327,52 @@ export default function Chat({
   placeholder,
   showTask = false,
   projectId = null,
+  draftId = null,
   onOpenArtifact = null,
 }) {
   const { lang, en, L } = useT();
-  const [text, setText] = useState("");
+  // Borrador persistente: la clave es por proyecto y por tarea (draftId) si se
+  // proporciona, de modo que cada conversación conserva su propio borrador.
+  const draftKey = useMemo(
+    () =>
+      `orch-chat-draft:${projectId || "general"}:${
+        draftId != null ? `task:${draftId}` : String(defaultRecipient)
+      }`,
+    [projectId, draftId, defaultRecipient],
+  );
+  // Se inicializa leyendo localStorage en el primer render para no sobrescribir
+  // el borrador guardado con un valor vacío antes de recuperarlo.
+  const [text, setText] = useState(() => {
+    try {
+      return localStorage.getItem(draftKey) ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [to, setTo] = useState(defaultRecipient);
   const [busy, setBusy] = useState(false);
-  // Borrador persistente: al cambiar de pestaña y volver se recupera lo escrito.
-  const draftKey = useMemo(
-    () => `orch-chat-draft:${projectId || "general"}:${String(defaultRecipient)}`,
-    [projectId, defaultRecipient],
-  );
+  const draftLoadedRef = useRef(false);
+  // Si la clave cambia (otra tarea/destinatario) recarga su borrador guardado.
+  useEffect(() => {
+    if (!draftLoadedRef.current) {
+      draftLoadedRef.current = true;
+      return;
+    }
+    try {
+      setText(localStorage.getItem(draftKey) ?? "");
+    } catch {
+      setText("");
+    }
+  }, [draftKey]);
+  const savedKeyRef = useRef(draftKey);
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(draftKey);
-      if (saved != null) setText(saved);
-    } catch { /* localStorage no disponible */ }
-  }, [draftKey]);
-  useEffect(() => {
-    try { localStorage.setItem(draftKey, text); } catch { /* */ }
+      if (savedKeyRef.current !== draftKey) {
+        savedKeyRef.current = draftKey;
+        return;
+      }
+      localStorage.setItem(draftKey, text);
+    } catch { /* */ }
   }, [text, draftKey]);
   const [attachments, setAttachments] = useState([]);
   const [pickerOpen, setPickerOpen] = useState(false);
