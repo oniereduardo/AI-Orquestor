@@ -273,7 +273,7 @@ function Preview({ a, p, agents = [], publishers = [], go, toast, exportArt, isB
                   <span style={{ fontSize: 10.5, color: 'var(--muted)', padding: '4px 8px', textTransform: 'uppercase', letterSpacing: '.04em' }}>{L('Publicar en', 'Publish to')}</span>
                   {publishers.map((pub) => (
                     <button key={pub.id} type="button" className="hv" onClick={() => { setPubOpen(false); onPublish(pub) }} style={{ width: '100%', padding: '7px 10px', borderRadius: 6, textAlign: 'left', fontSize: 12.5, color: 'var(--fg)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <IntegrationLogo provider={pub.provider || pub.id} size={16} />
+                      <IntegrationLogo item={pub} size={16} />
                       <span>{pub.name}</span>
                     </button>
                   ))}

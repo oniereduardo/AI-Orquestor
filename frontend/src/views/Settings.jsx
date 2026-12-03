@@ -75,7 +75,7 @@ export default function Settings({ allProjects, setCrumb, openOnboarding, theme,
   }, [tab, setCrumb, en]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data: trash } = useData('/api/trash', ['task', 'artifact', 'trash'])
-  const { data: ints } = useData('/api/integrations', ['integration'])
+  const { data: ints, reload: reloadInts } = useData('/api/integrations', ['integration'])
   const trashCount = (trash?.tasks?.length ?? 0) + (trash?.artifacts?.length ?? 0)
   const intErrorCount = (ints?.integrations ?? []).filter((i) => i.status === 'error').length
 
@@ -707,7 +707,7 @@ function ConfigureIntegrationsSection({ goTab }) {
   const { en, L } = useT()
   const { settings: s } = useSettings()
   const { data: bc, reload: reloadBc } = useData('/api/basecamp/status', ['settings'])
-  const { data: ints } = useData('/api/integrations', ['integration'])
+  const { data: ints, reload: reloadInts } = useData('/api/integrations', ['integration'])
   const toast = useToast()
 
   const [rules, setRules] = useState([])
@@ -767,10 +767,13 @@ function ConfigureIntegrationsSection({ goTab }) {
   }
 
   const configuredList = (ints?.integrations ?? []).filter((i) => i.configured)
-  const basecampConfigured = configuredList.some((i) => (i.provider || i.id) === 'basecamp')
-  const otherConnectors = configuredList.filter((i) => (i.provider || i.id) !== 'basecamp')
+  const basecampItem = configuredList.find((i) => (i.provider || i.id) === 'basecamp')
+  const jiraItem = configuredList.find((i) => (i.provider || i.id) === 'jira')
+  const linearItem = configuredList.find((i) => (i.provider || i.id) === 'linear')
+  const bitbucketItem = configuredList.find((i) => (i.provider || i.id) === 'bitbucket')
+  const hasAnyConfigurable = !!(basecampItem || jiraItem || linearItem || bitbucketItem)
 
-  if (ints && configuredList.length === 0) {
+  if (ints && !hasAnyConfigurable) {
     return (
       <Card>
         <div style={{ padding: '44px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center' }}>
@@ -778,12 +781,12 @@ function ConfigureIntegrationsSection({ goTab }) {
             <Icon name="plug" size={20} />
           </span>
           <div style={{ fontWeight: 600, fontSize: 15 }}>
-            {L('No hay integraciones configuradas', 'No integrations configured')}
+            {L('No hay integraciones configurables activas', 'No configurable integrations active')}
           </div>
-          <p style={{ margin: 0, maxWidth: 420, fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.55 }}>
+          <p style={{ margin: 0, maxWidth: 440, fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.55 }}>
             {L(
-              'Conecta primero una integración (Basecamp, Jira, Linear, GitLab, GitHub, Bitbucket o Slack) para personalizar aquí sus reglas y opciones.',
-              'Connect an integration first (Basecamp, Jira, Linear, GitLab, GitHub, Bitbucket, or Slack) to customize its rules and options here.',
+              'Conecta primero una integración con reglas o parámetros configurables (Basecamp, Jira, Linear o Bitbucket) para ajustar sus formularios aquí.',
+              'Connect an integration with configurable rules or parameters first (Basecamp, Jira, Linear, or Bitbucket) to adjust its settings here.',
             )}
           </p>
           <Btn primary type="button" onClick={() => goTab('integrations')} style={{ marginTop: 4, padding: '7px 14px', fontSize: 12.5 }}>
@@ -796,10 +799,10 @@ function ConfigureIntegrationsSection({ goTab }) {
 
   return (
     <>
-      {basecampConfigured && (
+      {basecampItem && (
       <Card>
         <CardHead
-          title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><IntegrationLogo provider="basecamp" size={20} />Basecamp</span>}
+          title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><IntegrationLogo item="basecamp" size={20} />Basecamp</span>}
           sub={L('Reglas de publicación, destino y sprints para publicar tareas en Basecamp.', 'Publishing rules, destination, and sprints for publishing tasks to Basecamp.')}
           right={<Btn primary type="button" loading={savingBc} success={savedBc} onClick={saveBasecamp} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar reglas', 'Save rules')}</Btn>}
         />
@@ -901,27 +904,93 @@ function ConfigureIntegrationsSection({ goTab }) {
       </Card>
       )}
 
-      {otherConnectors.length > 0 && (
-        <Card>
-          <CardHead
-            title={L('Conectores configurados', 'Configured connectors')}
-            sub={L('Gestiona credenciales y conexiones activas desde Integraciones.', 'Manage credentials and active connections from Integrations.')}
-            right={<button type="button" className="hv" onClick={() => goTab('integrations')} style={{ padding: '6px 11px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>{L('Abrir Integraciones', 'Open Integrations')}</button>}
-          />
-          {otherConnectors.map((item) => (
-            <CardRow
-              key={item.id}
-              title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><IntegrationLogo provider={item.provider || item.id} size={18} />{item.name}</span>}
-              sub={item.url || L('Conectado', 'Connected')}
-            >
-              <span className="mono" style={{ fontSize: 11, color: '#2FB67C' }}>
-                {L('Activo', 'Active')}
-              </span>
-            </CardRow>
-          ))}
-        </Card>
-      )}
+      {jiraItem && <ProviderConfigCard item={jiraItem} onSaved={reloadInts} />}
+      {linearItem && <ProviderConfigCard item={linearItem} onSaved={reloadInts} />}
+      {bitbucketItem && <ProviderConfigCard item={bitbucketItem} onSaved={reloadInts} />}
     </>
+  )
+}
+
+function ProviderConfigCard({ item, onSaved }) {
+  const { L } = useT()
+  const toast = useToast()
+  const provider = item.provider || item.id
+  const [url, setUrl] = useState(item.url ?? '')
+  const [email, setEmail] = useState(item.email ?? '')
+  const [projectKey, setProjectKey] = useState(item.project_key ?? '')
+  const [teamId, setTeamId] = useState(item.team_id ?? '')
+  const [saving, setSaving] = useState(false)
+  const [saved, flash] = useFlashSuccess()
+
+  useEffect(() => {
+    setUrl(item.url ?? '')
+    setEmail(item.email ?? '')
+    setProjectKey(item.project_key ?? '')
+    setTeamId(item.team_id ?? '')
+  }, [item.url, item.email, item.project_key, item.team_id])
+
+  const fields = item.fields ?? []
+  const save = async () => {
+    setSaving(true)
+    try {
+      const body = {}
+      if (fields.includes('url') && url.trim()) body.url = url.trim().replace(/\/$/, '')
+      if (fields.includes('email')) body.email = email.trim()
+      if (fields.includes('project_key')) body.project_key = projectKey.trim()
+      if (fields.includes('team_id')) body.team_id = teamId.trim()
+      await api.put(`/api/integrations/${item.id}`, body)
+      flash()
+      toast(L(`Configuración de ${item.name} guardada`, `${item.name} settings saved`))
+      onSaved?.()
+    } catch (e) {
+      toast(L('No se pudo guardar', 'Could not save'), e.message, true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHead
+        title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}><IntegrationLogo item={item} size={20} />{item.name}</span>}
+        sub={
+          provider === 'jira'
+            ? L('Proyecto por defecto y servidor para importar y publicar incidencias en Jira.', 'Default project and server for importing and publishing Jira issues.')
+            : provider === 'linear'
+              ? L('Equipo por defecto para publicar e importar incidencias en Linear.', 'Default team for publishing and importing Linear issues.')
+              : L('Dirección de API y usuario para Bitbucket.', 'API URL and username for Bitbucket.')
+        }
+        right={<Btn primary type="button" loading={saving} success={saved} onClick={save} style={{ padding: '6px 12px', fontSize: 12 }}>{L('Guardar', 'Save')}</Btn>}
+      />
+      <div style={{ padding: 18, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+        {fields.includes('url') && (
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Dirección del servidor', 'Server URL')}</span>
+            <input className="mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={item.url_example} style={inputStyle} />
+          </label>
+        )}
+        {fields.includes('email') && (
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{provider === 'bitbucket' ? L('Usuario', 'Username') : L('Correo electrónico', 'Email')}</span>
+            <input className="mono" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
+          </label>
+        )}
+        {fields.includes('project_key') && (
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>{L('Clave de proyecto por defecto', 'Default project key')}</span>
+            <input className="mono" value={projectKey} onChange={(e) => setProjectKey(e.target.value)} placeholder="ENG" style={inputStyle} />
+            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{L('Se usa al consultar JQL y publicar tareas nuevas.', 'Used when querying JQL and publishing new tasks.')}</span>
+          </label>
+        )}
+        {fields.includes('team_id') && (
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>Team ID</span>
+            <input className="mono" value={teamId} onChange={(e) => setTeamId(e.target.value)} placeholder="team_..." style={inputStyle} />
+            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{L('Destino por defecto al crear incidencias en Linear.', 'Default destination when creating Linear issues.')}</span>
+          </label>
+        )}
+      </div>
+    </Card>
   )
 }
 
