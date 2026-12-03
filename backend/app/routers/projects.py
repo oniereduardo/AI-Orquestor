@@ -128,23 +128,27 @@ def _scan_repo_icon(root: Path, max_depth: int = 4, max_dirs: int = 400) -> Path
 
 _IMAGE_EXTS = {".svg", ".png", ".webp", ".jpg", ".jpeg", ".ico"}
 _IMAGE_FOLDERS = (
-    "assets/images",
-    "assets/icons",
-    "assets/icon",
     "assets",
     "images",
     "img",
+    "media",
     "icons",
-    "public/images",
-    "public/icons",
     "public",
     "frontend/public",
     "src/assets",
-    "static/images",
     "static",
-    "web/icons",
     "web",
-    "resources/images",
+    "resources",
+    "res",
+    "docs/images",
+    "lib/assets",
+    "app/assets",
+    "client/public",
+    "client/src/assets",
+)
+_IMAGE_DIR_TOKENS = (
+    "image", "img", "asset", "media", "icon", "logo", "brand",
+    "graphic", "picture", "photo", "drawable", "mipmap",
 )
 
 
@@ -152,19 +156,23 @@ class ProjectIconIn(BaseModel):
     rel_path: str
 
 
-def _custom_icon(project_id: str) -> Path | None:
+def _custom_asset(project_id: str, stem: str) -> Path | None:
     if not project_id:
         return None
     for ext in ("svg", "png", "webp", "jpg", "jpeg", "ico"):
-        custom = PROJECTS_DIR / project_id / f"icon.{ext}"
+        custom = PROJECTS_DIR / project_id / f"{stem}.{ext}"
         if custom.is_file():
             return custom
     return None
 
 
+def _custom_icon(project_id: str) -> Path | None:
+    return _custom_asset(project_id, "icon")
+
+
 def find_project_icon(project_id: str, repo_path: str = "") -> Path | None:
-    """Localiza el isotipo/icono representativo de un proyecto (personalizado o detectado en su repo)."""
-    custom = _custom_icon(project_id)
+    """Localiza el icono representativo de un proyecto (personalizado o detectado en su repo)."""
+    custom = _custom_asset(project_id, "icon")
     if custom:
         return custom
     if repo_path:
@@ -178,16 +186,36 @@ def find_project_icon(project_id: str, repo_path: str = "") -> Path | None:
     return None
 
 
-def _icon_meta(project_id: str, repo_path: str = "") -> tuple[bool, int | None, bool]:
-    custom = _custom_icon(project_id)
-    icon = custom or find_project_icon(project_id, repo_path)
-    if not icon:
-        return False, None, False
+def find_project_report_icon(project_id: str, repo_path: str = "") -> Path | None:
+    """Localiza el isotipo para reportes del proyecto (personalizado o respaldo al icono del proyecto)."""
+    custom = _custom_asset(project_id, "report_icon")
+    if custom:
+        return custom
+    return find_project_icon(project_id, repo_path)
+
+
+def _file_version(path: Path | None) -> int | None:
+    if not path:
+        return None
     try:
-        ver = icon.stat().st_mtime_ns
+        return path.stat().st_mtime_ns
     except OSError:
-        ver = None
-    return True, ver, custom is not None
+        return None
+
+
+def _icon_meta(project_id: str, repo_path: str = "") -> dict:
+    custom_icon = _custom_asset(project_id, "icon")
+    icon = custom_icon or find_project_icon(project_id, repo_path)
+    custom_report = _custom_asset(project_id, "report_icon")
+    report_icon = custom_report or icon
+    return {
+        "has_icon": icon is not None,
+        "icon_version": _file_version(icon),
+        "custom_icon": custom_icon is not None,
+        "has_report_icon": report_icon is not None,
+        "report_icon_version": _file_version(report_icon),
+        "custom_report_icon": custom_report is not None,
+    }
 
 
 def _safe_repo_image(repo_path: str, rel_path: str) -> Path:
@@ -200,14 +228,20 @@ def _safe_repo_image(repo_path: str, rel_path: str) -> Path:
     return target
 
 
-def _list_repo_images(repo_path: str, limit: int = 80) -> list[dict]:
-    """Lista las imágenes disponibles en las carpetas de imágenes/assets del proyecto."""
+def _is_image_dir_name(name: str) -> bool:
+    low = name.lower()
+    return any(tok in low for tok in _IMAGE_DIR_TOKENS)
+
+
+def _list_repo_images(repo_path: str, limit: int = 300) -> list[dict]:
+    """Escanea recursivamente todas las subcarpetas de imágenes/assets del proyecto."""
     if not repo_path:
         return []
     root = Path(repo_path).resolve()
     if not root.is_dir():
         return []
     seen: set[str] = set()
+    scanned_dirs: set[Path] = set()
     items: list[dict] = []
 
     def add_file(f: Path, priority: int) -> None:
@@ -217,7 +251,7 @@ def _list_repo_images(repo_path: str, limit: int = 80) -> list[dict]:
             st = f.stat()
         except OSError:
             return
-        if st.st_size <= 0 or st.st_size > 5 * 1024 * 1024:
+        if st.st_size <= 0 or st.st_size > 10 * 1024 * 1024:
             return
         try:
             rel = f.resolve().relative_to(root).as_posix()
@@ -236,32 +270,41 @@ def _list_repo_images(repo_path: str, limit: int = 80) -> list[dict]:
             "_prio": priority,
         })
 
-    # 1. Priorizar carpetas típicas de imágenes/assets del proyecto
+    def walk_all_subdirs(start_dir: Path, priority: int) -> None:
+        """Recorre todas las subcarpetas de un directorio de imágenes/assets sin límite bajo de profundidad."""
+        resolved = start_dir.resolve()
+        if resolved in scanned_dirs or not resolved.is_dir():
+            return
+        queue: list[Path] = [resolved]
+        visited = 0
+        while queue and visited < 800 and len(items) < limit:
+            cur = queue.pop(0)
+            if cur in scanned_dirs:
+                continue
+            scanned_dirs.add(cur)
+            visited += 1
+            try:
+                entries = sorted(cur.iterdir(), key=lambda p: p.name.lower())
+            except OSError:
+                continue
+            for entry in entries:
+                if entry.is_dir():
+                    if not entry.name.startswith(".") and entry.name not in _ICON_SKIP_DIRS:
+                        queue.append(entry.resolve())
+                else:
+                    add_file(entry, priority)
+
+    # 1. Recorrer completamente todas las subrutas de las carpetas conocidas de imágenes/assets
     for rel_dir in _IMAGE_FOLDERS:
         d = root / rel_dir
-        if not d.is_dir():
-            continue
-        queue: list[tuple[Path, int]] = [(d, 0)]
-        visited = 0
-        while queue and visited < 120 and len(items) < limit:
-            cur, depth = queue.pop(0)
-            visited += 1
-            try:
-                entries = sorted(cur.iterdir(), key=lambda p: p.name.lower())
-            except OSError:
-                continue
-            for entry in entries:
-                if entry.is_dir():
-                    if depth < 3 and not entry.name.startswith(".") and entry.name not in _ICON_SKIP_DIRS:
-                        queue.append((entry, depth + 1))
-                else:
-                    add_file(entry, 0)
+        if d.is_dir():
+            walk_all_subdirs(d, 0)
 
-    # 2. Respaldo: escaneo superficial acotado del repositorio si aún hay espacio
+    # 2. Descubrir cualquier otra carpeta de imágenes/assets anidada en el repo y recorrer todas sus subrutas
     if len(items) < limit:
-        queue = [(root, 0)]
+        queue: list[tuple[Path, int]] = [(root, 0)]
         visited = 0
-        while queue and visited < 300 and len(items) < limit:
+        while queue and visited < 600 and len(items) < limit:
             cur, depth = queue.pop(0)
             visited += 1
             try:
@@ -270,12 +313,16 @@ def _list_repo_images(repo_path: str, limit: int = 80) -> list[dict]:
                 continue
             for entry in entries:
                 if entry.is_dir():
-                    if depth < 4 and not entry.name.startswith(".") and entry.name not in _ICON_SKIP_DIRS:
+                    if entry.name.startswith(".") or entry.name in _ICON_SKIP_DIRS:
+                        continue
+                    if _is_image_dir_name(entry.name):
+                        walk_all_subdirs(entry, 0)
+                    elif depth < 5:
                         queue.append((entry, depth + 1))
-                else:
+                elif depth <= 2:
                     add_file(entry, 1)
 
-    items.sort(key=lambda x: (x["_prio"], _ICON_EXT_RANK.get("." + x["ext"], 9), x["folder"], x["name"].lower()))
+    items.sort(key=lambda x: (x["_prio"], x["folder"], _ICON_EXT_RANK.get("." + x["ext"], 9), x["name"].lower()))
     for x in items:
         x.pop("_prio", None)
     return items
@@ -294,10 +341,7 @@ def list_projects():
             p["task_counts"] = by.get(p["id"], {})
             p["context_dir"] = str(PROJECTS_DIR / p["id"])
             p["detected_analyzer"] = _detect(p["path"])
-            has_icon, icon_ver, is_custom = _icon_meta(p["id"], p["path"])
-            p["has_icon"] = has_icon
-            p["icon_version"] = icon_ver
-            p["custom_icon"] = is_custom
+            p.update(_icon_meta(p["id"], p["path"]))
         return projects
 
 
@@ -329,16 +373,23 @@ def get_project_icon(project_id: str):
     return FileResponse(icon)
 
 
+@router.get("/{project_id}/report-icon")
+def get_project_report_icon(project_id: str):
+    with get_conn() as conn:
+        p = get_project_or_404(conn, project_id)
+    icon = find_project_report_icon(project_id, p["path"])
+    if not icon:
+        raise HTTPException(404, "Proyecto sin icono")
+    return FileResponse(icon)
+
+
 @router.get("/{project_id}/images")
 def list_project_images(project_id: str):
     with get_conn() as conn:
         p = get_project_or_404(conn, project_id)
-    has_icon, icon_ver, is_custom = _icon_meta(project_id, p["path"])
     return {
         "images": _list_repo_images(p["path"]),
-        "has_icon": has_icon,
-        "icon_version": icon_ver,
-        "custom_icon": is_custom,
+        **_icon_meta(project_id, p["path"]),
     }
 
 
@@ -349,36 +400,58 @@ def get_project_image(project_id: str, rel: str):
     return FileResponse(_safe_repo_image(p["path"], rel))
 
 
+def _save_custom_asset(project_id: str, repo_path: str, stem: str, rel_path: str) -> dict:
+    src = _safe_repo_image(repo_path, rel_path)
+    dest_dir = PROJECTS_DIR / project_id
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    for ext in ("svg", "png", "webp", "jpg", "jpeg", "ico"):
+        old = dest_dir / f"{stem}.{ext}"
+        if old.is_file():
+            old.unlink()
+    dest = dest_dir / f"{stem}{src.suffix.lower()}"
+    shutil.copy2(src, dest)
+    meta = _icon_meta(project_id, repo_path)
+    publish("project.updated", {"id": project_id, **meta})
+    return {"ok": True, **meta}
+
+
+def _delete_custom_asset(project_id: str, repo_path: str, stem: str) -> dict:
+    dest_dir = PROJECTS_DIR / project_id
+    for ext in ("svg", "png", "webp", "jpg", "jpeg", "ico"):
+        old = dest_dir / f"{stem}.{ext}"
+        if old.is_file():
+            old.unlink()
+    meta = _icon_meta(project_id, repo_path)
+    publish("project.updated", {"id": project_id, **meta})
+    return {"ok": True, **meta}
+
+
 @router.put("/{project_id}/icon")
 def set_project_icon(project_id: str, body: ProjectIconIn):
     with get_conn() as conn:
         p = get_project_or_404(conn, project_id)
-    src = _safe_repo_image(p["path"], body.rel_path)
-    dest_dir = PROJECTS_DIR / project_id
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    for ext in ("svg", "png", "webp", "jpg", "jpeg", "ico"):
-        old = dest_dir / f"icon.{ext}"
-        if old.is_file():
-            old.unlink()
-    dest = dest_dir / f"icon{src.suffix.lower()}"
-    shutil.copy2(src, dest)
-    has_icon, icon_ver, is_custom = _icon_meta(project_id, p["path"])
-    publish("project.updated", {"id": project_id, "has_icon": has_icon, "icon_version": icon_ver, "custom_icon": is_custom})
-    return {"ok": True, "has_icon": has_icon, "icon_version": icon_ver, "custom_icon": is_custom}
+    return _save_custom_asset(project_id, p["path"], "icon", body.rel_path)
 
 
 @router.delete("/{project_id}/icon")
 def reset_project_icon(project_id: str):
     with get_conn() as conn:
         p = get_project_or_404(conn, project_id)
-    dest_dir = PROJECTS_DIR / project_id
-    for ext in ("svg", "png", "webp", "jpg", "jpeg", "ico"):
-        old = dest_dir / f"icon.{ext}"
-        if old.is_file():
-            old.unlink()
-    has_icon, icon_ver, is_custom = _icon_meta(project_id, p["path"])
-    publish("project.updated", {"id": project_id, "has_icon": has_icon, "icon_version": icon_ver, "custom_icon": is_custom})
-    return {"ok": True, "has_icon": has_icon, "icon_version": icon_ver, "custom_icon": is_custom}
+    return _delete_custom_asset(project_id, p["path"], "icon")
+
+
+@router.put("/{project_id}/report-icon")
+def set_project_report_icon(project_id: str, body: ProjectIconIn):
+    with get_conn() as conn:
+        p = get_project_or_404(conn, project_id)
+    return _save_custom_asset(project_id, p["path"], "report_icon", body.rel_path)
+
+
+@router.delete("/{project_id}/report-icon")
+def reset_project_report_icon(project_id: str):
+    with get_conn() as conn:
+        p = get_project_or_404(conn, project_id)
+    return _delete_custom_asset(project_id, p["path"], "report_icon")
 
 
 @router.get("/{project_id}")
@@ -390,10 +463,7 @@ def get_project(project_id: str):
             (project_id,))}
         p["context_dir"] = str(PROJECTS_DIR / project_id)
         p["detected_analyzer"] = _detect(p["path"])
-        has_icon, icon_ver, is_custom = _icon_meta(p["id"], p["path"])
-        p["has_icon"] = has_icon
-        p["icon_version"] = icon_ver
-        p["custom_icon"] = is_custom
+        p.update(_icon_meta(p["id"], p["path"]))
         return p
 
 

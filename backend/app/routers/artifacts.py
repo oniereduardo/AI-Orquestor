@@ -271,12 +271,12 @@ def export_artifact(project_id: str, name: str, body: ExportIn):
     proj = _projects().get(project_id, {}).get("name", "General")
     meta_line = f"{proj} · {m['type']} · actualizado {m['updated'][:10]}"
     from .. import settings as _settings
-    from .projects import find_project_icon
+    from .projects import find_project_report_icon
     import base64
     import mimetypes
     design = _settings.load().get("report")
     proj_obj = _projects().get(project_id, {})
-    icon_file = find_project_icon(project_id, proj_obj.get("path", "")) if project_id != "general" else None
+    icon_file = find_project_report_icon(project_id, proj_obj.get("path", "")) if project_id != "general" else None
     logo_data_uri = ""
     if icon_file and icon_file.is_file():
         mime = mimetypes.guess_type(str(icon_file))[0] or "image/png"

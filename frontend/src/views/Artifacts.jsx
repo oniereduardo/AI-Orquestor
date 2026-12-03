@@ -295,7 +295,7 @@ function Preview({ a, p, agents = [], publishers = [], go, toast, exportArt, isB
           </div>
           {logoPos !== 'none' && p.id !== 'general' && (
             <div style={{ display: 'flex', justifyContent: logoPos === 'center' ? 'center' : logoPos === 'right' ? 'flex-end' : 'flex-start', marginBottom: 14 }}>
-              <ProjectIcon project={p} size={34} />
+              <ProjectIcon project={p} size={34} variant="report" />
             </div>
           )}
           {full ? <Markdown source={content} onCopy={() => toast(L('Bloque copiado', 'Snippet copied'), L('portapapeles', 'clipboard'))} />

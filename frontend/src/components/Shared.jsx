@@ -186,16 +186,20 @@ export function initialsOf(name = '') {
 }
 
 /** Icono representativo de un proyecto (imagen detectada en el repo, Isotype para Spec2Ship, o círculo de color con iniciales). */
-export function ProjectIcon({ project, size = 22, iconUrl = null }) {
+export function ProjectIcon({ project, size = 22, iconUrl = null, variant = 'project' }) {
   const [broken, setBroken] = useState(false)
   const id = project?.id || ''
   const name = project?.name || project?.short || id || 'Proyecto'
   const color = project?.color || '#7C7CF0'
   const radius = Math.max(5, Math.round(size * 0.26))
-  const ver = project?.icon_version ? `?v=${encodeURIComponent(project.icon_version)}` : ''
-  const src = iconUrl || (project?.has_icon && id ? `${baseUrl()}/api/projects/${encodeURIComponent(id)}/icon${ver}` : null)
+  const isReport = variant === 'report'
+  const hasImg = isReport ? Boolean(project?.has_report_icon || project?.has_icon) : Boolean(project?.has_icon)
+  const rawVer = isReport ? (project?.report_icon_version ?? project?.icon_version) : project?.icon_version
+  const ver = rawVer ? `?v=${encodeURIComponent(rawVer)}` : ''
+  const endpoint = isReport ? 'report-icon' : 'icon'
+  const src = iconUrl || (hasImg && id ? `${baseUrl()}/api/projects/${encodeURIComponent(id)}/${endpoint}${ver}` : null)
 
-  useEffect(() => { setBroken(false) }, [id, project?.has_icon, project?.icon_version, iconUrl])
+  useEffect(() => { setBroken(false) }, [id, hasImg, rawVer, endpoint, iconUrl])
 
   if (src && !broken) {
     return (
