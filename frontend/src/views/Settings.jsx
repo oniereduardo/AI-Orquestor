@@ -12,6 +12,7 @@ import { Isotype } from "../components/Brand";
 import Icon, { PlayIcon } from "../components/Icons";
 import InfoNote from "../components/InfoNote";
 import ConnectorModal from "../components/ConnectorModal";
+import ProjectInfoModal from "../components/ProjectInfoModal";
 import { AgentModal, HookPreviewModal } from "../components/AgentModals";
 import { Btn, Seg, inputStyle } from "../components/Form";
 import {
@@ -298,6 +299,7 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
       : Notification.permission,
   );
   const [testingNotif, setTestingNotif] = useState(false);
+  const [inspectProject, setInspectProject] = useState(null);
   const toggleNotif = async () => {
     if (!notif.enabled && perm !== "granted" && perm !== "unsupported") {
       const r = await Notification.requestPermission();
@@ -788,11 +790,46 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
                 flexWrap: "wrap",
               }}
             >
-              <ProjectIcon project={p} size={22} />
-              <span style={{ fontWeight: 500, flex: 1, minWidth: 140 }}>
-                {p.name}
-              </span>
+              <button
+                type="button"
+                className="hv"
+                onClick={() => setInspectProject(p)}
+                title={L(
+                  "Ver información y editar imagen del proyecto",
+                  "View project information and edit image",
+                )}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  flex: 1,
+                  minWidth: 160,
+                  padding: "4px 6px",
+                  margin: "-4px -6px",
+                  borderRadius: 8,
+                  textAlign: "left",
+                }}
+              >
+                <ProjectIcon project={p} size={24} />
+                <span style={{ fontWeight: 500 }} className="trunc">
+                  {p.name}
+                </span>
+              </button>
               <StackBadges stack={p.stack} size={17} align="right" />
+              <button
+                type="button"
+                className="hv"
+                onClick={() => setInspectProject(p)}
+                style={{
+                  padding: "5px 9px",
+                  borderRadius: 6,
+                  border: "1px solid var(--line)",
+                  fontSize: 11.5,
+                  color: "var(--muted)",
+                }}
+              >
+                {L("Detalles", "Details")}
+              </button>
               <Switch
                 on={visible}
                 label={L(
@@ -829,6 +866,13 @@ function GeneralSection({ allProjects, openOnboarding, theme, setTheme }) {
           </div>
         )}
       </Card>
+
+      {inspectProject && (
+        <ProjectInfoModal
+          project={inspectProject}
+          onClose={() => setInspectProject(null)}
+        />
+      )}
 
       <Card>
         <CardHead

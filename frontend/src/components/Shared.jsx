@@ -192,9 +192,10 @@ export function ProjectIcon({ project, size = 22, iconUrl = null }) {
   const name = project?.name || project?.short || id || 'Proyecto'
   const color = project?.color || '#7C7CF0'
   const radius = Math.max(5, Math.round(size * 0.26))
-  const src = iconUrl || (project?.has_icon && id ? `${baseUrl()}/api/projects/${encodeURIComponent(id)}/icon` : null)
+  const ver = project?.icon_version ? `?v=${encodeURIComponent(project.icon_version)}` : ''
+  const src = iconUrl || (project?.has_icon && id ? `${baseUrl()}/api/projects/${encodeURIComponent(id)}/icon${ver}` : null)
 
-  useEffect(() => { setBroken(false) }, [id, project?.has_icon, iconUrl])
+  useEffect(() => { setBroken(false) }, [id, project?.has_icon, project?.icon_version, iconUrl])
 
   if (src && !broken) {
     return (
