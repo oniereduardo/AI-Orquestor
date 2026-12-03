@@ -454,6 +454,9 @@ export function IntegrationStatusPill({ status }) {
 
 export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, onRemove, testing, last, hideEditWhenConfigured = false }) {
   const { en, L } = useT()
+  const [dismissedTest, setDismissedTest] = useState(null)
+  const testKey = item.last_test ? `${item.last_test.at ?? ''}|${item.last_test.detail ?? ''}` : null
+  const showTest = Boolean(item.last_test && dismissedTest !== testKey)
   const b = INT_BRAND[item.provider ?? item.id] ?? { letter: item.name.slice(0, 2).toUpperCase(), color: '#8B93A1' }
   const desc = en && b.descEn ? b.descEn : item.desc
   const isSoon = item.status === 'soon'
@@ -534,7 +537,7 @@ export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, on
           </div>
         )}
       </div>
-      {item.last_test && (
+      {showTest && (
         <div role={item.last_test.ok ? 'status' : 'alert'} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 8, fontSize: 12, border: `1px solid ${item.last_test.ok ? 'rgba(47,182,124,.35)' : 'rgba(240,82,82,.4)'}`, background: item.last_test.ok ? 'rgba(47,182,124,.08)' : 'rgba(240,82,82,.08)', color: item.last_test.ok ? '#2FB67C' : '#F05252' }}>
           <span style={{ flex: 1 }}>{L('Última prueba', 'Last test')}: {item.last_test.detail}</span>
           {!item.last_test.ok && onTest && (
@@ -542,6 +545,16 @@ export function IntegrationItem({ item, variant = 'row', onConfigure, onTest, on
               {L('Reintentar', 'Retry')}
             </button>
           )}
+          <button
+            type="button"
+            className="hv"
+            aria-label={L('Cerrar aviso', 'Dismiss notice')}
+            title={L('Cerrar', 'Dismiss')}
+            onClick={() => setDismissedTest(testKey)}
+            style={{ width: 22, height: 22, borderRadius: 5, display: 'grid', placeItems: 'center', color: 'inherit', opacity: 0.75, flex: 'none' }}
+          >
+            <Icon name="close" size={12} stroke={2} />
+          </button>
         </div>
       )}
     </div>
