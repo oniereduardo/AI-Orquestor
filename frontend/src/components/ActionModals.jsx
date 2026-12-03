@@ -439,15 +439,21 @@ export function RunActionModal({ action, projects, defaultProject, onClose, onRu
 export function PresetsModal({ projects, defaultProject, existingIds, onClose, onAdded, onCustomize }) {
   const { en, L } = useT()
   const toast = useToast()
-  const [pid, setPid] = useState(defaultProject || projects[0]?.id || '')
+  const [pid, setPid] = useState(() => (defaultProject && defaultProject !== 'all' ? defaultProject : ''))
   const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const [err, setErr] = useState('')
 
   useEffect(() => {
-    setData(null); setErr('')
-    const q = pid ? `?project_id=${encodeURIComponent(pid)}` : ''
-    api.get(`/api/custom-actions/presets${q}`).then(setData).catch((e) => setErr(e.message))
+    let alive = true
+    setLoading(true); setErr('')
+    const q = pid && pid !== 'all' ? `?project_id=${encodeURIComponent(pid)}` : ''
+    api.get(`/api/custom-actions/presets${q}`)
+      .then((res) => { if (alive) setData(res) })
+      .catch((e) => { if (alive) setErr(e.message) })
+      .finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
   }, [pid])
 
   const addPreset = async (item) => {
@@ -518,12 +524,13 @@ export function PresetsModal({ projects, defaultProject, existingIds, onClose, o
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           {data?.analyzer && <span className="mono" style={{ fontSize: 11, padding: '2px 7px', borderRadius: 5, background: 'var(--elev)', color: 'var(--acc)' }}>{data.analyzer}</span>}
+          {loading && data && <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{L('actualizando…', 'updating…')}</span>}
         </div>
       )}
       {err && <div role="alert" style={{ fontSize: 12, color: '#F05252' }}>{err}</div>}
       {!data && !err && <div className="skel" style={{ height: 120 }} />}
       {data && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ opacity: loading ? 0.65 : 1, transition: 'opacity 140ms ease', display: 'flex', flexDirection: 'column', gap: 14 }}>
           {data.suggestions?.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span style={{ fontSize: 12, fontWeight: 600 }}>{L('Scripts detectados en el proyecto', 'Detected project scripts')}</span>
@@ -544,7 +551,7 @@ export function PresetsModal({ projects, defaultProject, existingIds, onClose, o
 export function ShareToRepoModal({ action, projects, defaultProject, onClose, onShared }) {
   const { L } = useT()
   const toast = useToast()
-  const [pid, setPid] = useState(action.project_id || defaultProject || projects[0]?.id || '')
+  const [pid, setPid] = useState(action.project_id || (defaultProject && defaultProject !== 'all' ? defaultProject : '') || projects[0]?.id || '')
   const [overwrite, setOverwrite] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
