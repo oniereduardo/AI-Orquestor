@@ -330,7 +330,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
         </div>
       )}
 
-      {arg && <TaskDrawer id={parseInt(arg, 10)} initialTab={arg.split(':')[1]} byId={byId} allTasks={allTasks} agentsList={agentsList} onOpenTask={(tid) => go('tasks', String(tid))} onClose={() => go('tasks')} onEdit={(task) => setForm({ task })} />}
+      {arg && <TaskDrawer id={parseInt(arg, 10)} initialTab={arg.split(':')[1]} byId={byId} allTasks={allTasks} agentsList={agentsList} onOpenTask={(tid) => go('tasks', String(tid))} onClose={() => go('tasks')} onEdit={(task) => setForm({ task })} go={go} />}
       {form && <TaskForm task={form.task} projects={projects} agentsList={agentsList} defaultProject={project !== 'all' ? project : undefined}
         onClose={() => setForm(null)} onSaved={(t) => { if (!form.task) go('tasks', String(t.id)) }} onDeleted={() => go('tasks')} />}
     </section>
@@ -535,7 +535,10 @@ function Dependencies({ t, allTasks, onOpenTask }) {
 
 const AGENTS = ['Claude Code', 'Antigravity', 'OpenCode']
 
-function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpenTask, onClose, onEdit }) {
+// Ancho mínimo del detalle: por debajo, las pestañas (Plan, Archivos, Commits…) no caben en una línea.
+const DRAWER_MIN_WIDTH = 600
+
+function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpenTask, onClose, onEdit, go }) {
   const { lang, en, L } = useT()
   const [tab, setTab] = useState(initialTab || 'plan')
   const [review, setReview] = useState(null)
@@ -545,7 +548,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
   const { data: t, error } = useData(`/api/tasks/${id}`, ['task', 'log', 'test', 'message'])
   const { data: commitsData, error: commitsError } = useData(`/api/tasks/${id}/commits`, ['task', 'repo'])
   useScrollLock()
-  const panel = usePanelWidth('task-drawer', { initial: 580, min: 420, max: () => window.innerWidth - 80 })
+  const panel = usePanelWidth('task-drawer', { initial: 580, min: DRAWER_MIN_WIDTH, max: () => window.innerWidth - 80 })
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true]') && onClose()
     window.addEventListener('keydown', onKey)
@@ -584,7 +587,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
   return (
     <>
       <div className="fade" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.5)', zIndex: 50 }} />
-      <aside className="slide" role="dialog" aria-label={L('Detalle de tarea', 'Task details')} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: `min(${panel.width}px, 100vw)`, background: 'var(--card)', borderLeft: '1px solid var(--line)', zIndex: 51, display: 'flex', flexDirection: 'column', boxShadow: '-24px 0 60px rgba(0,0,0,.35)' }}>
+      <aside className="slide" role="dialog" aria-label={L('Detalle de tarea', 'Task details')} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: `min(${panel.width}px, 100vw)`, minWidth: `min(${DRAWER_MIN_WIDTH}px, 100vw)`, background: 'var(--card)', borderLeft: '1px solid var(--line)', zIndex: 51, display: 'flex', flexDirection: 'column', boxShadow: '-24px 0 60px rgba(0,0,0,.35)' }}>
         <ResizeHandle panel={panel} label={L('Cambiar el ancho del detalle de la tarea', 'Resize task drawer')} />
         <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -639,9 +642,9 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
               {L(`Cambios pedidos ${ago(t.reviewed_at, Date.now(), lang)} · esperando un nuevo plan de ${t.agent || 'el agente'}`, `Changes requested ${ago(t.reviewed_at, Date.now(), lang)} · waiting for a revised plan from ${t.agent || 'the agent'}`)}
             </div>
           )}
-          <div style={{ display: 'flex', gap: 2, marginTop: 6, flexWrap: 'wrap' }} role="tablist">
+          <div style={{ display: 'flex', gap: 2, marginTop: 6, flexWrap: 'nowrap', overflowX: 'auto', scrollbarWidth: 'none' }} role="tablist">
             {tabs.map(([k, label, n]) => (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={{ padding: '9px 11px', borderBottom: `2px solid ${tab === k ? 'var(--acc)' : 'transparent'}`, color: tab === k ? 'var(--fg)' : 'var(--muted)', fontWeight: 500 }}>
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={{ flex: 'none', whiteSpace: 'nowrap', padding: '9px 11px', borderBottom: `2px solid ${tab === k ? 'var(--acc)' : 'transparent'}`, color: tab === k ? 'var(--fg)' : 'var(--muted)', fontWeight: 500 }}>
                 {label} <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{n}</span>
               </button>
             ))}

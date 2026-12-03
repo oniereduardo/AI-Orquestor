@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 from .. import settings
 from ..db import get_conn, now, row, rows
 from ..events import publish
-from ..services import agent_profiles
+from ..services import agent_profiles, agent_roles
 
 router = APIRouter(prefix="/api", tags=["agents"])
 
@@ -24,7 +24,8 @@ DELIVERY_FILES = _delivery_files()
 
 
 def configured() -> list[dict]:
-    return list(settings.load().get("agents", []))
+    """Agentes configurados, normalizados (roles migrados y `role` derivado)."""
+    return agent_roles.migrate_agents(list(settings.load().get("agents", [])))
 
 
 def known_names() -> list[str]:
@@ -120,14 +121,17 @@ def list_agents():
                 "holder": holder == name, "current": current, "assigned": assigned, "open_subtasks": open_subs,
                 "pending_handoffs": pending, "unread": unread, "recent": recent, "auto_delivery": _auto_delivery(name), "instructions": _instructions(name),
                 "configured": name in conf, "role": conf.get(name, {}).get("role", ""),
+                "roles": conf.get(name, {}).get("roles", []),
+                "role_legacy": conf.get(name, {}).get("role_legacy", ""),
                 "color": conf.get(name, {}).get("color", ""), "delivery": conf.get(name, {}).get("delivery", "manual"),
             })
-    return {"agents": out, "last_handoff": last_handoff}
+    return {"agents": out, "last_handoff": last_handoff, "role_catalog": agent_roles.list_roles()}
 
 
 class AgentConfig(BaseModel):
     name: str = Field(..., min_length=1, max_length=60)
     role: str = Field("", max_length=120)
+    roles: list[str] = Field(default_factory=list)
     color: str = Field("#8B93A1", pattern=r"^#[0-9A-Fa-f]{6}$")
     delivery: str = "manual"
 
@@ -138,9 +142,23 @@ class AgentConfig(BaseModel):
             raise ValueError(f"Tipo de entrega no reconocido: {v}")
         return v
 
+    @field_validator("roles")
+    @classmethod
+    def check_roles(cls, v: list[str]) -> list[str]:
+        seen = set()
+        for r in v:
+            rid = str(r).strip().lower()
+            if not agent_roles.get_role(rid):
+                raise ValueError(f"Rol no válido: {r}")
+            if rid in seen:
+                raise ValueError(f"Rol duplicado: {r}")
+            seen.add(rid)
+        return [str(r).strip().lower() for r in v]
+
 
 class AgentConfigPatch(BaseModel):
     role: Optional[str] = Field(None, max_length=120)
+    roles: Optional[list[str]] = Field(None)
     color: Optional[str] = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")
     delivery: Optional[str] = None
 
@@ -150,6 +168,21 @@ class AgentConfigPatch(BaseModel):
         if v is not None and v not in agent_profiles.valid_delivery_types():
             raise ValueError(f"Tipo de entrega no reconocido: {v}")
         return v
+
+    @field_validator("roles")
+    @classmethod
+    def check_roles(cls, v: Optional[list[str]]) -> Optional[list[str]]:
+        if v is not None:
+            seen = set()
+            for r in v:
+                rid = str(r).strip().lower()
+                if not agent_roles.get_role(rid):
+                    raise ValueError(f"Rol no válido: {r}")
+                if rid in seen:
+                    raise ValueError(f"Rol duplicado: {r}")
+                seen.add(rid)
+            return [str(r).strip().lower() for r in v]
+        return None
 
 
 class AgentProfileIn(BaseModel):
@@ -198,6 +231,7 @@ def delete_agent_profile(profile_id: str):
 def get_agents_config():
     return {
         "agents": configured(),
+        "role_catalog": agent_roles.list_roles(),
         "delivery_types": list(agent_profiles.valid_delivery_types()),
         "delivery_files": _delivery_files(),
         "profiles": list(agent_profiles.all_profiles().values()),
@@ -213,6 +247,7 @@ def add_agent(body: AgentConfig):
     if any(a["name"].lower() == name.lower() for a in agents):
         raise HTTPException(409, f"Ya existe el agente {name}")
     agents.append({**body.model_dump(), "name": name})
+    agents = agent_roles.migrate_agents(agents)
     settings.update({"agents": agents})
     publish("agent.updated", {"agent": name, "configured": True})
     return agents[-1]
@@ -225,9 +260,9 @@ def edit_agent(name: str, body: AgentConfigPatch):
     if not a:
         raise HTTPException(404, f"El agente {name} no está configurado")
     a.update(body.model_dump(exclude_none=True))
+    agents = agent_roles.migrate_agents(agents)
     settings.update({"agents": agents})
-    publish("agent.updated", {"agent": name})
-    return a
+    return next(x for x in agents if x["name"] == name)
 
 
 @router.delete("/agents/config/{name}")
@@ -238,6 +273,37 @@ def remove_agent(name: str):
     settings.update({"agents": [x for x in agents if x["name"] != name]})
     publish("agent.updated", {"agent": name, "configured": False})
     return {"removed": name, "note": "Su historial de tareas y mensajes se conserva."}
+
+
+# ---------------------------------------------------------------- roles (nomenclador)
+@router.get("/agents/roles")
+def list_agent_roles():
+    """Catálogo completo de roles disponibles."""
+    return {"roles": agent_roles.list_roles()}
+
+
+@router.post("/agents/roles", status_code=201)
+def create_agent_role(body: agent_roles.RoleCreateIn):
+    """Añade un rol personalizable al catálogo."""
+    r = agent_roles.create_role(body)
+    publish("agent.updated", {"role": r["id"], "created": True})
+    return r
+
+
+@router.put("/agents/roles/{role_id}")
+def edit_agent_role(role_id: str, body: agent_roles.RoleCreateIn):
+    """Actualiza un rol personalizable."""
+    r = agent_roles.update_role(role_id, body)
+    publish("agent.updated", {"role": role_id})
+    return r
+
+
+@router.delete("/agents/roles/{role_id}")
+def remove_agent_role(role_id: str):
+    """Borra un rol personalizable (409 si está en uso)."""
+    out = agent_roles.delete_role(role_id)
+    publish("agent.updated", {"role": role_id, "removed": True})
+    return out
 
 
 def _instructions(name: str) -> str:

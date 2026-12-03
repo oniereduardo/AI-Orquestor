@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api, qs } from '../lib/api'
 import { useData, useToast } from '../lib/live'
 import { STATUS, ago } from '../lib/util'
@@ -42,6 +42,7 @@ export default function Agents({ project = 'all', byId, go, arg, setCrumb }) {
   }, [chatAgent])
 
   const allAgents = data?.agents ?? []
+  const roleCatalog = Array.isArray(data?.role_catalog) ? data.role_catalog : [];
   const configured = allAgents.filter((a) => a.configured !== false)
   const detected = allAgents.filter((a) => a.configured === false)
   const online = configured.filter((a) => a.presence === 'online').length
@@ -98,8 +99,8 @@ export default function Agents({ project = 'all', byId, go, arg, setCrumb }) {
                 byId={byId}
                 go={go}
                 chatOpen={chatAgent === a.name}
+                roleCatalog={roleCatalog}
                 onToggleChat={() => toggleChat(a.name)}
-                onEdit={() => setAgentModal({ agent: a })}
                 onOpenHook={() => setHookModal({ name: a.name, action: 'install' })}
                 onOpenInstructions={() => setHookModal({ name: a.name, action: 'install', kind: 'instructions' })}
               />
@@ -230,7 +231,7 @@ function AgentChatPane({ agent: a, project = 'all', go, onClose, onInstallHook }
   )
 }
 
-function AgentCard({ a, go, chatOpen, onToggleChat, onEdit, onOpenHook, onOpenInstructions }) {
+function AgentCard({ a, go, chatOpen, onToggleChat, roleCatalog, onOpenHook, onOpenInstructions }) {
   const { lang, en, L } = useT()
   const toast = useToast()
   const p = PRESENCE_META[a.presence] ?? PRESENCE_META.never
@@ -262,11 +263,24 @@ function AgentCard({ a, go, chatOpen, onToggleChat, onEdit, onOpenHook, onOpenIn
             <span style={{ fontWeight: 600, fontSize: 14.5 }}>{a.name}</span>
             {a.holder && <span className="mono" style={{ fontSize: 9.5, padding: '1px 6px', borderRadius: 4, background: 'rgba(124,124,240,.16)', color: '#A5A5F5' }}>{L('TESTIGO', 'ACTIVE')}</span>}
           </div>
-          <div className="trunc" style={{ fontSize: 12, color: 'var(--muted)', marginTop: 1 }} title={a.role}>{a.role || L('Sin rol definido', 'No role set')}</div>
+          {(a.roles ?? []).length > 0 ? (
+            (a.roles).map((rid) => {
+              const r = Array.isArray(roleCatalog) ? roleCatalog.find((c) => c.id === rid) : null
+              const label = r ? (en ? r.name_en || r.name_es : r.name_es || r.name_en) : rid
+              return (
+                <span
+                  key={rid}
+                  style={{ fontSize: 11, padding: '1px 7px', borderRadius: 8, background: 'rgba(124,124,240,.10)', color: '#A5A5F5', border: '1px solid rgba(124,124,240,.25)', display: 'inline-block', marginTop: 1 }}
+                  title={a.role_legacy || label}
+                >
+                  {label}
+                </span>
+              )
+            })
+          ) : (
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 1 }} title={a.role}>{a.role || L('Sin rol definido', 'No role set')}</div>
+          )}
         </div>
-        <button type="button" className="hv" onClick={onEdit} aria-label={L(`Editar ${a.name}`, `Edit ${a.name}`)} title={L('Editar agente', 'Edit agent')} style={{ width: 28, height: 28, borderRadius: 6, display: 'grid', placeItems: 'center', color: 'var(--muted)' }}>
-          <Icon name="edit" size={13} />
-        </button>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

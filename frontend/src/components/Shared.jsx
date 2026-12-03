@@ -20,14 +20,14 @@ export const AGENT_COLORS = [
 ]
 
 export const AGENT_PRESETS = [
-  { id: 'claude', name: 'Claude Code', role: 'Planifica, implementa y revisa código', roleEn: 'Plans, implements, and reviews code', color: '#D97757', autoDelivery: 'claude-hook', file: '~/.claude/settings.json' },
-  { id: 'antigravity', name: 'Antigravity', role: 'Construye interfaces y cierra QA', roleEn: 'Builds interfaces and closes QA', color: '#4C8DFF', autoDelivery: 'antigravity-hook', file: '~/.gemini/config/hooks.json' },
-  { id: 'opencode', name: 'OpenCode', role: 'Tareas de terminal y scripts', roleEn: 'Terminal tasks and scripts', color: '#2FB67C', autoDelivery: 'opencode-plugin', file: '~/.config/opencode/plugins/orch-inbox.js' },
-  { id: 'cursor', name: 'Cursor', role: 'Edición asistida en el editor', roleEn: 'Assisted editing in the IDE', color: '#7C7CF0', autoDelivery: 'cursor-hook', file: '~/.cursor/hooks.json' },
-  { id: 'codex', name: 'Codex CLI', role: 'Refactors y pruebas', roleEn: 'Refactors and tests', color: '#10A37F', autoDelivery: 'codex-hook', file: '~/.codex/hooks/orch-inbox.sh' },
-  { id: 'gemini', name: 'Gemini CLI', role: 'Investigación y documentación', roleEn: 'Research and documentation', color: '#4285F4', autoDelivery: 'gemini-hook', file: '~/.gemini/settings.json' },
-  { id: 'windsurf', name: 'Windsurf', role: 'Desarrollo guiado y refactor', roleEn: 'Guided development and refactoring', color: '#09B6A2', autoDelivery: 'windsurf-hook', file: '~/.codeium/windsurf/hooks.json' },
-  { id: 'copilot', name: 'GitHub Copilot', role: 'Asistencia en código y revisiones', roleEn: 'Code assistance and reviews', color: '#8B93A1', autoDelivery: 'copilot-hook', file: '~/.copilot/hooks/orch-inbox.sh' },
+  { id: 'claude', name: 'Claude Code', role: 'Arquitectura, planificación y revisión', roles: ['architect', 'developer', 'reviewer'], roleEn: 'Architecture, planning and review', color: '#D97757', autoDelivery: 'claude-hook', file: '~/.claude/settings.json' },
+  { id: 'antigravity', name: 'Antigravity', role: 'UI/UX, análisis y pruebas visuales', roles: ['designer', 'tester'], roleEn: 'UI/UX, analysis and visual testing', color: '#4C8DFF', autoDelivery: 'antigravity-hook', file: '~/.gemini/config/hooks.json' },
+  { id: 'opencode', name: 'OpenCode', role: 'Implementación y tests automatizados', roles: ['developer', 'devops'], roleEn: 'Implementation and automated tests', color: '#2FB67C', autoDelivery: 'opencode-plugin', file: '~/.config/opencode/plugins/orch-inbox.js' },
+  { id: 'cursor', name: 'Cursor', role: 'Edición asistida e iteración rápida', roles: ['developer', 'reviewer'], roleEn: 'Assisted editing and fast iteration', color: '#7C7CF0', autoDelivery: 'cursor-hook', file: '~/.cursor/hooks.json' },
+  { id: 'codex', name: 'Codex CLI', role: 'Implementación y refactorización', roles: ['developer', 'tester'], roleEn: 'Implementation and refactoring', color: '#10A37F', autoDelivery: 'codex-hook', file: '~/.codex/hooks/orch-inbox.sh' },
+  { id: 'gemini', name: 'Gemini CLI', role: 'Investigación y análisis de código', roles: ['researcher', 'docs'], roleEn: 'Research and code analysis', color: '#4285F4', autoDelivery: 'gemini-hook', file: '~/.gemini/settings.json' },
+  { id: 'windsurf', name: 'Windsurf', role: 'Desarrollo guiado y refactor', roles: ['developer', 'reviewer'], roleEn: 'Guided development and refactoring', color: '#09B6A2', autoDelivery: 'windsurf-hook', file: '~/.codeium/windsurf/hooks.json' },
+  { id: 'copilot', name: 'GitHub Copilot', role: 'Asistencia en código y revisiones', roles: ['developer', 'reviewer'], roleEn: 'Code assistance and reviews', color: '#8B93A1', autoDelivery: 'copilot-hook', file: '~/.copilot/hooks/orch-inbox.sh' },
 ]
 
 export const AUTO_DELIVERY_TYPES = new Set([

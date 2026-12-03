@@ -1341,7 +1341,20 @@ function AgentsSection() {
                 className="trunc"
                 style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}
               >
-                {a.role || L("Sin rol definido", "No role set")}
+                {(a.roles ?? []).map((rid) => {
+                  const r = roleCatalog.find((c) => c.id === rid);
+                  const label = r ? (en ? r.name_en || r.name_es : r.name_es || r.name_en) : rid;
+                  return (
+                    <span
+                      key={rid}
+                      style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 6, background: 'rgba(124,124,240,.10)', color: '#A5A5F5', border: '1px solid rgba(124,124,240,.25)', display: 'inline-block', marginRight: 4 }}
+                      title={a.role_legacy || label}
+                    >
+                      {label}
+                    </span>
+                  );
+                })}
+                {(a.roles ?? []).length === 0 && L("Sin rol definido", "No role set")}
               </div>
             </div>
             <div
@@ -1411,12 +1424,13 @@ function AgentsSection() {
 // ── 2b. Configurar agentes (tarjetas colapsables por agente configurado) ────
 
 function ConfigureAgentsSection({ goTab }) {
-  const { L } = useT();
+  const { en, L } = useT();
   const { data, reload } = useData("/api/agents", ["agent", "settings"]);
   const { data: profData, reload: reloadProfiles } = useData(
     "/api/agents/profiles",
     ["agent"],
   );
+  const { data: roleData } = useData("/api/agents/roles", ["agent"]);
   const [hookModal, setHookModal] = useState(null);
   const toast = useToast();
   const confirm = useConfirm();
@@ -1431,6 +1445,7 @@ function ConfigureAgentsSection({ goTab }) {
     "shell-hook",
     "none",
   ];
+  const roleCatalog = roleData?.roles ?? [];
 
   const remove = async (a) => {
     const ok = await confirm({
@@ -1533,6 +1548,7 @@ function ConfigureAgentsSection({ goTab }) {
           agent={a}
           profiles={profiles}
           strategies={strategies}
+          roleCatalog={roleCatalog}
           defaultOpen={idx === 0}
           onReload={() => {
             reload();
@@ -1558,16 +1574,17 @@ function AgentConfigCard({
   agent,
   profiles,
   strategies,
+  roleCatalog,
   defaultOpen,
   onReload,
   onOpenHook,
   onRemove,
 }) {
-  const { L } = useT();
+  const { en, L } = useT();
   const toast = useToast();
   const confirm = useConfirm();
   const [open, setOpen] = useState(defaultOpen);
-  const [role, setRole] = useState(agent.role ?? "");
+  const [roles, setRoles] = useState(agent.roles ?? []);
   const [color, setColor] = useState(agent.color || "#8B93A1");
   const [enabled, setEnabled] = useState(agent.enabled !== false);
 
@@ -1601,7 +1618,7 @@ function AgentConfigCard({
   const [savingProf, setSavingProf] = useState(false);
 
   useEffect(() => {
-    setRole(agent.role ?? "");
+    setRoles(agent.roles ?? []);
     setColor(agent.color || "#8B93A1");
     setEnabled(agent.enabled !== false);
     setMode(
@@ -1612,7 +1629,7 @@ function AgentConfigCard({
           : "manual",
     );
     if (isAutoDelivery(agent.delivery)) setProfileId(agent.delivery);
-  }, [agent.role, agent.color, agent.enabled, agent.delivery]);
+  }, [agent.roles, agent.color, agent.enabled, agent.delivery]);
 
   useEffect(() => {
     if (curProfile && !curProfile.builtin) {
@@ -1632,7 +1649,7 @@ function AgentConfigCard({
     setSaving(true);
     try {
       await api.put(`/api/agents/config/${encodeURIComponent(agent.name)}`, {
-        role: role.trim(),
+        roles,
         color,
         delivery: finalDelivery,
       });
@@ -1871,7 +1888,20 @@ function AgentConfigCard({
               className="trunc"
               style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}
             >
-              {agent.role || L("Sin rol definido", "No role set")}
+              {(agent.roles ?? []).map((rid) => {
+                const r = roleCatalog.find((c) => c.id === rid);
+                const label = r ? (en ? r.name_en || r.name_es : r.name_es || r.name_en) : rid;
+                return (
+                  <span
+                    key={rid}
+                    style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 6, background: 'rgba(124,124,240,.10)', color: '#A5A5F5', border: '1px solid rgba(124,124,240,.25)', display: 'inline-block', marginRight: 4 }}
+                    title={agent.role_legacy || label}
+                  >
+                    {label}
+                  </span>
+                );
+              })}
+              {(agent.roles ?? []).length === 0 && L("Sin rol definido", "No role set")}
             </div>
           </div>
           <Icon
@@ -1918,17 +1948,41 @@ function AgentConfigCard({
           >
             <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
               <span style={{ fontSize: 12, fontWeight: 500 }}>
-                {L("Rol del agente", "Agent role")}
+                {L("Roles del agente", "Agent roles")}
               </span>
-              <input
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                placeholder={L(
-                  "Arquitectura, UI/UX, tests…",
-                  "Architecture, UI/UX, tests…",
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: 4 }}>
+                {roleCatalog.map((r) => {
+                  const on = roles.includes(r.id);
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        setRoles(on ? roles.filter((x) => x !== r.id) : [...roles, r.id])
+                      }
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        padding: "3px 8px",
+                        borderRadius: 999,
+                        border: `1px solid ${on ? "var(--acc)" : "var(--line)"}`,
+                        background: on ? "rgba(124,124,240,.14)" : "var(--bg)",
+                        color: on ? "var(--fg)" : "var(--muted)",
+                        fontSize: 11.5,
+                      }}
+                    >
+                      {en ? r.name_en || r.name_es : r.name_es || r.name_en}
+                    </button>
+                  );
+                })}
+                {roles.length === 0 && (
+                  <span style={{ fontSize: 11, color: "var(--muted)", fontStyle: "italic" }}>
+                    {L("Sin roles definidos", "No roles defined")}
+                  </span>
                 )}
-                style={inputStyle}
-              />
+              </div>
             </label>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <span style={{ fontSize: 12, fontWeight: 500 }}>

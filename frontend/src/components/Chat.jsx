@@ -366,7 +366,7 @@ export default function Chat({
               flexDirection: "column",
               gap: 10,
             }
-          : { display: "flex", flexDirection: "column", gap: 10 }
+          : { display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }
       }
     >
       {!messages?.length && (
@@ -394,6 +394,7 @@ export default function Chat({
               gap: 8,
               flexDirection: mine ? "row-reverse" : "row",
               alignItems: "flex-start",
+              minWidth: 0,
             }}
           >
             <span
@@ -419,6 +420,7 @@ export default function Chat({
             <div
               style={{
                 maxWidth: "85%",
+                minWidth: 0,
                 display: "flex",
                 flexDirection: "column",
                 gap: 4,
@@ -506,6 +508,9 @@ export default function Chat({
                       whiteSpace: "pre-wrap",
                       lineHeight: 1.5,
                       overflowWrap: "anywhere",
+                      maxWidth: "100%",
+                      minWidth: 0,
+                      boxSizing: "border-box",
                       display: "flex",
                       flexDirection: "column",
                       gap: parsed.attachments.length ? 8 : 0,
@@ -513,7 +518,7 @@ export default function Chat({
                   >
                     {parsed.text && <span>{parsed.text}</span>}
                     {parsed.attachments.length > 0 && (
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, minWidth: 0, maxWidth: "100%" }}>
                         {parsed.attachments.map((att) => (
                           <button
                             key={att.ref}
@@ -534,10 +539,12 @@ export default function Chat({
                               color: "var(--fg)",
                               cursor: onOpenArtifact ? "pointer" : "default",
                               maxWidth: "100%",
+                              minWidth: 0,
+                              whiteSpace: "nowrap",
                             }}
                           >
                             <Icon name="doc" size={12} stroke={2} style={{ color: "var(--acc)", flex: "none" }} />
-                            <span className="trunc" style={{ fontWeight: 500 }}>{att.title}</span>
+                            <span className="trunc" style={{ fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{att.title}</span>
                           </button>
                         ))}
                       </div>
@@ -646,6 +653,7 @@ export default function Chat({
           style={{
             display: "flex",
             alignItems: "center",
+            flexWrap: "wrap",
             gap: 8,
             padding: "6px 8px",
             borderTop: "1px solid var(--line)",
@@ -796,6 +804,7 @@ export default function Chat({
               fontSize: 10.5,
               color: "var(--muted)",
               marginLeft: "auto",
+              whiteSpace: "nowrap",
             }}
           >
             {L("⌘↵ para enviar", "⌘↵ to send")}
