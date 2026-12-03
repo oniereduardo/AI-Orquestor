@@ -94,17 +94,17 @@ export function UpdateCard() {
               {L("Actualizar ahora", "Update now")}
             </Btn>
           ) : (
-            <Btn
-              type="button"
-              onClick={checkNow}
-              disabled={isBusy}
-              loading={isChecking}
-              style={{ padding: "6px 12px", fontSize: 12 }}
-            >
-              {isChecking
-                ? L("Verificando…", "Checking…")
-                : L("Verificar actualizaciones", "Check for updates")}
-            </Btn>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              {isChecking && <Spinner size={14} />}
+              <Btn
+                type="button"
+                onClick={checkNow}
+                disabled={isBusy}
+                style={{ padding: "6px 12px", fontSize: 12 }}
+              >
+                {L("Verificar actualizaciones", "Check for updates")}
+              </Btn>
+            </div>
           )
         }
       />
