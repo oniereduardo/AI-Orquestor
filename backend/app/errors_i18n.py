@@ -55,6 +55,11 @@ EXACT = {
     "El servidor git no respondió en 45 s (revisa tu red: VPN, proxy o cortafuegos)": "The git server did not respond within 45 s (check your network: VPN, proxy or firewall)",
     "Imagen no encontrada en el proyecto": "Image not found in project",
     "Imagen no válida": "Invalid image",
+    "Instalación sin Git: actualiza manualmente descargando el ZIP": "Non-Git installation: update manually by downloading the ZIP",
+    "No hay una actualización disponible para descargar": "No update available to download",
+    "No hay una actualización descargada lista para aplicar": "No downloaded update ready to apply",
+    "Hay cambios locales sin guardar en el repositorio del orquestador": "There are unsaved local changes in the orchestrator repository",
+    "Falta la etiqueta de la actualización a aplicar": "Missing tag for the update to apply",
     "Indica qué cambio aplicar": "Say which change to apply",
     "La URL de este servidor viene de su configuración con credenciales; edítala allí":
         "This server's URL comes from its credentials configuration; edit it there",

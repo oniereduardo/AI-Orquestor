@@ -12,6 +12,7 @@ import { Btn } from './components/Form'
 import Icon from './components/Icons'
 import Notifier from './components/Notifier'
 import NotificationCenter from './components/NotificationCenter'
+import { UpdateOverlay } from './components/UpdateManager'
 import { PairBanner } from './components/PairBrowser'
 
 // Carga diferida por vista para mantener el bundle principal ligero (< 500 KB).
@@ -503,6 +504,7 @@ export function Shell() {
       </main>
 
       <Notifier go={go} />
+      <UpdateOverlay />
       <Suspense fallback={null}>
         {pal && <Palette onClose={() => setPal(false)} go={go} byId={byId} />}
         {showOb && <Onboarding onClose={() => setObOpen(false)} projects={allProjects} go={go} />}

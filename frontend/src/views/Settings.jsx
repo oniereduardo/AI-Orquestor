@@ -13,6 +13,7 @@ import Icon, { PlayIcon } from "../components/Icons";
 import InfoNote from "../components/InfoNote";
 import ConnectorModal from "../components/ConnectorModal";
 import ProjectInfoModal from "../components/ProjectInfoModal";
+import { UpdateCard } from "../components/UpdateManager";
 import { AgentModal, HookPreviewModal } from "../components/AgentModals";
 import { Btn, Seg, inputStyle } from "../components/Form";
 import {
@@ -4788,6 +4789,7 @@ function SystemSection() {
 
   return (
     <>
+      <UpdateCard />
       <Card>
         <CardHead
           title={L("Comprobaciones", "System checks")}
