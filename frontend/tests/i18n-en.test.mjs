@@ -600,10 +600,12 @@ describe('English UI coverage across all views and components', () => {
     ['ImportExportModal', () => React.createElement(mods.actions.ImportExportModal, { actions: [], onClose: noop, onImported: noop })],
     ['Chat', () => React.createElement(mods.chat.default, {
       messages: [
-        { id: 1, sender: 'user', recipient: 'Claude Code', kind: 'order', body: 'Run integration suite', created_at: new Date().toISOString(), status: 'delivered' },
-        { id: 2, sender: 'Claude Code', recipient: 'user', kind: 'reply', body: 'All green', created_at: new Date().toISOString(), status: 'read' },
+        { id: 1, sender: 'Usuario', recipient: 'Claude Code', kind: 'comment', body: 'Run integration suite', created_at: new Date().toISOString(), read_at: new Date().toISOString(), read_by: 'Claude Code' },
+        { id: 2, sender: 'Claude Code', recipient: 'Usuario', kind: 'answer', body: 'All green', created_at: new Date().toISOString(), read_at: new Date().toISOString(), read_by: 'Usuario' },
       ],
       onSend: noop,
+      onEdit: noop,
+      onDelete: noop,
       recipients: ['Claude Code', 'Antigravity'],
       defaultRecipient: 'Claude Code',
     })],

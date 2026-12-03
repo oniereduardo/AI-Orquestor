@@ -5,6 +5,7 @@ import { useT } from "../lib/i18n";
 import { Btn } from "./Form";
 import Icon from "./Icons";
 import { AgentLogo } from "./Shared";
+import { useConfirm } from "./Confirm";
 
 const ARTIFACT_LINE_RE = /^\[(?:Artefacto adjunto|Attached artifact):\s*(.+?)\s*\|\s*([^\s|]+)\s*(?:\|\s*(.+?))?\]$/;
 
@@ -22,6 +23,9 @@ function parseMessageBody(body = "") {
   }
   return { text: textLines.join("\n").trim(), attachments };
 }
+
+const attachmentLine = (a) =>
+  `[Artefacto adjunto: ${a.title} | ${a.ref}${a.path ? ` | ${a.path}` : ""}]`;
 
 export const KIND = {
   changes: { label: "Cambios pedidos", en: "Changes requested", c: "#D29922" },
@@ -318,6 +322,8 @@ const initials = (n, en) =>
 export default function Chat({
   messages,
   onSend,
+  onEdit = null,
+  onDelete = null,
   recipients,
   defaultRecipient,
   emptyText,
@@ -331,6 +337,11 @@ export default function Chat({
   onOpenArtifact = null,
 }) {
   const { lang, en, L } = useT();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [editingId, setEditingId] = useState(null);
+  const [editText, setEditText] = useState("");
+  const [messageBusy, setMessageBusy] = useState("");
   // Borrador persistente: la clave es por proyecto y por tarea (draftId) si se
   // proporciona, de modo que cada conversación conserva su propio borrador.
   const draftKey = useMemo(
@@ -383,7 +394,8 @@ export default function Chat({
   const listRef = useRef(null);
   useEffect(() => {
     setTo(defaultRecipient);
-  }, [defaultRecipient]);
+    setEditingId(null);
+  }, [defaultRecipient, draftId]);
 
   useEffect(() => {
     if (!pickerOpen) return undefined;
@@ -466,14 +478,69 @@ export default function Chat({
     return () => ro.disconnect();
   }, [messages?.length, fill, defaultRecipient]);
 
+  const beginEdit = (m) => {
+    setEditingId(m.id);
+    setEditText(parseMessageBody(m.body).text);
+  };
+
+  const saveEdit = async (m) => {
+    if (!onEdit || messageBusy) return;
+    const parsed = parseMessageBody(m.body);
+    const body = [editText.trim(), ...parsed.attachments.map(attachmentLine)]
+      .filter(Boolean)
+      .join("\n");
+    if (!body) return;
+    if (body === String(m.body || "").trim()) {
+      setEditingId(null);
+      return;
+    }
+    setMessageBusy(`edit:${m.id}`);
+    try {
+      await onEdit(m.id, body);
+      setEditingId(null);
+      toast(L("Mensaje actualizado", "Message updated"));
+    } catch (e) {
+      toast(L("No se pudo editar el mensaje", "Could not edit message"), e.message, true);
+    } finally {
+      setMessageBusy("");
+    }
+  };
+
+  const removeMessage = async (m) => {
+    if (!onDelete || messageBusy) return;
+    const parsed = parseMessageBody(m.body);
+    const excerpt = parsed.text || parsed.attachments[0]?.title || L("Mensaje", "Message");
+    const ok = await confirm({
+      always: true,
+      danger: true,
+      ok: L("Eliminar mensaje", "Delete message"),
+      title: L("¿Eliminar este mensaje?", "Delete this message?"),
+      detail: L(
+        "Desaparecerá de esta conversación y del buzón. Esta acción no se puede deshacer.",
+        "It will disappear from this conversation and the inbox. This action cannot be undone.",
+      ),
+      prefix: "✕",
+      command: excerpt.length > 180 ? `${excerpt.slice(0, 177)}…` : excerpt,
+    });
+    if (!ok) return;
+    setMessageBusy(`delete:${m.id}`);
+    try {
+      await onDelete(m.id);
+      if (editingId === m.id) setEditingId(null);
+      toast(L("Mensaje eliminado", "Message deleted"));
+    } catch (e) {
+      toast(L("No se pudo eliminar el mensaje", "Could not delete message"), e.message, true);
+    } finally {
+      setMessageBusy("");
+    }
+  };
+
   const send = async () => {
     if ((!text.trim() && attachments.length === 0) || busy) return;
     setBusy(true);
     stick.current = true; // al enviar, ve a tu mensaje y a la respuesta
     try {
-      const attLines = attachments.map(
-        (a) => `[Artefacto adjunto: ${a.title} | ${a.ref}${a.path ? ` | ${a.path}` : ""}]`,
-      );
+      const attLines = attachments.map(attachmentLine);
       const body = [text.trim(), ...attLines].filter(Boolean).join("\n");
       await onSend(body, to);
       setText("");
@@ -534,6 +601,8 @@ export default function Chat({
       {(messages ?? []).map((m) => {
         const mine = m.sender === "Usuario";
         const k = KIND[m.kind] ?? KIND.comment;
+        const parsed = parseMessageBody(m.body);
+        const editing = editingId === m.id;
         return (
           <div
             key={m.id}
@@ -641,10 +710,112 @@ export default function Chat({
                     {L("● nuevo", "● new")}
                   </span>
                 )}
+                {!editing && ((mine && onEdit) || onDelete) && (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 2, marginLeft: 2 }}>
+                    {mine && onEdit && (
+                      <button
+                        type="button"
+                        className="hv"
+                        onClick={() => beginEdit(m)}
+                        disabled={!!messageBusy}
+                        aria-label={L("Editar mensaje", "Edit message")}
+                        title={L("Editar mensaje", "Edit message")}
+                        style={{ width: 22, height: 22, padding: 0, display: "grid", placeItems: "center", color: "var(--muted)" }}
+                      >
+                        <Icon name="edit" size={12} stroke={2} />
+                      </button>
+                    )}
+                    {onDelete && (
+                      <button
+                        type="button"
+                        className="hv"
+                        onClick={() => removeMessage(m)}
+                        disabled={!!messageBusy}
+                        aria-label={L("Eliminar mensaje", "Delete message")}
+                        title={L("Eliminar mensaje", "Delete message")}
+                        style={{ width: 22, height: 22, padding: 0, display: "grid", placeItems: "center", color: messageBusy === `delete:${m.id}` ? "var(--acc)" : "var(--muted)" }}
+                      >
+                        <Icon name="trash" size={12} stroke={2} />
+                      </button>
+                    )}
+                  </span>
+                )}
               </div>
-              {(() => {
-                const parsed = parseMessageBody(m.body);
-                return (
+              {editing ? (
+                <div
+                  style={{
+                    width: "min(440px, 100%)",
+                    maxWidth: "100%",
+                    padding: 8,
+                    borderRadius: 9,
+                    border: "1px solid var(--acc)",
+                    background: "var(--bg)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                    boxSizing: "border-box",
+                  }}
+                >
+                  <textarea
+                    autoFocus
+                    value={editText}
+                    onChange={(e) => setEditText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setEditingId(null);
+                      } else if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                        e.preventDefault();
+                        saveEdit(m);
+                      }
+                    }}
+                    rows={4}
+                    aria-label={L("Editar mensaje", "Edit message")}
+                    style={{
+                      width: "100%",
+                      minHeight: 88,
+                      maxHeight: 240,
+                      resize: "vertical",
+                      padding: "7px 9px",
+                      borderRadius: 6,
+                      border: "1px solid var(--line)",
+                      background: "var(--card)",
+                      lineHeight: 1.5,
+                      boxSizing: "border-box",
+                    }}
+                  />
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 7, flexWrap: "wrap" }}>
+                    {parsed.attachments.length > 0 && (
+                      <span className="mono" style={{ marginRight: "auto", fontSize: 10.5, color: "var(--muted)" }}>
+                        {L(
+                          `${parsed.attachments.length} adjunto${parsed.attachments.length === 1 ? " conservado" : "s conservados"}`,
+                          `${parsed.attachments.length} attachment${parsed.attachments.length === 1 ? " kept" : "s kept"}`,
+                        )}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className="hv"
+                      onClick={() => setEditingId(null)}
+                      disabled={messageBusy === `edit:${m.id}`}
+                      style={{ padding: "4px 9px", borderRadius: 6, border: "1px solid var(--line)", fontSize: 11.5 }}
+                    >
+                      {L("Cancelar", "Cancel")}
+                    </button>
+                    <Btn
+                      primary
+                      type="button"
+                      onClick={() => saveEdit(m)}
+                      disabled={!editText.trim() && parsed.attachments.length === 0}
+                      loading={messageBusy === `edit:${m.id}`}
+                      style={{ padding: "4px 10px", borderRadius: 6, fontSize: 11.5 }}
+                    >
+                      {L("Guardar", "Save")}
+                    </Btn>
+                  </div>
+                </div>
+              ) : (
                   <div
                     style={{
                       padding: "8px 11px",
@@ -698,8 +869,7 @@ export default function Chat({
                       </div>
                     )}
                   </div>
-                );
-              })()}
+              )}
             </div>
           </div>
         );

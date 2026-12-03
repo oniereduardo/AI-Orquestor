@@ -29,6 +29,47 @@ def test_agent_header_marks_presence(client):
     assert a["presence"] == "online"
 
 
+def test_edit_own_message_and_delete_any_message(client):
+    """Desde los chats se editan mensajes propios y se elimina cualquier mensaje."""
+    task = client.post("/api/tasks", json={"project_id": "alpha", "title": "Editar conversación"}).json()
+    mine = client.post("/api/messages", json={
+        "body": "Texto original", "recipient": "OpenCode", "task_id": task["id"],
+    }).json()
+    answer = client.post("/api/messages", json={
+        "body": "Respuesta del agente", "sender": "OpenCode", "recipient": "Usuario",
+        "task_id": task["id"], "reply_to": mine["id"], "kind": "answer",
+    }).json()
+
+    edited = client.patch(f"/api/messages/{mine['id']}", json={"body": "  Texto corregido  "})
+    assert edited.status_code == 200
+    assert edited.json()["body"] == "Texto corregido"
+    for key in ("sender", "recipient", "task_id", "project_id", "kind", "created_at"):
+        assert edited.json()[key] == mine[key]
+
+    # La restricción de edición se aplica en el backend, no solo ocultando botones.
+    assert client.patch(f"/api/messages/{answer['id']}", json={"body": "Manipulado"}).status_code == 403
+    assert client.patch(f"/api/messages/{mine['id']}", json={"body": "   "}).status_code == 400
+    assert client.patch("/api/messages/999999999", json={"body": "Nada"}).status_code == 404
+
+    # Se puede borrar tanto una respuesta del agente como un mensaje propio.
+    assert client.delete(f"/api/messages/{answer['id']}").json() == {"deleted": answer["id"]}
+    assert client.delete(f"/api/messages/{mine['id']}").status_code == 200
+    remaining = client.get(f"/api/tasks/{task['id']}").json()["messages"]
+    assert not {mine["id"], answer["id"]} & {m["id"] for m in remaining}
+    conversation = client.get("/api/messages", params={"agent": "OpenCode"}).json()
+    assert not {mine["id"], answer["id"]} & {m["id"] for m in conversation}
+    assert client.delete(f"/api/messages/{mine['id']}").status_code == 404
+
+
+def test_message_edit_errors_are_translated(client):
+    message = client.post("/api/messages", json={
+        "body": "Respuesta", "sender": "OpenCode", "recipient": "Usuario",
+    }).json()
+    r = client.patch(f"/api/messages/{message['id']}", json={"body": "Cambiado"},
+                     headers={"X-Orchestrator-Lang": "en"})
+    assert r.status_code == 403 and r.json()["detail"] == "You can only edit your own messages"
+
+
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))

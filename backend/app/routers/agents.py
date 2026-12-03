@@ -434,6 +434,44 @@ def post_message(body: MessageIn):
     return m
 
 
+class MessageEditIn(BaseModel):
+    body: str = Field(..., min_length=1, max_length=20000)
+
+
+@router.patch("/messages/{message_id}")
+def edit_message(message_id: int, body: MessageEditIn):
+    """Edita el texto de un mensaje propio, conservando el resto de sus metadatos."""
+    text = body.body.strip()
+    if not text:
+        raise HTTPException(400, "El mensaje no puede quedar vacío")
+    with get_conn() as conn:
+        current = row(conn.execute("SELECT * FROM messages WHERE id=?", (message_id,)).fetchone())
+        if not current:
+            raise HTTPException(404, "Mensaje no existe")
+        if current["sender"] != USER:
+            raise HTTPException(403, "Solo puedes editar tus propios mensajes")
+        conn.execute("UPDATE messages SET body=? WHERE id=?", (text, message_id))
+        if current["task_id"]:
+            conn.execute("UPDATE tasks SET updated_at=? WHERE id=?", (now(), current["task_id"]))
+        updated = row(conn.execute("SELECT * FROM messages WHERE id=?", (message_id,)).fetchone())
+    publish("message.updated", updated)
+    return updated
+
+
+@router.delete("/messages/{message_id}")
+def delete_message(message_id: int):
+    """Elimina definitivamente un mensaje de la conversación."""
+    with get_conn() as conn:
+        current = row(conn.execute("SELECT * FROM messages WHERE id=?", (message_id,)).fetchone())
+        if not current:
+            raise HTTPException(404, "Mensaje no existe")
+        conn.execute("DELETE FROM messages WHERE id=?", (message_id,))
+        if current["task_id"]:
+            conn.execute("UPDATE tasks SET updated_at=? WHERE id=?", (now(), current["task_id"]))
+    publish("message.deleted", {"id": message_id, "task_id": current["task_id"]})
+    return {"deleted": message_id}
+
+
 @router.get("/inbox")
 def inbox(agent: str = USER, unread: bool = True, project_id: Optional[str] = None, task_id: Optional[int] = None,
           limit: int = 50):
