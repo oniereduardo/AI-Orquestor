@@ -220,8 +220,11 @@ def plan(delivery: str, agent: str, install: bool = True) -> dict:
     p = target(delivery)
     if p is None:
         raise ValueError(f"El tipo de entrega «{delivery}» no se instala automáticamente")
-    new = _render(delivery, agent, install)
     old = p.read_text(encoding="utf-8") if p.exists() else None
+    if not install and old is None:
+        return {"file": str(p), "exists": False, "changes": False, "action": "uninstall",
+                "old_content": None, "content": None, "backup": None}
+    new = _render(delivery, agent, install)
     return {"file": str(p), "exists": old is not None, "changes": new != old, "action": "install" if install else "uninstall",
             "old_content": old, "content": new, "backup": str(p.with_name(p.name + ".orch-bak")) if old is not None else None}
 

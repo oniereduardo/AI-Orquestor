@@ -340,8 +340,42 @@ def main():
     x.add_argument("--param", action="append", default=[], help="parámetro clave=valor (repetible)")
     x.add_argument("--confirm", action="store_true", help="(obsoleto) las acciones externas o de repositorio solo se confirman desde el panel")
 
+    un = sub.add_parser("uninstall", help="desinstala hooks, instrucciones, arranque automático y secretos de Spec2Ship")
+    un.add_argument("--dry-run", action="store_true", help="muestra qué se eliminaría sin tocar nada")
+    un.add_argument("--keep-data", action="store_true", help="conserva la carpeta de datos ~/.ai-orchestrator")
+    un.add_argument("--yes", "-y", action="store_true", help="confirma sin preguntar")
+
     a = ap.parse_args()
     J = a.json
+
+    if a.cmd == "uninstall":
+        from pathlib import Path as _Path
+        backend_dir = _Path(__file__).resolve().parent.parent / "backend"
+        if str(backend_dir) not in sys.path:
+            sys.path.insert(0, str(backend_dir))
+        from app.services import uninstall as _un
+        if a.dry_run:
+            res = _un.run_uninstall(dry_run=True, keep_data=a.keep_data)
+            if J:
+                return out(res)
+            print("Simulación de desinstalación (--dry-run):")
+            print(f"  Hooks a retirar: {len(res['hooks'])}")
+            print(f"  Bloques de instrucciones: {len(res['instructions'])}")
+            print(f"  Arranque automático: {'sí' if res['autostart'] else 'no'}")
+            print(f"  Secretos a borrar: {len(res['secrets'])}")
+            print(f"  Carpeta de datos ({res['root']}): {'se borraría' if res['remove_root'] else 'se conserva'}")
+            return
+        if not a.yes:
+            ans = input("¿Desinstalar Spec2Ship de este equipo? [s/N] ").strip().lower()
+            if ans not in ("s", "si", "sí", "y", "yes"):
+                print("Cancelado.")
+                return
+        res = _un.run_uninstall(dry_run=False, keep_data=a.keep_data)
+        return out(res, None if J else (
+            f"✓ Desinstalación completada: {len(res['removed_hooks'])} hooks, "
+            f"{len(res['removed_instructions'])} bloques de instrucciones, "
+            f"{len(res['cleared_secrets'])} secretos borrados."
+        ))
 
     if a.cmd == "status":
         st = call("GET", "/api/actions/workflow-status")

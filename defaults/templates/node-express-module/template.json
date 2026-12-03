@@ -1,0 +1,16 @@
+{
+  "name": "Node.js + Express · Módulo",
+  "description": "Módulo REST en Node.js/Express con rutas, controlador y servicio.",
+  "analyzers": ["node", "manual"],
+  "variables": [
+    {
+      "name": "name",
+      "label": "Nombre del módulo",
+      "pattern": "^[A-Za-z][A-Za-z0-9 _-]{1,40}$",
+      "example": "orders"
+    }
+  ],
+  "next_steps": [
+    "Montar las rutas en app.js: app.use('/api/{{name_kebab}}', {{name_camel}}Routes)."
+  ]
+}

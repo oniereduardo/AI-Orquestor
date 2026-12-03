@@ -1,0 +1,16 @@
+{
+  "name": "Go · Paquete Clean",
+  "description": "Paquete Go estructurado en handler, service y repository bajo internal/.",
+  "analyzers": ["go", "manual"],
+  "variables": [
+    {
+      "name": "name",
+      "label": "Nombre del paquete",
+      "pattern": "^[A-Za-z][A-Za-z0-9 _-]{1,40}$",
+      "example": "payments"
+    }
+  ],
+  "next_steps": [
+    "Inyectar Repository -> Service -> Handler en cmd/server/main.go."
+  ]
+}

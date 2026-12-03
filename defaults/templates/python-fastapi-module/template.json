@@ -1,0 +1,17 @@
+{
+  "name": "Python + FastAPI · Módulo",
+  "description": "Módulo FastAPI con router, esquemas Pydantic y capa de servicio.",
+  "analyzers": ["python", "manual"],
+  "variables": [
+    {
+      "name": "name",
+      "label": "Nombre del módulo",
+      "pattern": "^[A-Za-z][A-Za-z0-9 _-]{1,40}$",
+      "example": "billing"
+    }
+  ],
+  "next_steps": [
+    "Registrar el router en main.py con app.include_router(router).",
+    "Añadir pruebas unitarias en tests/test_{{name_snake}}.py."
+  ]
+}

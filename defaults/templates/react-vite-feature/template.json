@@ -1,0 +1,17 @@
+{
+  "name": "React + Vite · Feature",
+  "description": "Estructura modular de una feature en React/Vite con vista, hook de estado y punto de entrada.",
+  "analyzers": ["node", "react", "manual"],
+  "variables": [
+    {
+      "name": "name",
+      "label": "Nombre de la feature",
+      "pattern": "^[A-Za-z][A-Za-z0-9 _-]{1,40}$",
+      "example": "user-profile"
+    }
+  ],
+  "next_steps": [
+    "Importar la vista en el enrutador principal.",
+    "Conectar el hook con el cliente API del proyecto."
+  ]
+}
