@@ -374,7 +374,7 @@ function Inspector({ panel, sel, state = 'open', nodes, nodeById, edges, tasks, 
 
   return (
     <>
-    <div className="panel-backdrop" data-panel data-state={state} onClick={onClose} aria-hidden="true" />
+    <div className="panel-backdrop panel-backdrop--fixed" data-panel data-state={state} onClick={onClose} aria-hidden="true" />
     <aside data-panel className="liquid-glass panel-overlay" data-state={state} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: panel.width, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'default' }}>
       <ResizeHandle panel={panel} offset={0} label={L('Cambiar el ancho del inspector', 'Resize inspector')} />
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 14, borderBottom: '1px solid var(--line)' }}>
