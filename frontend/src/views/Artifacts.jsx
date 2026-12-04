@@ -235,19 +235,9 @@ export default function Artifacts({
       {bc && <BasecampModal artifact={bc} onClose={() => setBc(null)} />}
       {importOpen && (
         <ImportArtifactModal
-          open={importOpen}
-          onOpenChange={setImportOpen}
-          onFileChange={setImportFile}
-          onProjectChange={setImportProject}
-          onTypeChange={setImportType}
-          onTagsChange={setImportTags}
-          onSave={importSave}
-          file={importFile}
-          project={importProject}
-          type={importType}
-          tags={importTags}
-          busy={importBusy}
-          L={L}
+          projects={projects ?? []}
+          onClose={() => setImportOpen(false)}
+          onSaved={(a) => go("artifacts", `${a.project_id}/${a.name}`)}
         />
       )}
     </>
@@ -345,6 +335,26 @@ export default function Artifacts({
                 }}
               />
             </label>
+            <button
+              className="hv"
+              onClick={() => setImportOpen(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                padding: "6px 12px",
+                height: 32,
+                borderRadius: 7,
+                border: "1px solid var(--line)",
+                fontWeight: 500,
+                fontSize: 12,
+                flex: "none",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <Icon name="arrow-up-tray" size={12} stroke={2.2} />
+              {L("Importar", "Import")}
+            </button>
             <button
               className="btnp"
               onClick={() => setEditor({})}
@@ -670,7 +680,7 @@ export default function Artifacts({
       {previewMounted && paneSel && (
         <>
           <div
-            className="panel-backdrop"
+            className="panel-backdrop panel-backdrop--fixed"
             data-state={previewState}
             onClick={closePreview}
             aria-hidden="true"
@@ -679,6 +689,10 @@ export default function Artifacts({
             className="resizable-col liquid-glass panel-overlay panel-overlay--flush"
             data-state={previewState}
             style={{
+              position: "fixed",
+              top: 0,
+              right: 0,
+              bottom: 0,
               width: panel.width,
               minWidth: 0,
               display: "flex",
