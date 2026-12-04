@@ -1,182 +1,222 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { api } from "../lib/api"
-import { useToast } from "../lib/live"
+import { useData, useToast } from "../lib/live"
 import { useT } from "../lib/i18n"
-import { Btn, Modal } from "./Form"
-import Icon, { Spinner } from "./Icons"
+import Markdown from "./Markdown"
+import { Btn, Field, Modal, inputStyle, tagsToList } from "./Form"
 
-export default function ImportArtifactModal({
-  open,
-  onOpenChange,
-  onFileChange,
-  onProjectChange,
-  onTypeChange,
-  onTagsChange,
-  onSave,
-  file,
-  project,
-  type,
-  tags,
-  busy,
-}) {
+const TYPES = [
+  ["documento", "Documento", "Document"],
+  ["plan", "Plan técnico", "Technical plan"],
+  ["qa", "Reporte QA", "QA report"],
+  ["release", "Notas de versión", "Release notes"],
+  ["monthly", "Reporte mensual", "Monthly report"],
+  ["map", "Mapa del proyecto", "Project map"],
+  ["contract", "Contrato API", "API contract"],
+  ["adr", "Decisión (ADR)", "Decision (ADR)"],
+]
+
+
+/** Convierte «plan_migracion-db.md» en «plan migracion db»: sin extensión, guiones ni guiones bajos. */
+export const cleanArtifactName = (filename) =>
+  String(filename)
+    .replace(/\.[^/.]+$/, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+
+/** Importa un archivo .md / .txt como artefacto. Maneja su propio estado. */
+export default function ImportArtifactModal({ projects = [], onClose, onSaved }) {
   const { L } = useT()
-
-  const IMPORT_TYPES = [
-    ["md", L("Markdown", "Markdown")],
-    ["pdf", L("PDF", "PDF")],
-    ["doc", L("Word (.doc)", "Word (.doc)")],
-    ["docx", L("Word (.docx)", "Word (.docx)")],
-  ]
-
-  const [importFile, setImportFile] = useState(file)
-  const [importProject, setImportProject] = useState(project)
-  const [importType, setImportType] = useState(type)
-  const [importTags, setImportTags] = useState(tags)
-  const [importBusy, setImportBusy] = useState(busy)
-
-  useEffect(() => {
-    setImportFile(file)
-    setImportProject(project)
-    setImportType(type)
-    setImportTags(tags)
-  }, [file, project, type, tags])
-
-  const importSave = async () => {
-    if (!importFile) return
-    setImportBusy(true)
+  const toast = useToast()
+  const fileRef = useRef(null)
+  const [file, setFile] = useState(null)
+  const [preview, setPreview] = useState("")
+  const pick = async (f) => {
+    setFile(f)
+    setPreview("")
+    if (!f) return
+    const ext = f.name.split(".").pop().toLowerCase()
+    if (!["md", "markdown", "txt"].includes(ext)) return
     try {
-      const { content, type: mdType, needsBackend } = await fileToMarkdown(importFile)
-      if (needsBackend) {
-        toast(L("Conversión en progreso", "Conversion in progress"), L("El archivo se procesará en el servidor. Por favor, espere.", "The file will be processed on the server. Please wait."), "info")
-        const body = {
-          title: importFile.name.replace(/\.[^/.]+$/, "") || L("Nuevo artefacto", "New artifact"),
-          type: importType,
-          tags: importTags.split(",").map((t) => t.trim()).filter((t) => t),
-          content,
-          project_id: importProject,
-          author: "Usuario",
-        }
-        // Simulación - descomentar cuando haya endpoint real
-        // const saved = await api.post("/api/artifacts", body)
-        toast(L("Artefacto importado", "Artifact imported"), L("El archivo será procesado por el servidor", "File will be processed by server"))
-        importCancel()
-        onOpenChange(false)
-        onSave?.()
-        return
-      }
-      const body = {
-        title: importFile.name.replace(/\.[^/.]+$/, "") || L("Nuevo artefacto", "New artifact"),
-        type: importType,
-        tags: importTags.split(",").map((t) => t.trim()).filter((t) => t),
+      setPreview(await f.text())
+    } catch {
+      setPreview("")
+    }
+  }
+  const [project, setProject] = useState("general")
+  const [type, setType] = useState("documento")
+  const [tags, setTags] = useState("")
+  const [taskId, setTaskId] = useState("")
+  const { data: allTasks } = useData("/api/tasks?limit=2000", ["task"])
+  const tasks = useMemo(
+    () => (Array.isArray(allTasks) ? allTasks : []).filter((t) => project !== "general" && t.project_id === project),
+    [allTasks, project],
+  )
+  const [busy, setBusy] = useState(false)
+
+  const save = async () => {
+    if (!file) {
+      toast(L("Elige un archivo", "Choose a file"), "", true)
+      return
+    }
+    if (!project) {
+      toast(L("Elige un proyecto", "Choose a project"), "", true)
+      return
+    }
+    const ext = file.name.split(".").pop().toLowerCase()
+    if (!["md", "markdown", "txt"].includes(ext)) {
+      toast(
+        L("Formato no soportado", "Unsupported format"),
+        L("Por ahora solo se pueden importar archivos .md o .txt", "Only .md or .txt files can be imported for now"),
+        true,
+      )
+      return
+    }
+    setBusy(true)
+    try {
+      const content = preview || (await file.text())
+      const a = await api.post("/api/artifacts", {
+        title: cleanArtifactName(file.name) || L("Nuevo artefacto", "New artifact"),
+        type,
+        tags: tagsToList(tags),
         content,
-        project_id: importProject,
+        project_id: project,
+        ...(taskId ? { task_id: Number(taskId) } : {}),
         author: "Usuario",
-      }
-      const saved = await api.post("/api/artifacts", body)
-      toast(L("Artefacto importado", "Artifact imported"), saved.name)
-      importCancel()
-      onOpenChange(false)
-      onSave?.()
+      })
+      toast(L("Artefacto importado", "Artifact imported"), a.name)
+      onSaved?.(a)
+      onClose()
     } catch (e) {
       toast(L("No se pudo importar", "Could not import"), e.message, true)
     } finally {
-      setImportBusy(false)
+      setBusy(false)
     }
   }
 
-  const importCancel = () => {
-    setImportFile(null)
-    setImportProject("general")
-    setImportType("documento")
-    setImportTags("")
-    onOpenChange(false)
-  }
-
-  return open ? (
+  return (
     <Modal
       title={L("Importar artefacto", "Import artifact")}
       kicker={L("Artefacto", "Artifact")}
-      onClose={importCancel}
-      width={980}
+      onClose={onClose}
+      width={620}
+      footer={
+        <>
+          <span style={{ marginLeft: "auto" }} />
+          <Btn type="button" onClick={onClose}>
+            {L("Cancelar", "Cancel")}
+          </Btn>
+          <Btn primary type="button" onClick={save} loading={busy}>
+            {L("Importar", "Import")}
+          </Btn>
+        </>
+      }
     >
-      <div style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, marginBottom: 24}}>
-        <div>
-          <label>{L("Archivo", "File")}</label>
-          <input
-            type="file"
-            onChange={(e) => onFileChange(e.target.files[0])}
-            accept=".md,.pdf,.doc,.docx"
-            style={{width: "100%", padding: 8, borderRadius: 6, border: "1px solid var(--line)"}}
-          />
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <Field label={L("Archivo (.md, .txt)", "File (.md, .txt)")}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".md,.markdown,.txt"
+              onChange={(e) => pick(e.target.files?.[0] ?? null)}
+              style={{ display: "none" }}
+            />
+            <Btn type="button" onClick={() => fileRef.current?.click()}>
+              {L("Seleccionar archivo", "Choose file")}
+            </Btn>
+            <span
+              className="mono"
+              style={{
+                fontSize: 11.5,
+                color: file ? "var(--fg)" : "var(--muted)",
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {file ? file.name : L("Ningún archivo seleccionado", "No file selected")}
+            </span>
+          </div>
+        </Field>
+        {file && (
+          <Field label={L("Vista previa", "Preview")}>
+            <div
+              className="paper"
+              style={{
+                background: "#FFFFFF",
+                borderRadius: 6,
+                padding: "18px 22px",
+                maxHeight: "min(40vh, 320px)",
+                overflow: "auto",
+                border: "1px solid var(--line)",
+              }}
+            >
+              <Markdown
+                source={
+                  preview ||
+                  L("_No hay vista previa para este formato._", "_No preview available for this format._")
+                }
+              />
+            </div>
+          </Field>
+        )}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+            gap: 10,
+          }}
+        >
+          <Field label={L("Proyecto", "Project")}>
+            <select value={project} onChange={(e) => { setProject(e.target.value); setTaskId("") }} style={inputStyle}>
+              <option value="general">General</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={L("Tipo", "Type")}>
+            <select value={type} onChange={(e) => setType(e.target.value)} style={inputStyle}>
+              {TYPES.map(([k, es, en]) => (
+                <option key={k} value={k}>
+                  {L(es, en)}
+                </option>
+              ))}
+            </select>
+          </Field>
         </div>
-        <div>
-          <label>{L("Proyecto", "Project")}</label>
+        <Field
+          label={L("Tarea relacionada", "Related task")}
+          hint={project === "general" ? L("Elige un proyecto para relacionar una tarea", "Choose a project to link a task") : undefined}
+        >
           <select
-            onChange={(e) => onProjectChange(e.target.value)}
-            style={{width: "100%", padding: 8, borderRadius: 6, border: "1px solid var(--line)"}}
+            value={taskId}
+            onChange={(e) => setTaskId(e.target.value)}
+            disabled={project === "general"}
+            style={inputStyle}
           >
-            <option value="general">{L("General", "General")}</option>
-            {projects.map((p) => (
-              <option key={p.project_id} value={p.project_id}>
-                {p.short ?? p.name}
+            <option value="">{L("Sin tarea", "No task")}</option>
+            {tasks.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.code || `#${t.id}`} · {t.title}
               </option>
             ))}
           </select>
-        </div>
-      </div>
-      <div style={{marginBottom: 24}}>
-        <label>{L("Tipo", "Type")}</label>
-        <select
-          onChange={(e) => onTypeChange(e.target.value)}
-          style={{width: "100%", padding: 8, borderRadius: 6, border: "1px solid var(--line)"}}
-        >
-          {IMPORT_TYPES.map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div style={{marginBottom: 24}}>
-        <label>{L("Etiquetas", "Tags")}</label>
-        <input
-          type="text"
-          onChange={(e) => onTagsChange(e.target.value)}
-          value={importTags}
-          style={{width: "100%", padding: 8, borderRadius: 6, border: "1px solid var(--line)"}}
-        />
-      </div>
-      <div style={{display: "flex", gap: 16, justifyContent: "flex-end"}}>
-        <Btn type="button" onClick={importCancel}>
-          {L("Cancelar", "Cancel")}
-        </Btn>
-        <Btn type="button" onClick={importSave} disabled={importBusy}>
-          {importBusy ? L("Guardando...", "Saving...") : L("Importar", "Import")}
-        </Btn>
+        </Field>
+        <Field label={L("Etiquetas", "Tags")}>
+          <input
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            placeholder={L("separadas por comas", "comma-separated")}
+            style={inputStyle}
+          />
+        </Field>
       </div>
     </Modal>
-  ) : null
-}
-
-const fileToMarkdown = async (file) => {
-  const ext = file.name.split(".").pop().toLowerCase()
-  if (ext === "md") {
-    const text = await file.text()
-    return { content: text, type: "md" }
-  }
-  if (ext === "pdf") {
-    return {
-      content: "Conversión de PDF a MD requiere servidor backend o pdfjs-dist",
-      type: "md",
-      needsBackend: true,
-    }
-  }
-  if (ext === "doc" || ext === "docx") {
-    return {
-      content: "Conversión de Word a MD requiere servidor backend o docx-lib",
-      type: "md",
-      needsBackend: true,
-    }
-  }
-  return { content: "Tipo de archivo no soportado", type: "md", needsBackend: true }
+  )
 }

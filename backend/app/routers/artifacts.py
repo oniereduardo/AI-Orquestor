@@ -36,6 +36,7 @@ class ArtifactIn(BaseModel):
     author: str = ""
     name: Optional[str] = Field(None, description="nombre de archivo; si falta se deriva del título")
     overwrite: bool = False
+    task_id: Optional[int] = Field(None, description="tarea a la que se relaciona el artefacto")
 
 
 class ArtifactUpdate(BaseModel):
@@ -217,6 +218,13 @@ def create_artifact(body: ArtifactIn):
     meta = {**meta_in, "title": body.title, "project": body.project_id, "type": body.type,
             "tags": body.tags or meta_in.get("tags", []), "author": body.author or meta_in.get("author", ""),
             "created": meta_in.get("created") or _now(), "updated": _now()}
+    if body.task_id is not None:
+        with get_conn() as conn:
+            t = conn.execute("SELECT id, code, title FROM tasks WHERE id = ?", (body.task_id,)).fetchone()
+        if not t:
+            raise HTTPException(404, f"La tarea {body.task_id} no existe")
+        meta["task_id"] = t["id"]
+        meta["task"] = f"{t['code'] or '#' + str(t['id'])} · {t['title']}"
     f.write_text(_compose(meta, content), encoding="utf-8")
     m = _meta(body.project_id, f)
     publish("artifact.created", m)
