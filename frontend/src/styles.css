@@ -322,6 +322,73 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
   backdrop-filter: none;
 }
 
+/* ---- Chat de agentes como overlay: no desplaza el contenido, difumina el fondo
+   y entra/sale con transición suave (se cierra al pulsar fuera). ---- */
+.agents-chat-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(5, 6, 9, .22);
+  -webkit-backdrop-filter: blur(0px);
+  backdrop-filter: blur(0px);
+  opacity: 0;
+  transition:
+    opacity var(--dur) var(--ease-out),
+    backdrop-filter var(--dur) var(--ease-out),
+    -webkit-backdrop-filter var(--dur) var(--ease-out);
+}
+.agents-chat-backdrop[data-state="open"] {
+  opacity: 1;
+  -webkit-backdrop-filter: blur(6px) saturate(120%);
+  backdrop-filter: blur(6px) saturate(120%);
+}
+.agents-chat-backdrop[data-state="exiting"] {
+  opacity: 0;
+  -webkit-backdrop-filter: blur(0px);
+  backdrop-filter: blur(0px);
+  transition:
+    opacity var(--dur-fast) var(--ease-in),
+    backdrop-filter var(--dur) var(--ease-in),
+    -webkit-backdrop-filter var(--dur) var(--ease-in);
+  pointer-events: none;
+}
+
+.agents-chat-pane {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 31;
+  max-width: 100%;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 0;
+  box-shadow: -18px 0 48px rgba(0, 0, 0, .38);
+  transform: translateX(100%);
+  opacity: 0;
+  transition:
+    transform var(--dur-slow) var(--ease-out),
+    opacity var(--dur) var(--ease-out);
+  will-change: transform, opacity;
+}
+.agents-chat-pane[data-state="open"] {
+  transform: translateX(0);
+  opacity: 1;
+}
+.agents-chat-pane[data-state="exiting"] {
+  transform: translateX(100%);
+  opacity: 0;
+  transition:
+    transform var(--dur) var(--ease-in),
+    opacity var(--dur-fast) var(--ease-in);
+  pointer-events: none;
+}
+.orch.light .liquid-glass.agents-chat-pane,
+html.light .liquid-glass.agents-chat-pane {
+  box-shadow: -18px 0 48px rgba(20, 23, 28, .16);
+}
+
 /* ---- Modales: escala entrada/salida y desenfoque progresivo del fondo (Fase 2) ---- */
 .modal-backdrop {
   opacity: 0;

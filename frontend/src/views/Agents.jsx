@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, qs } from '../lib/api'
 import { useData, useToast } from '../lib/live'
 import { STATUS, ago } from '../lib/util'
 import { useT } from '../lib/i18n'
+import { usePresence } from '../lib/motion'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import Chat from '../components/Chat'
 import Icon from '../components/Icons'
@@ -47,11 +48,16 @@ export default function Agents({ project = 'all', byId, go, arg, setCrumb }) {
   const detected = allAgents.filter((a) => a.configured === false)
   const online = configured.filter((a) => a.presence === 'online').length
   const activeAgent = chatAgent ? allAgents.find((a) => a.name === chatAgent) ?? null : null
+  // Conserva el agente durante la animación de salida para no vaciar el panel.
+  const lastAgentRef = useRef(null)
+  useEffect(() => { if (activeAgent) lastAgentRef.current = activeAgent }, [activeAgent])
+  const paneAgent = activeAgent ?? lastAgentRef.current
+  const { mounted: chatMounted, state: chatState } = usePresence(!!activeAgent, 260)
 
   const toggleChat = (name) => setChatAgent((cur) => (cur === name ? null : name))
 
   return (
-    <section className="fill-view split-view" style={{ display: 'flex', minHeight: 0, overflow: 'hidden' }}>
+    <section className="fill-view split-view" style={{ display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
       <div style={{ flex: 1, minWidth: 320, height: '100%', overflowY: 'auto', overscrollBehavior: 'contain', padding: '18px 20px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>
@@ -91,7 +97,7 @@ export default function Agents({ project = 'all', byId, go, arg, setCrumb }) {
             </button>
           </div>
         ) : data && (
-          <div style={{ display: 'grid', gridTemplateColumns: activeAgent ? 'repeat(auto-fill, minmax(290px, 1fr))' : 'repeat(auto-fill, minmax(340px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 12 }}>
             {configured.map((a) => (
               <AgentCard
                 key={a.name}
@@ -144,12 +150,16 @@ export default function Agents({ project = 'all', byId, go, arg, setCrumb }) {
         />
       </div>
 
-      {activeAgent && (
-        <aside className="resizable-col slide" aria-label={L(`Chat con ${activeAgent.name}`, `Chat with ${activeAgent.name}`)}
-          style={{ flex: 'none', width: panel.width, maxWidth: '100%', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--card)', borderLeft: '1px solid var(--line)', position: 'relative' }}>
-          <ResizeHandle panel={panel} label={L('Cambiar el ancho del chat', 'Resize chat panel')} />
-          <AgentChatPane agent={activeAgent} project={project} go={go} onClose={() => setChatAgent(null)} onInstallHook={() => setHookModal({ name: activeAgent.name, action: 'install' })} />
-        </aside>
+      {chatMounted && paneAgent && (
+        <>
+          <div className="agents-chat-backdrop" data-state={chatState} onClick={() => setChatAgent(null)} aria-hidden="true" />
+          <aside className="resizable-col liquid-glass agents-chat-pane" data-state={chatState}
+            aria-label={L(`Chat con ${paneAgent.name}`, `Chat with ${paneAgent.name}`)}
+            style={{ width: panel.width, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <ResizeHandle panel={panel} label={L('Cambiar el ancho del chat', 'Resize chat panel')} />
+            <AgentChatPane agent={paneAgent} project={project} go={go} onClose={() => setChatAgent(null)} onInstallHook={() => setHookModal({ name: paneAgent.name, action: 'install' })} />
+          </aside>
+        </>
       )}
 
       {agentModal && (
