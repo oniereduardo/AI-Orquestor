@@ -13,6 +13,7 @@ import { CopyBtn, CountUp, ErrorLine, IntegrationLogo, ProjectIcon } from '../co
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import ArtifactEditor from '../components/ArtifactEditor'
 import BasecampModal from '../components/BasecampModal'
+import ImportArtifactModal from '../components/ImportArtifactModal'
 import { useConfirm } from '../components/Confirm'
 import InfoNote from '../components/InfoNote'
 
@@ -56,6 +57,8 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
   const [busy, setBusy] = useState(null)
   const [editor, setEditor] = useState(null)
   const [bc, setBc] = useState(null)
+  // Estado para el modal de importación de artefactos
+  const [importOpen, setImportOpen] = useState(false)
   // La vista previa es un panel superpuesto: solo se abre al elegir un artefacto.
   const closePreview = () => { if (arg) go('artifacts') }
   const confirm = useConfirm()
@@ -104,6 +107,21 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
   const modals = <>
     {editor && <ArtifactEditor artifact={editor.artifact} projects={projects} defaultProject={project !== 'all' ? project : 'general'} onClose={() => setEditor(null)} onSaved={(a) => go('artifacts', `${a.project_id}/${a.name}`)} />}
     {bc && <BasecampModal artifact={bc} onClose={() => setBc(null)} />}
+    {importOpen && <ImportArtifactModal
+      open={importOpen}
+      onOpenChange={setImportOpen}
+      onFileChange={setImportFile}
+      onProjectChange={setImportProject}
+      onTypeChange={setImportType}
+      onTagsChange={setImportTags}
+      onSave={importSave}
+      file={importFile}
+      project={importProject}
+      type={importType}
+      tags={importTags}
+      busy={importBusy}
+      L={L}
+    />}
   </>
   if (data && !pool.length) return <><EmptyArtifacts project={project} byId={byId} go={go} toast={toast} onNew={() => setEditor({})} />{modals}</>
 
