@@ -322,9 +322,10 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
   backdrop-filter: none;
 }
 
-/* ---- Chat de agentes como overlay: no desplaza el contenido, difumina el fondo
-   y entra/sale con transición suave (se cierra al pulsar fuera). ---- */
-.agents-chat-backdrop {
+/* ---- Paneles laterales superpuestos (tareas, chat, red, artefactos) ----
+   No desplazan el contenido, difuminan el fondo y entran/salen con una
+   transición suave; se cierran al pulsar fuera o con Escape. ---- */
+.panel-backdrop {
   position: absolute;
   inset: 0;
   z-index: 30;
@@ -337,34 +338,25 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
     backdrop-filter var(--dur) var(--ease-out),
     -webkit-backdrop-filter var(--dur) var(--ease-out);
 }
-.agents-chat-backdrop[data-state="open"] {
+.panel-backdrop--fixed { position: fixed; }
+.panel-backdrop[data-state="open"] {
   opacity: 1;
   -webkit-backdrop-filter: blur(6px) saturate(120%);
   backdrop-filter: blur(6px) saturate(120%);
 }
-.agents-chat-backdrop[data-state="exiting"] {
+.panel-backdrop[data-state="exiting"] {
   opacity: 0;
   -webkit-backdrop-filter: blur(0px);
   backdrop-filter: blur(0px);
   transition:
     opacity var(--dur-fast) var(--ease-in),
-    backdrop-filter var(--dur) var(--ease-in),
-    -webkit-backdrop-filter var(--dur) var(--ease-in);
+    backdrop-filter var(--dur-fast) var(--ease-in),
+    -webkit-backdrop-filter var(--dur-fast) var(--ease-in);
   pointer-events: none;
 }
 
-.agents-chat-pane {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+.panel-overlay {
   z-index: 31;
-  max-width: 100%;
-  border-top: 0;
-  border-right: 0;
-  border-bottom: 0;
-  border-radius: 0;
-  box-shadow: -18px 0 48px rgba(0, 0, 0, .38);
   transform: translateX(100%);
   opacity: 0;
   transition:
@@ -372,11 +364,11 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
     opacity var(--dur) var(--ease-out);
   will-change: transform, opacity;
 }
-.agents-chat-pane[data-state="open"] {
+.panel-overlay[data-state="open"] {
   transform: translateX(0);
   opacity: 1;
 }
-.agents-chat-pane[data-state="exiting"] {
+.panel-overlay[data-state="exiting"] {
   transform: translateX(100%);
   opacity: 0;
   transition:
@@ -384,8 +376,22 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
     opacity var(--dur-fast) var(--ease-in);
   pointer-events: none;
 }
-.orch.light .liquid-glass.agents-chat-pane,
-html.light .liquid-glass.agents-chat-pane {
+
+/* Panel pegado al borde derecho a toda altura (chat, detalle de tarea, vista previa). */
+.panel-overlay--flush {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 100%;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 0;
+  box-shadow: -18px 0 48px rgba(0, 0, 0, .38);
+}
+.orch.light .liquid-glass.panel-overlay--flush,
+html.light .liquid-glass.panel-overlay--flush {
   box-shadow: -18px 0 48px rgba(20, 23, 28, .16);
 }
 

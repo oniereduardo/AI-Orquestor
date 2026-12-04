@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useData, useToast } from '../lib/live'
+import { usePresence } from '../lib/motion'
 import { useSettings } from '../lib/settings'
 import { ago, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
@@ -55,10 +56,8 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
   const [busy, setBusy] = useState(null)
   const [editor, setEditor] = useState(null)
   const [bc, setBc] = useState(null)
-  // Vista previa cerrada: la lista ocupa todo el ancho y no se abre ningún artefacto hasta elegir uno.
-  const [closed, setClosed] = useState(false)
-  useEffect(() => { if (arg) setClosed(false) }, [arg])
-  const closePreview = () => { setClosed(true); if (arg) go('artifacts') }
+  // La vista previa es un panel superpuesto: solo se abre al elegir un artefacto.
+  const closePreview = () => { if (arg) go('artifacts') }
   const confirm = useConfirm()
   const remove = async (a) => {
     const ok = await confirm({
@@ -77,9 +76,13 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
   const pool = useMemo(() => (data ?? []).filter((a) => (a.project_id === 'general' || byId[a.project_id]) && (project === 'all' || a.project_id === project || a.project_id === 'general')), [data, byId, project])
   const kinds = useMemo(() => [...new Set(pool.map((a) => a.type))].sort((a, b) => Object.keys(AK).indexOf(a) - Object.keys(AK).indexOf(b)), [pool])
   const list = pool.filter((a) => (kind === 'all' || a.type === kind) && (!q || `${a.title} ${a.task} ${a.path} ${a.tags.join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())))
-  const showPreview = !(closed && !arg)
-  const selKey = arg || (showPreview && list[0] ? `${list[0].project_id}/${list[0].name}` : null)
-  const sel = showPreview ? (list.find((a) => `${a.project_id}/${a.name}` === selKey) ?? (arg ? null : list[0])) : null
+  const showPreview = !!arg
+  const sel = arg ? (pool.find((a) => `${a.project_id}/${a.name}` === arg) ?? null) : null
+  // Conserva el artefacto durante la animación de salida del panel.
+  const lastSelRef = useRef(null)
+  useEffect(() => { if (sel) lastSelRef.current = sel }, [sel])
+  const paneSel = sel ?? lastSelRef.current
+  const { mounted: previewMounted, state: previewState } = usePresence(!!sel, 260)
   useEffect(() => {
     if (!showPreview) return undefined
     const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true], [role=alertdialog]')) closePreview() }
@@ -105,7 +108,7 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
   if (data && !pool.length) return <><EmptyArtifacts project={project} byId={byId} go={go} toast={toast} onNew={() => setEditor({})} />{modals}</>
 
   return (
-    <section className="fill-view split-view" style={{ display: 'flex', minHeight: 0 }}>
+    <section className="fill-view split-view" style={{ display: 'flex', minHeight: 0, position: 'relative', overflow: 'hidden' }}>
       <div style={{ flex: '1 1 360px', minWidth: 360, height: '100%', display: 'flex', flexDirection: 'column', borderRight: '1px solid var(--line)', minHeight: 0 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 20px', borderBottom: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -166,23 +169,23 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
         </div>
       </div>
 
-      {showPreview && <div className="resizable-col liquid-glass" style={{ flex: 'none', width: panel.width, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative', overflow: 'hidden' }}>
-        <ResizeHandle panel={panel} label={L('Cambiar el ancho de la vista previa', 'Resize preview panel')} />
-        {sel ? <Preview key={sel.path} a={sel} p={projOf(sel.project_id)} agents={configuredAgents} publishers={publishIntegrations} go={go} toast={toast} exportArt={exportArt} isBusy={isBusy} onEdit={() => setEditor({ artifact: sel })} onDelete={() => remove(sel)} onPublish={async (pub) => {
-          if ((pub.provider || pub.id) === 'basecamp') { setBc(sel); return }
-          try {
-            const full = await api.get(`/api/artifacts/${sel.project_id}/${encodeURIComponent(sel.name)}`)
-            const res = await api.post(`/api/integrations/${pub.id}/publish`, { title: sel.title, body: full?.content ?? '' })
-            toast(L(`Publicado en ${pub.name}`, `Published to ${pub.name}`), res.id || res.url || L('enviado correctamente', 'sent successfully'))
-          } catch (e) { toast(L(`No se pudo publicar en ${pub.name}`, `Could not publish to ${pub.name}`), e.message, true) }
-        }} onClose={closePreview} /> : (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 32, background: 'var(--elev)', textAlign: 'center' }}>
-            <DocIcon kind="document" size={48} />
-            <span style={{ fontWeight: 500 }}>{L('Sin vista previa', 'No preview')}</span>
-            <span style={{ fontSize: 12, color: 'var(--muted)', maxWidth: 260 }}>{L('Selecciona un artefacto de la lista para ver cómo quedará al exportarlo.', 'Select an artifact from the list to preview how it will look when exported.')}</span>
+      {previewMounted && paneSel && (
+        <>
+          <div className="panel-backdrop" data-state={previewState} onClick={closePreview} aria-hidden="true" />
+          <div className="resizable-col liquid-glass panel-overlay panel-overlay--flush" data-state={previewState}
+            style={{ width: panel.width, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
+            <ResizeHandle panel={panel} label={L('Cambiar el ancho de la vista previa', 'Resize preview panel')} />
+            <Preview key={paneSel.path} a={paneSel} p={projOf(paneSel.project_id)} agents={configuredAgents} publishers={publishIntegrations} go={go} toast={toast} exportArt={exportArt} isBusy={isBusy} onEdit={() => setEditor({ artifact: paneSel })} onDelete={() => remove(paneSel)} onPublish={async (pub) => {
+              if ((pub.provider || pub.id) === 'basecamp') { setBc(paneSel); return }
+              try {
+                const full = await api.get(`/api/artifacts/${paneSel.project_id}/${encodeURIComponent(paneSel.name)}`)
+                const res = await api.post(`/api/integrations/${pub.id}/publish`, { title: paneSel.title, body: full?.content ?? '' })
+                toast(L(`Publicado en ${pub.name}`, `Published to ${pub.name}`), res.id || res.url || L('enviado correctamente', 'sent successfully'))
+              } catch (e) { toast(L(`No se pudo publicar en ${pub.name}`, `Could not publish to ${pub.name}`), e.message, true) }
+            }} onClose={closePreview} />
           </div>
-        )}
-      </div>}
+        </>
+      )}
       {modals}
     </section>
   )

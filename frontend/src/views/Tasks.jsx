@@ -3,6 +3,7 @@ import { api, qs } from '../lib/api'
 import { useData, useLive, useToast } from '../lib/live'
 import { useSettings } from '../lib/settings'
 import { useScrollLock } from '../lib/scroll'
+import { usePresence } from '../lib/motion'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import { COLUMNS, COLUMN_TARGET, PRIORITY, STATUS, ago, tint } from '../lib/util'
 import { columnLabel, priorityLabel, statusLabel, useT } from '../lib/i18n'
@@ -102,6 +103,10 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
   const curName = project === 'all' ? L('Todos los proyectos', 'All projects') : byId[project]?.name
   const flashing = (t) => (Date.now() - (live.flash[t.id] ?? 0) < 2500 ? 'flash' : '')
   const open = (t) => (selecting ? toggleSelect(t.id) : go('tasks', String(t.id)))
+  // Mantiene el detalle montado durante su animación de salida.
+  const [lastDrawerArg, setLastDrawerArg] = useState(null)
+  useEffect(() => { if (arg) setLastDrawerArg(arg) }, [arg])
+  const { mounted: drawerMounted, state: drawerState } = usePresence(!!arg, 260)
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'n' || e.metaKey || e.ctrlKey || e.altKey || form || arg) return
@@ -330,7 +335,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
         </div>
       )}
 
-      {arg && <TaskDrawer id={parseInt(arg, 10)} initialTab={arg.split(':')[1]} byId={byId} allTasks={allTasks} agentsList={agentsList} onOpenTask={(tid) => go('tasks', String(tid))} onClose={() => go('tasks')} onEdit={(task) => setForm({ task })} go={go} />}
+      {drawerMounted && lastDrawerArg && <TaskDrawer id={parseInt(lastDrawerArg, 10)} initialTab={lastDrawerArg.split(':')[1]} state={drawerState} byId={byId} allTasks={allTasks} agentsList={agentsList} onOpenTask={(tid) => go('tasks', String(tid))} onClose={() => go('tasks')} onEdit={(task) => setForm({ task })} go={go} />}
       {form && <TaskForm task={form.task} projects={projects} agentsList={agentsList} defaultProject={project !== 'all' ? project : undefined}
         onClose={() => setForm(null)} onSaved={(t) => { if (!form.task) go('tasks', String(t.id)) }} onDeleted={() => go('tasks')} />}
     </section>
@@ -538,7 +543,7 @@ const AGENTS = ['Claude Code', 'Antigravity', 'OpenCode']
 // Ancho mínimo del detalle: por debajo, las pestañas (Plan, Archivos, Commits…) no caben en una línea.
 const DRAWER_MIN_WIDTH = 600
 
-function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpenTask, onClose, onEdit, go }) {
+function TaskDrawer({ id, initialTab, state = 'open', byId, allTasks, agentsList = AGENTS, onOpenTask, onClose, onEdit, go }) {
   const { lang, en, L } = useT()
   const [tab, setTab] = useState(initialTab || 'plan')
   const [review, setReview] = useState(null)
@@ -586,8 +591,8 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
 
   return (
     <>
-      <div className="fade" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.5)', zIndex: 50 }} />
-      <aside className="slide liquid-glass" role="dialog" aria-label={L('Detalle de tarea', 'Task details')} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: `min(${panel.width}px, 100vw)`, minWidth: `min(${DRAWER_MIN_WIDTH}px, 100vw)`, zIndex: 51, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div className="panel-backdrop panel-backdrop--fixed" data-state={state} onClick={onClose} style={{ zIndex: 50 }} />
+      <aside className="liquid-glass panel-overlay panel-overlay--flush" data-state={state} role="dialog" aria-label={L('Detalle de tarea', 'Task details')} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: `min(${panel.width}px, 100vw)`, minWidth: `min(${DRAWER_MIN_WIDTH}px, 100vw)`, zIndex: 51, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <ResizeHandle panel={panel} label={L('Cambiar el ancho del detalle de la tarea', 'Resize task drawer')} />
         <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

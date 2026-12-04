@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAnalyzers } from '../lib/analyzers'
 import { api } from '../lib/api'
 import { useData, useToast } from '../lib/live'
+import { usePresence } from '../lib/motion'
 import { STATUS, UCST, home, tint } from '../lib/util'
 import { ucStatusLabel, useT } from '../lib/i18n'
 import Icon from '../components/Icons'
@@ -67,6 +68,17 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
 
   useEffect(() => { setCrumb(`${L('ecosistema', 'ecosystem')} / ${project === 'all' ? L('todos', 'all') : project}`) }, [project, setCrumb, en]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (arg) setSel(arg) }, [arg])
+  // Conserva la selección durante la animación de salida del inspector.
+  const lastSelRef = useRef(null)
+  useEffect(() => { if (sel) lastSelRef.current = sel }, [sel])
+  const paneSel = sel ?? lastSelRef.current
+  const { mounted: inspMounted, state: inspState } = usePresence(!!sel, 260)
+  useEffect(() => {
+    if (!sel) return undefined
+    const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true], [role=alertdialog]')) setSel(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sel])
 
   const nodes = data?.nodes ?? []
   const { pos, W, H } = useMemo(() => layout(nodes, projects), [nodes, projects])
@@ -259,7 +271,7 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
       </div>
 
       <button aria-label={L('Minimapa: clic para centrar', 'Minimap: click to center')} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); const wx = (e.clientX - r.left) / f, wy = (e.clientY - r.top) / f; setView((v) => ({ ...v, px: vw / 2 - wx * v.z, py: vh / 2 - wy * v.z })) }}
-        style={{ position: 'absolute', bottom: 14, right: sel ? panel.width + 28 : 14, width: MW + 2, height: MH + 2, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 9, overflow: 'hidden', cursor: 'crosshair' }}>
+        style={{ position: 'absolute', bottom: 14, right: 14, width: MW + 2, height: MH + 2, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 9, overflow: 'hidden', cursor: 'crosshair' }}>
         <span style={{ position: 'absolute', left: 1, top: 1, width: MW, height: MH, display: 'block' }}>
           {nodes.filter((n) => ops[n.id] > 0 && pos[n.id]).map((n) => {
             const s = n.type === 'project' ? 8 : 4
@@ -269,7 +281,7 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
         </span>
       </button>
 
-      {sel && <Inspector panel={panel} sel={sel} nodes={nodes} nodeById={nodeById} edges={edges} tasks={tasks ?? []} pOf={pOf} onSelect={setSel} onClose={() => setSel(null)} openTask={(id) => go('tasks', String(id))}
+      {inspMounted && paneSel && <Inspector panel={panel} sel={paneSel} state={inspState} nodes={nodes} nodeById={nodeById} edges={edges} tasks={tasks ?? []} pOf={pOf} onSelect={setSel} onClose={() => setSel(null)} openTask={(id) => go('tasks', String(id))}
         onEdit={(x) => setForm(x)} onDelete={removeSel} onSyncProject={async (pid) => {
           setSyncing(true)
           try {
@@ -285,7 +297,7 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
   )
 }
 
-function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, onClose, openTask, onEdit, onDelete, onSyncProject, syncing }) {
+function Inspector({ panel, sel, state = 'open', nodes, nodeById, edges, tasks, pOf, onSelect, onClose, openTask, onEdit, onDelete, onSyncProject, syncing }) {
   const { lang, L } = useT()
   const toast = useToast()
   const [changedAnalyzer, setChangedAnalyzer] = useState(null)
@@ -361,7 +373,9 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
   }
 
   return (
-    <aside data-panel className="slide liquid-glass" style={{ position: 'absolute', top: 14, right: 14, bottom: 14, width: panel.width, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'default' }}>
+    <>
+    <div className="panel-backdrop" data-panel data-state={state} onClick={onClose} aria-hidden="true" />
+    <aside data-panel className="liquid-glass panel-overlay" data-state={state} style={{ position: 'absolute', top: 14, right: 14, bottom: 14, width: panel.width, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'default' }}>
       <ResizeHandle panel={panel} offset={0} label={L('Cambiar el ancho del inspector', 'Resize inspector')} />
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 14, borderBottom: '1px solid var(--line)' }}>
         <span style={{ width: 10, height: 10, borderRadius: '50%', background: insp.color, marginTop: 5, flex: 'none', boxShadow: `0 0 12px ${insp.color}` }} />
@@ -466,5 +480,6 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
         )}
       </div>
     </aside>
+    </>
   )
 }

@@ -152,8 +152,8 @@ export default function Agents({ project = 'all', byId, go, arg, setCrumb }) {
 
       {chatMounted && paneAgent && (
         <>
-          <div className="agents-chat-backdrop" data-state={chatState} onClick={() => setChatAgent(null)} aria-hidden="true" />
-          <aside className="resizable-col liquid-glass agents-chat-pane" data-state={chatState}
+          <div className="panel-backdrop" data-state={chatState} onClick={() => setChatAgent(null)} aria-hidden="true" />
+          <aside className="resizable-col liquid-glass panel-overlay panel-overlay--flush" data-state={chatState}
             aria-label={L(`Chat con ${paneAgent.name}`, `Chat with ${paneAgent.name}`)}
             style={{ width: panel.width, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <ResizeHandle panel={panel} label={L('Cambiar el ancho del chat', 'Resize chat panel')} />
