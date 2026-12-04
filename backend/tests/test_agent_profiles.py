@@ -5,6 +5,12 @@ from pathlib import Path
 from app.services import agent_profiles, hooks, instructions
 
 
+def _set_home(monkeypatch, path: Path) -> None:
+    home = str(path)
+    monkeypatch.setenv("HOME", home)
+    monkeypatch.setenv("USERPROFILE", home)
+
+
 def test_builtin_profiles_cover_popular_agents():
     profs = agent_profiles.all_profiles()
     for pid in (
@@ -17,7 +23,7 @@ def test_builtin_profiles_cover_popular_agents():
 
 
 def test_cursor_and_codex_hooks_install_and_uninstall(monkeypatch, tmp_path):
-    monkeypatch.setenv("HOME", str(tmp_path))
+    _set_home(monkeypatch, tmp_path)
 
     # Cursor (cursor-json)
     res = hooks.apply("cursor-hook", "Cursor", install=True)
@@ -62,7 +68,7 @@ def test_cursor_and_codex_hooks_install_and_uninstall(monkeypatch, tmp_path):
 
 
 def test_copilot_delivery_status_requires_valid_copilot_hook(client, monkeypatch, tmp_path):
-    monkeypatch.setenv("HOME", str(tmp_path))
+    _set_home(monkeypatch, tmp_path)
     added = client.post("/api/agents/config", json={
         "name": "GitHub Copilot",
         "role": "Asistencia en código y revisiones",
@@ -87,7 +93,7 @@ def test_copilot_delivery_status_requires_valid_copilot_hook(client, monkeypatch
 
 
 def test_custom_declarative_profile_crud_via_api(client, monkeypatch, tmp_path):
-    monkeypatch.setenv("HOME", str(tmp_path))
+    _set_home(monkeypatch, tmp_path)
 
     # Create custom declarative agent profile without touching backend code
     r = client.post("/api/agents/profiles", json={
