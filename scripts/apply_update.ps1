@@ -10,7 +10,9 @@ $StateFile = Join-Path $OrchRoot "update_state.json"
 function Set-UpdateState([string]$Status, [int]$Progress, [string]$Step, [string]$Err = "") {
   $data = @{}
   if (Test-Path $StateFile) {
-    try { $data = Get-Content $StateFile -Raw | ConvertFrom-Json -AsHashtable } catch { $data = @{} }
+    # «ConvertFrom-Json -AsHashtable» solo existe en PowerShell 6+; Windows PowerShell 5.1 usa este equivalente.
+    try { $obj = Get-Content $StateFile -Raw | ConvertFrom-Json } catch { $obj = $null }
+    if ($obj) { foreach ($p in $obj.PSObject.Properties) { $data[$p.Name] = $p.Value } }
   }
   $data["status"] = $Status
   $data["progress"] = $Progress
@@ -20,7 +22,8 @@ function Set-UpdateState([string]$Status, [int]$Progress, [string]$Step, [string
   if ($data.ContainsKey("steps_log") -and $data["steps_log"]) { $log = @($data["steps_log"]) }
   if ($Step -and ($log.Count -eq 0 -or $log[-1] -ne $Step)) { $log += $Step }
   $data["steps_log"] = $log
-  $data | ConvertTo-Json -Depth 6 | Set-Content -Encoding UTF8 $StateFile
+  # Sin BOM: el backend (Python) lee el estado como UTF-8 puro.
+  [System.IO.File]::WriteAllText($StateFile, ($data | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
 }
 
 try {

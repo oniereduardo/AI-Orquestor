@@ -39,6 +39,10 @@ function Step($What, [scriptblock]$Block) {
   Remove-Item $log -ErrorAction SilentlyContinue
 }
 function Need($cmd, $hint) { if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { Fail "Falta $cmd. $hint" } }
+# Windows PowerShell 5.1 escribe BOM con «Set-Content -Encoding UTF8» y el backend lee JSON como UTF-8 sin BOM.
+function Write-Utf8NoBom($Path, $Text) {
+  [System.IO.File]::WriteAllText($Path, $Text, (New-Object System.Text.UTF8Encoding($false)))
+}
 
 function Install-Orch {
   Write-Host "🛰  Instalando Spec2Ship AI Assistant en $Root"
@@ -116,7 +120,7 @@ function Install-Orch {
     $cfgPath = Join-Path $Root 'config.json'
     $cfg = if (Test-Path $cfgPath) { Get-Content -Raw -Encoding UTF8 $cfgPath | ConvertFrom-Json } else { [pscustomobject]@{} }
     $cfg | Add-Member -Force -NotePropertyName port -NotePropertyValue ([int]$env:ORCH_PORT)
-    $cfg | ConvertTo-Json -Depth 20 | Set-Content -Encoding UTF8 $cfgPath
+    Write-Utf8NoBom $cfgPath ($cfg | ConvertTo-Json -Depth 20)
     Write-Host "→ Puerto $($env:ORCH_PORT) guardado en $cfgPath"
   }
 
