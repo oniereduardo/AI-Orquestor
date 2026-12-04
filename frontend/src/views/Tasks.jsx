@@ -9,6 +9,7 @@ import { COLUMNS, COLUMN_TARGET, PRIORITY, STATUS, ago, tint } from '../lib/util
 import { columnLabel, priorityLabel, statusLabel, useT } from '../lib/i18n'
 import { DEFAULT_FILTERS, countActiveFilters, filterTasks } from '../lib/taskFilters'
 import Icon from '../components/Icons'
+import OverlayPortal from '../components/OverlayPortal'
 import Markdown from '../components/Markdown'
 import Chat from '../components/Chat'
 import TaskForm from '../components/TaskForm'
@@ -590,7 +591,7 @@ function TaskDrawer({ id, initialTab, state = 'open', byId, allTasks, agentsList
   ]
 
   return (
-    <>
+    <OverlayPortal>
       <div className="panel-backdrop panel-backdrop--fixed" data-state={state} onClick={onClose} style={{ zIndex: 50 }} />
       <aside className="liquid-glass panel-overlay panel-overlay--flush" data-state={state} role="dialog" aria-label={L('Detalle de tarea', 'Task details')} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: `min(${panel.width}px, 100vw)`, minWidth: `min(${DRAWER_MIN_WIDTH}px, 100vw)`, zIndex: 51, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <ResizeHandle panel={panel} label={L('Cambiar el ancho del detalle de la tarea', 'Resize task drawer')} />
@@ -712,7 +713,7 @@ function TaskDrawer({ id, initialTab, state = 'open', byId, allTasks, agentsList
           ) : <Empty text={L('Sin actividad registrada.', 'No activity recorded.')} />)}
         </div>
       </aside>
-    </>
+    </OverlayPortal>
   )
 }
 

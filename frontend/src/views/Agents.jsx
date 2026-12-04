@@ -7,6 +7,7 @@ import { usePresence } from '../lib/motion'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import Chat from '../components/Chat'
 import Icon from '../components/Icons'
+import OverlayPortal from '../components/OverlayPortal'
 import InfoNote from '../components/InfoNote'
 import { AgentModal, HookPreviewModal } from '../components/AgentModals'
 import { AUTO_DELIVERY_TYPES, AgentAvatar, DeliveryBadge, ErrorLine, PRESENCE_META, Switch, presenceLabel } from '../components/Shared'
@@ -151,7 +152,7 @@ export default function Agents({ project = 'all', byId, go, arg, setCrumb }) {
       </div>
 
       {chatMounted && paneAgent && (
-        <>
+        <OverlayPortal>
           <div className="panel-backdrop panel-backdrop--fixed" data-state={chatState} onClick={() => setChatAgent(null)} aria-hidden="true" />
           <aside className="resizable-col liquid-glass panel-overlay panel-overlay--flush" data-state={chatState}
             aria-label={L(`Chat con ${paneAgent.name}`, `Chat with ${paneAgent.name}`)}
@@ -159,7 +160,7 @@ export default function Agents({ project = 'all', byId, go, arg, setCrumb }) {
             <ResizeHandle panel={panel} label={L('Cambiar el ancho del chat', 'Resize chat panel')} />
             <AgentChatPane agent={paneAgent} project={project} go={go} onClose={() => setChatAgent(null)} onInstallHook={() => setHookModal({ name: paneAgent.name, action: 'install' })} />
           </aside>
-        </>
+        </OverlayPortal>
       )}
 
       {agentModal && (

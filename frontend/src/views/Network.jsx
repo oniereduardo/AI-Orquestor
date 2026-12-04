@@ -6,6 +6,7 @@ import { usePresence } from '../lib/motion'
 import { STATUS, UCST, home, tint } from '../lib/util'
 import { ucStatusLabel, useT } from '../lib/i18n'
 import Icon from '../components/Icons'
+import OverlayPortal from '../components/OverlayPortal'
 import { Btn } from '../components/Form'
 import { ErrorLine, ProjectIcon, StackBadges } from '../components/Shared'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
@@ -373,7 +374,7 @@ function Inspector({ panel, sel, state = 'open', nodes, nodeById, edges, tasks, 
   }
 
   return (
-    <>
+    <OverlayPortal>
     <div className="panel-backdrop panel-backdrop--fixed" data-panel data-state={state} onClick={onClose} aria-hidden="true" />
     <aside data-panel className="liquid-glass panel-overlay" data-state={state} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: panel.width, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'default' }}>
       <ResizeHandle panel={panel} offset={0} label={L('Cambiar el ancho del inspector', 'Resize inspector')} />
@@ -480,6 +481,6 @@ function Inspector({ panel, sel, state = 'open', nodes, nodeById, edges, tasks, 
         )}
       </div>
     </aside>
-    </>
+    </OverlayPortal>
   )
 }

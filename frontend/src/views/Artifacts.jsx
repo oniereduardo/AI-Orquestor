@@ -9,6 +9,7 @@ import { buildMonthlyDraftPrompt } from "../lib/monthlyPrompt";
 import Icon from "../components/Icons";
 import { Btn } from "../components/Form";
 import Markdown from "../components/Markdown";
+import OverlayPortal from "../components/OverlayPortal";
 import {
   CopyBtn,
   CountUp,
@@ -678,7 +679,7 @@ export default function Artifacts({
       </div>
 
       {previewMounted && paneSel && (
-        <>
+        <OverlayPortal>
           <div
             className="panel-backdrop panel-backdrop--fixed"
             data-state={previewState}
@@ -753,7 +754,7 @@ export default function Artifacts({
               onClose={closePreview}
             />
           </div>
-        </>
+        </OverlayPortal>
       )}
       {modals}
     </section>
