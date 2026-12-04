@@ -26,8 +26,8 @@ const KIND_ICON = {
 // hacia la derecha al salir, una detrás de otra. Los valores deben coincidir con
 // los de .notif-item en styles.css.
 const NOTIF_STAGGER_MAX = 12
-const NOTIF_OUT_MS = 240
-const NOTIF_OUT_STEP = 32
+const NOTIF_OUT_MS = 380
+const NOTIF_OUT_STEP = 40
 
 /** Botón de campana en el AppBar + panel flotante estilo barra de notificaciones Android/iOS. */
 export default function NotificationCenter({ go }) {

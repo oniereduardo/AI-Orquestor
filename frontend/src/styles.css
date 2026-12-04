@@ -524,7 +524,7 @@ html.light .liquid-glass.panel-overlay--flush {
 }
 @keyframes notif-sweep-out {
   from { opacity: 1; transform: translateX(0); }
-  to   { opacity: 0; transform: translateX(46px); }
+  to   { opacity: 0; transform: translateX(32px); }
 }
 .notif-item {
   animation: notif-sweep-in 360ms cubic-bezier(.2,.8,.2,1) both;
@@ -533,9 +533,10 @@ html.light .liquid-glass.panel-overlay--flush {
 }
 .notif-item[data-state="exiting"] {
   animation-name: notif-sweep-out;
-  animation-duration: 240ms;
-  animation-timing-function: cubic-bezier(.4,0,.2,1);
-  animation-delay: calc(var(--notif-i, 0) * 32ms);
+  animation-duration: 380ms;
+  /* Salida más suave: recorrido corto y desaceleración progresiva. */
+  animation-timing-function: cubic-bezier(.22,.61,.36,1);
+  animation-delay: calc(var(--notif-i, 0) * 40ms);
 }
 /* El panel permanece visible mientras las tarjetas terminan de salir; luego
    usePresence lo desmonta. */
