@@ -36,7 +36,20 @@ export default function NotificationCenter({ go }) {
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('all') // all | unread | agents | web
   const [webNotifs, setWebNotifs] = useState([])
+  // Estado de salida: "Limpiar" vacía la lista tras el barrido y cada tarjeta
+  // descartada se borra cuando termina su propia animación.
+  const [clearing, setClearing] = useState(false)
+  const [exitingIds, setExitingIds] = useState(() => new Set())
+  const timers = useRef([])
   const wrapRef = useRef(null)
+
+  const later = (fn, ms) => {
+    const id = setTimeout(fn, ms)
+    timers.current.push(id)
+    return id
+  }
+
+  useEffect(() => () => { timers.current.forEach(clearTimeout); timers.current = [] }, [])
 
   // Captura las notificaciones/toasts lanzados desde la web en tiempo real.
   useEffect(() => {
@@ -103,16 +116,21 @@ export default function NotificationCenter({ go }) {
     }
   }
 
-  const dismissOne = async (e, n) => {
+  const dismissOne = (e, n) => {
     e.stopPropagation()
-    if (n._local) {
-      setWebNotifs((prev) => prev.filter((x) => x.id !== n.id))
-    } else {
-      try {
-        await api.del(`/api/notifications/${n.id}`)
-        reload()
-      } catch { /* ignore */ }
-    }
+    if (exitingIds.has(n.id)) return
+    setExitingIds((prev) => new Set(prev).add(n.id))
+    later(async () => {
+      setExitingIds((prev) => { const s = new Set(prev); s.delete(n.id); return s })
+      if (n._local) {
+        setWebNotifs((prev) => prev.filter((x) => x.id !== n.id))
+      } else {
+        try {
+          await api.del(`/api/notifications/${n.id}`)
+          reload()
+        } catch { /* ignore */ }
+      }
+    }, NOTIF_OUT_MS + 60)
   }
 
   const markAllRead = async () => {
@@ -124,12 +142,19 @@ export default function NotificationCenter({ go }) {
     } catch { /* ignore */ }
   }
 
-  const clearAll = async () => {
-    setWebNotifs([])
-    try {
-      await api.del('/api/notifications')
-      reload()
-    } catch { /* ignore */ }
+  const clearAll = () => {
+    if (clearing) return
+    setClearing(true)
+    // Espera a que termine el barrido de la última tarjeta antes de vaciar.
+    const total = NOTIF_OUT_MS + Math.min(Math.max(visible.length - 1, 0), NOTIF_STAGGER_MAX) * NOTIF_OUT_STEP + 60
+    later(async () => {
+      setWebNotifs([])
+      try {
+        await api.del('/api/notifications')
+        reload()
+      } catch { /* ignore */ }
+      setClearing(false)
+    }, total)
   }
 
   const openNotification = async (n) => {
@@ -222,7 +247,7 @@ export default function NotificationCenter({ go }) {
               </button>
             )}
             {merged.length > 0 && (
-              <button type="button" className="hv" onClick={clearAll} style={{ padding: '4px 8px', borderRadius: 7, fontSize: 11.5, color: 'var(--muted)' }}>
+              <button type="button" className="hv" onClick={clearAll} disabled={clearing} style={{ padding: '4px 8px', borderRadius: 7, fontSize: 11.5, color: 'var(--muted)', opacity: clearing ? .55 : 1 }}>
                 {L('Limpiar', 'Clear')}
               </button>
             )}
@@ -265,17 +290,21 @@ export default function NotificationCenter({ go }) {
                 const unread = !n.read_at
                 const accent = LEVEL_COLOR[n.level] ?? LEVEL_COLOR.info
                 const iconName = KIND_ICON[n.kind] ?? 'bell'
+                const leaving = clearing || exitingIds.has(n.id)
                 return (
                   <div
                     key={n.id}
                     className="notif-item"
-                    data-state={state}
+                    data-state={leaving ? 'exiting' : state}
                     role="button"
                     tabIndex={0}
                     onClick={() => openNotification(n)}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNotification(n) } }}
                     style={{
-                      '--notif-i': Math.min(idx, NOTIF_STAGGER_MAX),
+                      // Una tarjeta descartada individualmente sale sin espera; en
+                      // el barrido collective cada una mantiene su escalón.
+                      '--notif-i': exitingIds.has(n.id) ? 0 : Math.min(idx, NOTIF_STAGGER_MAX),
+                      pointerEvents: leaving ? 'none' : 'auto',
                       display: 'flex',
                       alignItems: 'flex-start',
                       gap: 11,
