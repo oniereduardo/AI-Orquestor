@@ -184,7 +184,7 @@ export default function Markdown({ source, onCopy }) {
               <div style={{ display: 'flex', alignItems: 'center', padding: '5px 8px 5px 12px', borderBottom: '1px solid var(--line)', background: 'var(--elev)' }}>
                 <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', flex: 1 }}>{b.lang}</span>
                 <button onClick={() => copy(i, b.text)} aria-label={en ? 'Copy code' : 'Copiar código'} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 8px', borderRadius: 5, border: '1px solid var(--line)', background: 'var(--card)', color: copied === i ? '#2FB67C' : 'var(--fg)', fontSize: 11.5 }}>
-                  <Icon name="copy" size={12} stroke={2} />{copied === i ? (en ? 'Copied' : 'Copiado') : (en ? 'Copy' : 'Copiar')}
+                  <Icon name={copied === i ? 'check' : 'copy'} size={12} stroke={2} />{copied === i ? (en ? 'Copied' : 'Copiado') : (en ? 'Copy' : 'Copiar')}
                 </button>
               </div>
               <pre className="mono" style={{ margin: 0, padding: '12px 14px', overflowX: 'auto', overscrollBehaviorY: 'auto', fontSize: 12.5, lineHeight: 1.65 }}>

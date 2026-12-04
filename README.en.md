@@ -12,12 +12,12 @@ Requirements: **Git**, **Python 3.11+**, and **Node.js 18+**.
 
 ```bash
 # macOS and Linux
-curl -fsSL https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/oniereduardo/Spec2Ship-AI-Assistant/main/install.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell 5.1+)
-irm https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/oniereduardo/Spec2Ship-AI-Assistant/main/install.ps1 | iex
 ```
 
 The installer places application code in `~/.ai-orchestrator/app` and keeps all user data (`config.json`, SQLite database, rules, skills, artifacts, backups) in `~/.ai-orchestrator`. It adds `orch` to your `PATH`, starts the backend, and opens `http://127.0.0.1:8000` with the first-run onboarding wizard.

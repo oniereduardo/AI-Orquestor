@@ -24,12 +24,14 @@ export default function TaskForm({ task, projects, agentsList = AGENTS, defaultP
     status: task?.status ?? 'pending',
     agent: task?.agent ?? '',
     sprint: task?.sprint ?? '',
+    estimated_hours: task?.estimated_hours != null ? String(task.estimated_hours) : '',
     tags: (task?.tags ?? []).join(', '),
   }))
   const [suggested, setSuggested] = useState('')
   const [sprints, setSprints] = useState([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState({})
+  const [errSeq, setErrSeq] = useState(0)
   const set = (k) => (v) => setF((o) => ({ ...o, [k]: v?.target ? v.target.value : v }))
 
   useEffect(() => {
@@ -54,10 +56,14 @@ export default function TaskForm({ task, projects, agentsList = AGENTS, defaultP
     const errors = {}
     if (!f.title.trim()) errors.title = L('Escribe un título', 'Enter a title')
     if (!f.project_id) errors.project_id = L('Elige un proyecto', 'Select a project')
+    const estNum = f.estimated_hours.trim() === '' ? null : Number(f.estimated_hours.replace(',', '.'))
+    if (estNum !== null && (Number.isNaN(estNum) || estNum < 0 || estNum > 2000)) {
+      errors.estimated_hours = L('Introduce un número válido de horas', 'Enter a valid number of hours')
+    }
     setErr(errors)
-    if (Object.keys(errors).length) return
+    if (Object.keys(errors).length) { setErrSeq((n) => n + 1); return }
     setBusy(true)
-    const body = { title: f.title.trim(), code: f.code.trim() || null, description: f.description, priority: f.priority, status: f.status, agent: f.agent, sprint: f.sprint.trim(), tags: tagsToList(f.tags) }
+    const body = { title: f.title.trim(), code: f.code.trim() || null, description: f.description, priority: f.priority, status: f.status, agent: f.agent, sprint: f.sprint.trim(), estimated_hours: estNum, tags: tagsToList(f.tags) }
     try {
       let t
       if (editing) {
@@ -72,7 +78,7 @@ export default function TaskForm({ task, projects, agentsList = AGENTS, defaultP
       onSaved?.(t)
       onClose()
     } catch (e2) {
-      if (/Ya existe/i.test(e2.message)) setErr({ code: e2.message })
+      if (/Ya existe/i.test(e2.message)) { setErr({ code: e2.message }); setErrSeq((n) => n + 1) }
       else toast(editing ? L('No se pudo guardar', 'Could not save') : L('No se pudo crear', 'Could not create'), e2.message, true)
     } finally { setBusy(false) }
   }
@@ -94,22 +100,22 @@ export default function TaskForm({ task, projects, agentsList = AGENTS, defaultP
         {editing && <Btn danger type="button" onClick={remove}><Icon name="trash" size={13} />{L('Eliminar', 'Delete')}</Btn>}
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--muted)' }}>{L('⌘↵ para guardar', '⌘↵ to save')}</span>
         <Btn type="button" onClick={onClose}>{L('Cancelar', 'Cancel')}</Btn>
-        <Btn primary type="submit" form="task-form" disabled={busy}>{busy ? L('Guardando…', 'Saving…') : editing ? L('Guardar', 'Save') : L('Crear tarea', 'Create task')}</Btn>
+        <Btn primary type="submit" form="task-form" loading={busy}>{editing ? L('Guardar', 'Save') : L('Crear tarea', 'Create task')}</Btn>
       </>}>
       <form id="task-form" onSubmit={save} onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') save(e) }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 12 }}>
           {editing
             ? <Field label={L('Proyecto', 'Project')}><span className="mono" style={{ ...inputStyle, color: 'var(--muted)' }}>{projects.find((p) => p.id === f.project_id)?.name ?? f.project_id}</span></Field>
-            : <Field label={L('Proyecto', 'Project')} error={err.project_id}>
+            : <Field label={L('Proyecto', 'Project')} error={err.project_id} errorKey={errSeq}>
                 <select value={f.project_id} onChange={set('project_id')} style={inputStyle}>
                   {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </Field>}
-          <Field label={L('Código', 'Code')} error={err.code} hint={!editing && suggested ? L('sugerido', 'suggested') : undefined}>
-            <input className="mono" value={f.code} onChange={set('code')} placeholder={suggested || 'NP-001'} style={inputStyle} />
+          <Field label={L('Código', 'Code')} error={err.code} errorKey={errSeq} hint={!editing && suggested ? L('sugerido', 'suggested') : undefined}>
+            <input className="mono" value={f.code} onChange={set('code')} placeholder={suggested || 'PRJ-001'} style={inputStyle} />
           </Field>
         </div>
-        <Field label={L('Título', 'Title')} error={err.title}>
+        <Field label={L('Título', 'Title')} error={err.title} errorKey={errSeq}>
           <input value={f.title} onChange={set('title')} placeholder={L('Qué hay que conseguir', 'What needs to be accomplished')} style={inputStyle} />
         </Field>
         <Field label={L('Descripción', 'Description')} hint={L('Admite Markdown. El agente la usará como objetivo de la tarea.', 'Supports Markdown. The agent will use it as the task goal.')}>
@@ -135,6 +141,9 @@ export default function TaskForm({ task, projects, agentsList = AGENTS, defaultP
             <datalist id="task-sprints-list">
               {sprints.map((sp) => <option key={sp} value={sp} />)}
             </datalist>
+          </Field>
+          <Field label={L('Tiempo estimado (h)', 'Estimated time (h)')} error={err.estimated_hours} errorKey={errSeq}>
+            <input type="number" min="0" max="2000" step="0.5" value={f.estimated_hours} onChange={set('estimated_hours')} placeholder="4" style={inputStyle} />
           </Field>
         </div>
         <Field label={L('Etiquetas', 'Tags')} hint={L('Separadas por comas. «blocked» marca la tarea como bloqueada.', 'Comma-separated. “blocked” marks the task as blocked.')}>

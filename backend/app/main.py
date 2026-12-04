@@ -1,5 +1,6 @@
 """Spec2Ship AI Assistant — API local (solo 127.0.0.1; escrituras con token Bearer y X-Orchestrator-Client)."""
 import asyncio
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import HTTPException, FastAPI, Request
@@ -12,7 +13,7 @@ from . import events, settings
 from .config import APP_ROOT, CORS_ORIGINS, DB_PATH, ORCH_ROOT, app_version
 from .db import init_db, now
 from .errors_i18n import localize
-from .routers import actions, agents, artifacts, backup, dashboard, docs, graph, mcps, onboarding, projects, repo, skills, tasks, basecamp, search, trash, system, custom_actions, integrations, analyzers, openapi, templates, panel
+from .routers import actions, agents, artifacts, backup, dashboard, docs, graph, mcps, notifications, onboarding, projects, repo, skills, tasks, basecamp, search, trash, system, custom_actions, integrations, analyzers, openapi, templates, panel, updates
 from .routers import settings as settings_router
 from .security import LocalOnlyMiddleware
 
@@ -30,6 +31,8 @@ async def lifespan(_: FastAPI):
     from .services import secrets
     secrets.migrate()  # tokens de config.json → llavero del sistema
     backup.maybe_daily_backup()
+    from .services import updater
+    updater.schedule_startup_check()
     yield
 
 
@@ -51,13 +54,13 @@ app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
                    allow_methods=["*"], allow_credentials=True,
                    allow_headers=["Content-Type", "Authorization", "X-Orchestrator-Client", "X-Orchestrator-Agent", "X-Orchestrator-Lang"])
 
-for r in (projects, tasks, docs, skills, mcps, actions, graph, settings_router, onboarding, artifacts, dashboard, agents, repo, basecamp, search, trash, backup, system, custom_actions, integrations, analyzers, openapi, templates, panel):
+for r in (projects, tasks, docs, skills, mcps, actions, graph, settings_router, onboarding, artifacts, dashboard, agents, repo, basecamp, search, trash, backup, system, custom_actions, integrations, analyzers, openapi, templates, panel, notifications, updates):
     app.include_router(r.router)
 
 
 @app.get("/api/health", tags=["meta"])
 def health():
-    return {"status": "ok", "version": app_version(), "at": now(), "root": str(ORCH_ROOT), "app": str(APP_ROOT), "db": str(DB_PATH)}
+    return {"status": "ok", "version": app_version(), "pid": os.getpid(), "at": now(), "root": str(ORCH_ROOT), "app": str(APP_ROOT), "db": str(DB_PATH)}
 
 
 @app.get("/api/events", tags=["meta"])

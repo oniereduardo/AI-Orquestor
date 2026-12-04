@@ -53,19 +53,3 @@ def test_find_chrome_on_windows_and_linux(tmp_path, monkeypatch):
     monkeypatch.setattr(export, "CHROME_CANDIDATES", [])
     monkeypatch.setattr(export.shutil, "which", lambda n: "/usr/bin/chromium-browser" if n == "chromium-browser" else None)
     assert export.find_chrome() == "/usr/bin/chromium-browser"
-
-
-def test_macos_legacy_keychain_is_noop_on_linux_and_windows(monkeypatch):
-    called = []
-
-    def boom(*args, **kwargs):
-        called.append(args)
-        raise AssertionError("security no debe ejecutarse fuera de macOS")
-
-    monkeypatch.delenv("ORCH_SECRETS", raising=False)
-    monkeypatch.setattr(integrations.subprocess, "run", boom)
-    for os_name in ("Linux", "Windows"):
-        monkeypatch.setattr(integrations.platform, "system", lambda o=os_name: o)
-        assert integrations._legacy_keychain("client_id") == ""
-        assert integrations._delete_legacy_basecamp() == []
-    assert called == []

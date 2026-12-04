@@ -2,9 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { useToast } from '../lib/live'
 import { useT } from '../lib/i18n'
-import { home } from '../lib/util'
 import { useConfirm } from './Confirm'
-import { Spinner } from './Icons'
 import { Btn, Field, inputStyle } from './Form'
 
 /* Plantillas de módulo (~/.ai-orchestrator/templates): eligen proyecto y componente, piden las variables,
@@ -26,7 +24,6 @@ export default function ModuleTemplates({ templates, projects, dir }) {
           </button>
         ))}
         {!templates.length && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{L('No hay plantillas.', 'No templates.')}</span>}
-        <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{L('Añade las tuyas en', 'Add your own in')} {home(dir || '~/.ai-orchestrator/templates')}</span>
       </div>
       {t ? <TemplateRunner key={t.id} t={t} projects={projects} /> : <span />}
     </div>
@@ -108,8 +105,8 @@ function TemplateRunner({ t, projects }) {
       )}
       {err && <div style={{ fontSize: 12.5, color: '#F05252' }}>{err}</div>}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <Btn type="button" onClick={preview} disabled={!project || !targets?.length || !!busy}>{busy === 'preview' ? <><Spinner /> {L('Calculando…', 'Computing…')}</> : L('Vista previa', 'Preview')}</Btn>
-        <Btn primary type="button" onClick={generate} disabled={!pv || !newCount || !!busy}>{busy === 'generate' ? <><Spinner /> {L('Generando…', 'Generating…')}</> : L(`Generar ${newCount || ''} archivos`.replace('  ', ' '), `Generate ${newCount || ''} files`.replace('  ', ' '))}</Btn>
+        <Btn type="button" onClick={preview} disabled={!project || !targets?.length || !!busy} loading={busy === 'preview'}>{L('Vista previa', 'Preview')}</Btn>
+        <Btn primary type="button" onClick={generate} disabled={!pv || !newCount || !!busy} loading={busy === 'generate'}>{L(`Generar ${newCount || ''} archivos`.replace('  ', ' '), `Generate ${newCount || ''} files`.replace('  ', ' '))}</Btn>
       </div>
       {pv && (
         <div className="mono" style={{ fontSize: 11.5, border: '1px solid var(--line)', borderRadius: 8, padding: 10, background: 'var(--bg)', maxHeight: 320, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>

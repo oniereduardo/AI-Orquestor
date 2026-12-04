@@ -43,9 +43,14 @@ export function AgentModal({
   const [name, setName] = useState(
     agent?.name ?? initialPreset?.name ?? "Claude Code",
   );
+  const [roles, setRoles] = useState(
+    agent?.roles ?? (initialPreset?.roles ?? []),
+  );
   const [role, setRole] = useState(
     agent?.role ?? presetRole(initialPreset ?? AGENT_PRESETS[0]),
   );
+  const [roleCatalog, setRoleCatalog] = useState([]);
+  const [manageRoles, setManageRoles] = useState(false);
   const [color, setColor] = useState(
     agent?.color || initialPreset?.color || AGENT_COLORS[0],
   );
@@ -69,11 +74,22 @@ export function AgentModal({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState({});
 
+  useEffect(() => {
+    let alive = true;
+    api
+      .get("/api/agents/roles")
+      .then((d) => {
+        if (alive) setRoleCatalog(Array.isArray(d) ? d : d?.roles ?? []);
+      })
+      .catch(() => { /* catálogo opcional; si falla se usan ids crudos */ });
+    return () => { alive = false; };
+  }, []);
+
   const pickPreset = (p) => {
     setSelPreset(p.id);
     if (!editing) {
       setName(p.id === "custom" ? "" : p.name);
-      setRole(p.id === "custom" ? "" : presetRole(p));
+      setRoles(p.id === "custom" ? [] : (p.roles ?? []));
       setColor(p.color || AGENT_COLORS[3]);
     }
     if (p.autoDelivery) setMode("auto");
@@ -124,12 +140,12 @@ export function AgentModal({
       if (editing) {
         saved = await api.put(
           `/api/agents/config/${encodeURIComponent(agent.name)}`,
-          { role: role.trim(), color, delivery: finalDelivery },
+          { roles, color, delivery: finalDelivery },
         );
       } else {
         saved = await api.post("/api/agents/config", {
           name: name.trim(),
-          role: role.trim(),
+          roles,
           color,
           delivery: finalDelivery,
         });
@@ -223,12 +239,10 @@ export function AgentModal({
           <Btn type="button" onClick={onClose}>
             {L("Cancelar", "Cancel")}
           </Btn>
-          <Btn primary type="submit" form="agent-modal-form" disabled={busy}>
-            {busy
-              ? L("Guardando…", "Saving…")
-              : editing
-                ? L("Guardar cambios", "Save changes")
-                : L("Añadir agente", "Add agent")}
+          <Btn primary type="submit" form="agent-modal-form" loading={busy}>
+            {editing
+              ? L("Guardar cambios", "Save changes")
+              : L("Añadir agente", "Add agent")}
           </Btn>
         </>
       }
@@ -303,18 +317,60 @@ export function AgentModal({
               style={{ ...inputStyle, opacity: editing ? 0.65 : 1 }}
             />
           </Field>
-          <Field label={L("Rol · una línea", "Role · one line")}>
-            <input
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              placeholder={L(
-                "Qué suele hacer este agente",
-                "What this agent usually handles",
+          <Field label={L("Roles (seleccionar)", "Roles (select)")}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: 4 }}>
+              {roleCatalog.map((r) => {
+                const on = roles.includes(r.id);
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      setRoles(on ? roles.filter((x) => x !== r.id) : [...roles, r.id])
+                    }
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "3px 8px",
+                      borderRadius: 999,
+                      border: `1px solid ${on ? "var(--acc)" : "var(--line)"}`,
+                      background: on ? "rgba(124,124,240,.14)" : "var(--bg)",
+                      color: on ? "var(--fg)" : "var(--muted)",
+                      fontSize: 11.5,
+                    }}
+                  >
+                    {en ? r.name_en || r.name_es : r.name_es || r.name_en}
+                  </button>
+                );
+              })}
+              {roles.length === 0 && (
+                <span style={{ fontSize: 11, color: "var(--muted)", fontStyle: "italic" }}>
+                  {L("Sin roles definidos", "No roles defined")}
+                </span>
               )}
-              style={inputStyle}
-            />
+            </div>
           </Field>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setManageRoles(true)}
+          style={{
+            textAlign: "left",
+            padding: "6px 10px",
+            borderRadius: 7,
+            border: "1px solid var(--line)",
+            background: "transparent",
+            color: "var(--muted)",
+            fontSize: 11.5,
+            cursor: "pointer",
+            width: "fit-content",
+          }}
+        >
+          {L("Gestionar roles del catálogo", "Manage role catalog")}
+        </button>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={{ fontSize: 12, fontWeight: 500 }}>
@@ -362,8 +418,8 @@ export function AgentModal({
                     "Delivered automatically: we add a small hook to its config.",
                   )
                 : L(
-                    "Disponible solo para Claude Code, Antigravity y OpenCode",
-                    "Available only for Claude Code, Antigravity, and OpenCode",
+                    "Disponible para agentes con perfil compatible o personalizado",
+                    "Available for agents with a supported or custom profile",
                   ),
               disabled: !autoType,
             },
@@ -596,6 +652,200 @@ export function AgentModal({
           </div>
         )}
       </form>
+      {manageRoles && (
+        <RoleManagerModal
+          catalog={roleCatalog}
+          onClose={() => setManageRoles(false)}
+          onReload={() => api.get("/api/agents/roles").then((d) => setRoleCatalog(Array.isArray(d) ? d : d?.roles ?? []))}
+        />
+      )}
+    </Modal>
+  );
+}
+
+/** Modal para crear/editar/eliminar roles del catálogo. */
+export function RoleManagerModal({
+  catalog,
+  onClose,
+  onReload,
+}) {
+  const { en, L } = useT();
+  const [roles, setRoles] = useState(Array.isArray(catalog) ? catalog : []);
+  const [draftId, setDraftId] = useState("");
+  const [draftEs, setDraftEs] = useState("");
+  const [draftEn, setDraftEn] = useState("");
+  const [draftDesc, setDraftDesc] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const saveRole = async (id) => {
+    setErr("");
+    if (!draftId.trim() || !draftEs.trim() || !draftEn.trim()) {
+      setErr(L("Completa id, nombre ES y nombre EN", "Fill id, ES name and EN name"));
+      return;
+    }
+    const rid = id ? editingId : draftId.trim().toLowerCase();
+    const body = { id: rid, name_es: draftEs.trim(), name_en: draftEn.trim(), description: draftDesc.trim() };
+    try {
+      setBusy(true);
+      if (id) {
+        await api.put(`/api/agents/roles/${encodeURIComponent(rid)}`, body);
+      } else {
+        await api.post("/api/agents/roles", body);
+      }
+      setDraftId(""); setDraftEs(""); setDraftEn(""); setDraftDesc("");
+      setEditingId(null);
+      const data = await api.get("/api/agents/roles");
+      const list = Array.isArray(data) ? data : data?.roles ?? [];
+      setRoles(list);
+      onReload?.();
+    } catch (e) {
+      setErr(e.message);
+    } finally { setBusy(false); }
+  };
+
+  const deleteRole = async (rid) => {
+    if (!window.confirm(L(`¿Borrar el role «${rid}»?`, `Delete role “${rid}”?`))) return;
+    try {
+      setBusy(true);
+      await api.del(`/api/agents/roles/${encodeURIComponent(rid)}`);
+      const data = await api.get("/api/agents/roles");
+      const list = Array.isArray(data) ? data : data?.roles ?? [];
+      setRoles(list);
+      onReload?.();
+    } catch (e) {
+      setErr(e.message === "409" ? L("El role está en uso y no se puede borrar", "Role is in use and cannot be deleted") : e.message);
+    } finally { setBusy(false); }
+  };
+
+  const startEdit = (r) => {
+    setEditingId(r.id);
+    setDraftId(r.id);
+    setDraftEs(r.name_es);
+    setDraftEn(r.name_en);
+    setDraftDesc(r.description || "");
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setDraftId(""); setDraftEs(""); setDraftEn(""); setDraftDesc("");
+  };
+
+  return (
+    <Modal
+      title={L("Gestionar roles", "Manage roles")}
+      kicker={L("Catálogo de roles", "Role catalog")}
+      onClose={onClose}
+      width={700}
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ border: "1px solid var(--line)", borderRadius: 8, padding: 12, background: "var(--bg)" }}>
+          <span style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 6 }}>
+            {L("Añadir / editar role", "Add / edit role")}
+          </span>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8 }}>
+            <input
+              value={draftId}
+              onChange={(e) => setDraftId(e.target.value)}
+              placeholder={L("id (ej. analyst)", "id (e.g. analyst)")}
+              style={{ ...inputStyle, fontSize: 11.5 }}
+            />
+            <input
+              value={draftEs}
+              onChange={(e) => setDraftEs(e.target.value)}
+              placeholder={L("Nombre ES", "Name ES")}
+              style={{ ...inputStyle, fontSize: 11.5 }}
+            />
+            <input
+              value={draftEn}
+              onChange={(e) => setDraftEn(e.target.value)}
+              placeholder={L("Nombre EN", "Name EN")}
+              style={{ ...inputStyle, fontSize: 11.5 }}
+            />
+            <input
+              value={draftDesc}
+              onChange={(e) => setDraftDesc(e.target.value)}
+              placeholder={L("Descripción", "Description")}
+              style={{ ...inputStyle, fontSize: 11.5 }}
+            />
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            <Btn primary type="button" loading={busy} onClick={() => saveRole(editingId)} disabled={busy}>
+              {editingId ? L("Guardar cambios", "Save changes") : L("Añadir", "Add")}
+            </Btn>
+            {editingId && (
+              <Btn type="button" onClick={cancelEdit} style={{ fontSize: 12 }}>
+                {L("Cancelar", "Cancel")}
+              </Btn>
+            )}
+          </div>
+          {err && (
+            <div style={{ marginTop: 6, fontSize: 12, color: "#F05252" }}>{err}</div>
+          )}
+        </div>
+
+        <div style={{ border: "1px solid var(--line)", borderRadius: 8, padding: 12, background: "var(--bg)" }}>
+          <span style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 8 }}>
+            {L("Roles existentes", "Existing roles")}
+          </span>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 300, overflowY: "auto" }}>
+            {roles.map((r) => {
+              const builtin = r.builtin;
+              return (
+                <div
+                  key={r.id}
+                  style={{
+                    display: "flex", alignItems: "center", justifyContent: "space-between",
+                    gap: 8, padding: "6px 8px", borderRadius: 6,
+                    background: builtin ? "rgba(124,124,240,.06)" : "transparent",
+                    border: `1px solid ${builtin ? "rgba(124,124,240,.25)" : "var(--line)"}`,
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ fontWeight: 600, fontSize: 12.5 }}>
+                      {en ? r.name_en || r.name_es : r.name_es || r.name_en}
+                    </span>
+                    <span className="mono" style={{ fontSize: 10, color: "var(--muted)", marginLeft: 6 }}>
+                      [{r.id}]
+                    </span>
+                    {r.description && (
+                      <span style={{ fontSize: 11, color: "var(--muted)", marginLeft: 6 }}>{r.description}</span>
+                    )}
+                    {builtin && (
+                      <span style={{ fontSize: 9.5, color: "#A5A5F5", background: "rgba(165,165,245,.15)", padding: "1px 5px", borderRadius: 4, marginLeft: 6 }}>
+                        {L("builtin", "builtin")}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", gap: 5 }}>
+                    {!builtin && (
+                      <Btn type="button" size="small" onClick={() => startEdit(r)} style={{ fontSize: 11, padding: "3px 8px" }}>
+                        {L("Editar", "Edit")}
+                      </Btn>
+                    )}
+                    {!builtin && (
+                      <Btn danger type="button" size="small" onClick={() => deleteRole(r.id)} style={{ fontSize: 11, padding: "3px 8px" }}>
+                        {L("Borrar", "Delete")}
+                      </Btn>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {roles.length === 0 && (
+              <span style={{ fontSize: 11.5, color: "var(--muted)", fontStyle: "italic", padding: "8px 0" }}>
+                {L("Sin roles", "No roles")}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+        <Btn type="button" onClick={onClose}>
+          {L("Listo", "Done")}
+        </Btn>
+      </div>
     </Modal>
   );
 }
@@ -708,25 +958,25 @@ export function HookPreviewModal({
               <Btn
                 danger
                 type="button"
-                disabled={!allowed || busy || !plan}
+                disabled={!allowed || !plan}
+                loading={busy}
                 onClick={apply}
               >
-                {busy ? L("Retirando…", "Removing…") : removeLabel}
+                {removeLabel}
               </Btn>
             ) : (
               <Btn
                 primary
                 type="button"
-                disabled={!allowed || busy || !plan || (manual && !force)}
+                disabled={!allowed || !plan || (manual && !force)}
+                loading={busy}
                 onClick={apply}
               >
-                {busy
-                  ? L("Instalando…", "Installing…")
-                  : plan?.changes === false
-                    ? L("Ya está (volver a aplicar)", "Already there (reapply)")
-                    : isInstr
-                      ? L("Añadir", "Add")
-                      : L("Instalar", "Install")}
+                {plan?.changes === false
+                  ? L("Ya está (volver a aplicar)", "Already there (reapply)")
+                  : isInstr
+                    ? L("Añadir", "Add")
+                    : L("Instalar", "Install")}
               </Btn>
             )}
           </>

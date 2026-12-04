@@ -14,6 +14,103 @@ const SOURCE = {
   user: ["Tuyo", "Yours", "#2FB67C"],
 };
 
+// Icono principal y tecnologías asociadas para cada analizador (public/languages/).
+const DARK_INVERT_FILES = new Set(["rust.png", "gradle.png"]);
+const SQUARE_FILES = new Set(["js.png", "typescript.png", "dotnet.png", "go.png", "scala.png", "ios.png"]);
+
+const ANALYZER_ICONS = {
+  flutter: ["flutter.webp", [["dart.png", "Dart"]]],
+  js: ["js.png", [["typescript.png", "TypeScript"], ["react.png", "React"], ["vite.svg", "Vite"]]],
+  python: ["python.webp", []],
+  android: ["android.svg", [["kotlin.png", "Kotlin"], ["java.webp", "Java"], ["gradle.png", "Gradle"]]],
+  "c-cpp": ["cpp.png", [["c.png", "C"], ["cmake.png", "CMake"]]],
+  dart: ["dart.png", []],
+  django: ["django.svg", [["python.webp", "Python"]]],
+  dotnet: ["dotnet.png", [["csharp.svg", "C#"], ["fsharp.svg", "F#"]]],
+  elixir: ["elixir.png", []],
+  go: ["go.png", []],
+  java: ["java.webp", [["kotlin.png", "Kotlin"], ["maven.png", "Maven"], ["gradle.png", "Gradle"]]],
+  laravel: ["laravel.svg", [["php.svg", "PHP"]]],
+  "nodejs-monorepo": ["node.webp", [["typescript.png", "TypeScript"], ["js.png", "JavaScript"]]],
+  php: ["php.svg", []],
+  rails: ["rails.png", [["ruby.svg", "Ruby"]]],
+  ruby: ["ruby.svg", []],
+  rust: ["rust.png", []],
+  scala: ["scala.png", []],
+  "spring-boot": ["springboot.png", [["java.webp", "Java"], ["kotlin.png", "Kotlin"]]],
+  swift: ["swift.png", [["ios.png", "iOS"]]],
+};
+
+const LANG_MATCHERS = [
+  [/flutter/, "flutter.webp"], [/dart/, "dart.png"], [/spring/, "springboot.png"],
+  [/android/, "android.svg"], [/kotlin|\.kt\b/, "kotlin.png"], [/scala/, "scala.png"],
+  [/java\b|\.java\b/, "java.webp"], [/maven|pom\.xml/, "maven.png"], [/gradle/, "gradle.png"],
+  [/django/, "django.svg"], [/python|\.py\b/, "python.webp"], [/laravel/, "laravel.svg"],
+  [/php/, "php.svg"], [/rails/, "rails.png"], [/ruby|\.rb\b/, "ruby.svg"],
+  [/rust|\.rs\b/, "rust.png"], [/elixir|phoenix|\.ex\b/, "elixir.png"],
+  [/swift|\.swift\b/, "swift.png"], [/ios|xcode/, "ios.png"],
+  [/dotnet|\.net|csproj/, "dotnet.png"], [/c#|csharp|\.cs\b/, "csharp.svg"], [/f#|fsharp|\.fs\b/, "fsharp.svg"],
+  [/cmake/, "cmake.png"], [/c\+\+|cpp|\.cpp\b/, "cpp.png"], [/\bc\b|\.c\b/, "c.png"],
+  [/\bgo\b|golang|\.go\b/, "go.png"], [/vite/, "vite.svg"], [/react|\.tsx?\b/, "react.png"],
+  [/typescript|\.ts\b/, "typescript.png"], [/node|monorepo/, "node.webp"], [/javascript|\bjs\b/, "js.png"],
+];
+
+function resolveAnalyzerIcons(a) {
+  if (!a) return { main: null, extras: [] };
+  const exact = ANALYZER_ICONS[a.id];
+  if (exact) return { main: exact[0], extras: exact[1] };
+  const hay = `${a.id || ""} ${a.name || ""} ${(a.extensions || []).join(" ")} ${(a.detect || []).join(" ")}`.toLowerCase();
+  const hit = LANG_MATCHERS.find(([re]) => re.test(hay));
+  return { main: hit ? hit[1] : null, extras: [] };
+}
+
+function LangImg({ file, size = 22, title }) {
+  const [broken, setBroken] = useState(false);
+  if (!file || broken) return <Icon name="code" size={Math.round(size * 0.78)} style={{ color: "var(--muted)" }} />;
+  const cls = DARK_INVERT_FILES.has(file) ? "lang-dark-invert" : undefined;
+  return (
+    <img
+      src={`${import.meta.env.BASE_URL}languages/${file}`}
+      alt=""
+      title={title}
+      width={size}
+      height={size}
+      draggable={false}
+      className={cls}
+      onError={() => setBroken(true)}
+      style={{
+        width: size,
+        height: size,
+        objectFit: "contain",
+        borderRadius: SQUARE_FILES.has(file) ? Math.max(3, Math.round(size * 0.2)) : 0,
+        display: "block",
+        flex: "none",
+      }}
+    />
+  );
+}
+
+function AnalyzerBadge({ analyzer, size = 36 }) {
+  const { main } = resolveAnalyzerIcons(analyzer);
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 9,
+        border: "1px solid var(--line)",
+        background: "var(--elev)",
+        display: "grid",
+        placeItems: "center",
+        flex: "none",
+      }}
+    >
+      <LangImg file={main} size={Math.round(size * 0.62)} />
+    </span>
+  );
+}
+
 /** Ajustes › Analizadores: qué lenguajes entiende la red de casos de uso, probarlos y crear los tuyos. */
 export default function AnalyzersSection() {
   const { L } = useT();
@@ -141,6 +238,7 @@ export default function AnalyzersSection() {
       </div>
       {shown.map((a) => {
         const s = SOURCE[a.source] ?? SOURCE.preset;
+        const { extras } = resolveAnalyzerIcons(a);
         return (
           <div
             key={a.id}
@@ -153,6 +251,7 @@ export default function AnalyzersSection() {
               flexWrap: "wrap",
             }}
           >
+            <AnalyzerBadge analyzer={a} size={36} />
             <div
               style={{
                 flex: "1 1 320px",
@@ -171,6 +270,27 @@ export default function AnalyzersSection() {
                 }}
               >
                 <span style={{ fontWeight: 500 }}>{a.name}</span>
+                {extras.length > 0 && (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    {extras.map(([file, label]) => (
+                      <span
+                        key={file}
+                        title={label}
+                        style={{
+                          width: 20,
+                          height: 20,
+                          borderRadius: 5,
+                          border: "1px solid var(--line)",
+                          background: "var(--elev)",
+                          display: "grid",
+                          placeItems: "center",
+                        }}
+                      >
+                        <LangImg file={file} size={13} title={label} />
+                      </span>
+                    ))}
+                  </span>
+                )}
                 <span
                   className="mono"
                   style={{
@@ -441,8 +561,8 @@ function TestModal({ projects, analyzers, initial, onClose }) {
           <Btn type="button" onClick={onClose}>
             {L("Cerrar", "Close")}
           </Btn>
-          <Btn primary type="button" onClick={run} disabled={!project || busy}>
-            {busy ? L("Leyendo…", "Reading…") : L("Probar", "Test")}
+          <Btn primary type="button" onClick={run} disabled={!project} loading={busy}>
+            {L("Probar", "Test")}
           </Btn>
         </>
       }
@@ -595,19 +715,15 @@ function EditorModal({ editor, projects, onClose }) {
               ))}
             </select>
           </label>
-          <Btn type="button" onClick={test} disabled={!!busy || !project}>
-            {busy === "test"
-              ? L("Leyendo…", "Reading…")
-              : L("Probar sin guardar", "Test without saving")}
+          <Btn type="button" onClick={test} disabled={!!busy || !project} loading={busy === "test"}>
+            {L("Probar sin guardar", "Test without saving")}
           </Btn>
           <span style={{ marginLeft: "auto" }} />
           <Btn type="button" onClick={onClose}>
             {L("Cancelar", "Cancel")}
           </Btn>
-          <Btn primary type="button" onClick={save} disabled={!!busy}>
-            {busy === "save"
-              ? L("Guardando…", "Saving…")
-              : L("Guardar", "Save")}
+          <Btn primary type="button" onClick={save} disabled={!!busy} loading={busy === "save"}>
+            {L("Guardar", "Save")}
           </Btn>
         </>
       }

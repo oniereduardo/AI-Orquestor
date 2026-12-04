@@ -1,9 +1,10 @@
 """Persistencia SQLite (stdlib) con WAL. Una conexión por petición."""
 import json
 import sqlite3
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Any, Iterator
+from typing import Any
 
 from .config import DB_PATH, PROJECTS_DIR
 
@@ -112,7 +113,7 @@ def connect() -> sqlite3.Connection:
 
 
 @contextmanager
-def get_conn() -> Iterator[sqlite3.Connection]:
+def get_conn() -> Generator[sqlite3.Connection, None, None]:
     conn = connect()
     try:
         yield conn
@@ -170,6 +171,24 @@ MIGRATIONS = [
     "CREATE INDEX IF NOT EXISTS ix_task_deps_target ON task_deps(depends_on_id)",
     # Conexión git del proyecto: '' = automática (por el servidor del remoto) o el id de una conexión (git_connections.py)
     "ALTER TABLE projects ADD COLUMN repo_connection TEXT NOT NULL DEFAULT ''",
+    # Tiempo estimado de realización en horas (S2S-025.3)
+    "ALTER TABLE tasks ADD COLUMN estimated_hours REAL",
+    # Centro de notificaciones locales
+    """CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL DEFAULT 'info',
+      title TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      agent TEXT NOT NULL DEFAULT '',
+      project_id TEXT NOT NULL DEFAULT '',
+      task_id INTEGER,
+      link TEXT NOT NULL DEFAULT '',
+      level TEXT NOT NULL DEFAULT 'info',
+      read_at TEXT,
+      created_at TEXT NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS ix_notifications_created ON notifications(created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS ix_notifications_unread ON notifications(read_at)",
 ]
 
 
@@ -198,7 +217,7 @@ def row(r: sqlite3.Row | None) -> dict[str, Any] | None:
 
 
 def rows(rs) -> list[dict[str, Any]]:
-    return [row(r) for r in rs]
+    return [d for r in rs if (d := row(r)) is not None]
 
 
 def seed_projects() -> None:

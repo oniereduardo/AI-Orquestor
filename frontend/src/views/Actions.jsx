@@ -4,23 +4,28 @@ import { useData, useToast } from '../lib/live'
 import { useConfirm } from '../components/Confirm'
 import { ago, tint } from '../lib/util'
 import { useT } from '../lib/i18n'
-import Icon, { PlayIcon, Spinner } from '../components/Icons'
-import { ResultConsole } from '../components/Shared'
+import Icon, { PlayIcon } from '../components/Icons'
+import { Btn, GlassTabs, MonthPicker } from '../components/Form'
+import { ProjectIcon, ResultConsole } from '../components/Shared'
 import InfoNote from '../components/InfoNote'
 import { CustomActionModal, ImportExportModal, PresetsModal, RunActionModal, ShareToRepoModal, joinArgs } from '../components/ActionModals'
 
 export { CustomActionModal, ImportExportModal, PresetsModal, RunActionModal, ShareToRepoModal }
 
-const GRID = '72px minmax(260px, 1.8fr) minmax(150px, .9fr) 132px 112px'
+const GRID = 'minmax(260px, 1.8fr) minmax(150px, .9fr) 132px 112px'
 
-// [id, método, descEs, descEn, params, external, endpoint, bodyFn]
+// [id, titleEs, titleEn, método, descEs, descEn, params, external, endpoint, bodyFn]
 const BUILTIN_ACTIONS = [
-  ['workflow-status', 'GET', 'Tareas activas por proyecto y agente, y último relevo', 'Active tasks by project and agent, plus latest handoff', [], false, '/api/actions/workflow-status'],
-  ['project-map', 'POST', 'Regenera PROJECT_MAP.md del proyecto en el orquestador', 'Regenerates the project PROJECT_MAP.md inside the orchestrator', ['PROJECT'], false, '/api/actions/project-map', (c) => ({ project_id: c.project })],
-  ['monthly-report', 'POST', 'Reúne tareas cerradas y commits del mes para el reporte', 'Collects closed tasks and commits for the monthly report', ['MONTH'], false, '/api/actions/monthly-report', (c) => ({ month: c.month })],
-  ['graph-sync', 'POST', 'Regenera los módulos y dependencias de la red desde el código', 'Rebuilds use-case network modules and dependencies from code', ['PROJECT'], false, '/api/graph/sync', (c) => ({ project_id: c.project })],
-  ['selftest', 'POST', 'Ejecuta las pruebas automáticas del orquestador sobre una copia temporal (no toca tus datos)', 'Runs automated orchestrator tests on a temporary copy (untouched real data)', [], false, '/api/actions/selftest'],
+  ['workflow-status', 'Estado del flujo', 'Workflow status', 'GET', 'Tareas activas por proyecto y agente, y último relevo', 'Active tasks by project and agent, plus latest handoff', [], false, '/api/actions/workflow-status'],
+  ['project-map', 'Mapa del proyecto', 'Project map', 'POST', 'Regenera el mapa de arquitectura del proyecto en el orquestador', 'Regenerates the project architecture map inside the orchestrator', ['PROJECT'], false, '/api/actions/project-map', (c) => ({ project_id: c.project })],
+  ['monthly-report', 'Reporte mensual', 'Monthly report', 'POST', 'Reúne tareas cerradas y commits del mes para el reporte', 'Collects closed tasks and commits for the monthly report', ['PROJECT_OR_ALL', 'MONTH'], false, '/api/actions/monthly-report', (c) => ({ month: c.month, project_id: c.project || 'all' })],
+  ['graph-sync', 'Sincronizar red', 'Sync network', 'POST', 'Regenera los módulos y dependencias de la red desde el código', 'Rebuilds use-case network modules and dependencies from code', ['PROJECT'], false, '/api/graph/sync', (c) => ({ project_id: c.project })],
 ]
+
+function humanActionName(name = '') {
+  const s = String(name).replace(/[-_]+/g, ' ').trim()
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''
+}
 
 function parseArtifactArg(pathStr) {
   if (!pathStr) return ''
@@ -31,11 +36,16 @@ function parseArtifactArg(pathStr) {
   return ''
 }
 
-export default function Actions({ projects, project: globalProject, go, setCrumb }) {
+export default function Actions({ projects, project: globalProject = 'all', setProject: setGlobalProject, go, setCrumb }) {
   const { lang, en, L } = useT()
   const toast = useToast()
   const confirm = useConfirm()
-  const [project, setProject] = useState(() => (globalProject !== 'all' ? globalProject : projects[0]?.id ?? ''))
+  const [localProject, setLocalProject] = useState(() => globalProject || 'all')
+  const project = setGlobalProject ? (globalProject || 'all') : localProject
+  const setProject = (next) => {
+    setLocalProject(next)
+    setGlobalProject?.(next)
+  }
   const [month, setMonth] = useState(() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7) })
   const [open, setOpen] = useState(null)
   const [running, setRunning] = useState(null)
@@ -54,24 +64,24 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
   const [customResults, setCustomResults] = useState({})
 
   useEffect(() => {
-    if (globalProject !== 'all') setProject(globalProject)
-    else if (!project && projects[0]?.id) setProject(projects[0].id)
-  }, [globalProject, projects, project])
-  useEffect(() => { setCrumb(`${L('acciones', 'actions')} / ${project || L('todas', 'all')}`) }, [project, setCrumb, en]) // eslint-disable-line react-hooks/exhaustive-deps
+    setLocalProject(globalProject || 'all')
+  }, [globalProject])
+  useEffect(() => { setCrumb(`${L('acciones', 'actions')} / ${project === 'all' ? L('todos', 'all') : project}`) }, [project, setCrumb, en]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const openArtifact = (pathStr) => go('artifacts', parseArtifactArg(pathStr))
 
   const runBuiltin = async (a) => {
     if (running || customRunning) return
-    const [id, method, descEs, descEn, params, isExt, endpoint, bodyFn] = a
+    const [id, titleEs, titleEn, method, descEs, descEn, params, isExt, endpoint, bodyFn] = a
+    const title = en ? titleEn : titleEs
     const desc = en ? descEn : descEs
     setOpen(id)
-    if (isExt && !confirmExt) { toast(L('Confirma la llamada a la red externa', 'Confirm external network call'), id, true); return }
-    if (params.includes('PROJECT') && !project) { toast(L('Elige un proyecto antes de ejecutar', 'Select a project first'), id, true); return }
+    if (isExt && !confirmExt) { toast(L('Confirma la llamada a la red externa', 'Confirm external network call'), title, true); return }
+    if (params.includes('PROJECT') && (!project || project === 'all')) { toast(L('Elige un proyecto específico antes de ejecutar', 'Select a specific project first'), title, true); return }
     const body = bodyFn?.({ project, month })
     const ok = method === 'GET' || await confirm({
-      title: L(`Ejecutar ${id}`, `Run ${id}`), detail: desc, prefix: method,
-      command: `${endpoint}${body ? '  ' + JSON.stringify(body) : ''}`,
+      title: L(`Ejecutar ${title}`, `Run ${title}`), detail: desc, prefix: method,
+      command: title,
       warning: isExt ? L('Se conecta a un servicio externo.', 'Connects to an external service.') : null,
       danger: isExt,
     })
@@ -82,10 +92,10 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
       const data = method === 'GET' ? await api.get(endpoint) : await api.post(endpoint, body)
       const artPath = data?.artifact?.path ?? data?.artifact ?? null
       setResults((r) => ({ ...r, [id]: { ok: true, exit_code: 0, ...data, artifact: artPath, at: new Date().toISOString(), duration_ms: Math.round(performance.now() - started) } }))
-      toast(L(`${id} completada`, `${id} completed`), `${method} ${endpoint} · 200`)
+      toast(L(`${title} completada`, `${title} completed`), L('Ejecutada correctamente', 'Completed successfully'))
     } catch (e) {
       setResults((r) => ({ ...r, [id]: { ok: false, exit_code: 1, stderr: e.message, at: new Date().toISOString(), duration_ms: Math.round(performance.now() - started) } }))
-      toast(L(`${id} falló`, `${id} failed`), e.message, true)
+      toast(L(`${title} falló`, `${title} failed`), e.message, true)
     } finally { setRunning(null); setConfirmExt(false) }
   }
 
@@ -155,7 +165,7 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
     const ok = await confirm({
       always: true, danger: true, ok: L('Eliminar acción', 'Delete action'),
       title: L(`¿Eliminar la acción «${action.name}»?`, `Delete action “${action.name}”?`),
-      detail: L('Se quitará de actions.json (se guarda copia .bak).', 'It will be removed from actions.json (backup saved as .bak).'),
+      detail: L('Se quitará de tus acciones (se guarda copia de seguridad).', 'It will be removed from your actions (backup saved).'),
       prefix: 'DELETE', command: `/api/custom-actions/${action.id}`,
     })
     if (!ok) return
@@ -182,16 +192,21 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{L('Proyecto', 'Project')}</span>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`pill ${project === 'all' ? 'on' : ''}`}
+            onClick={() => setProject('all')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 11px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 12 }}
+          >
+            {L('Todos', 'All')}
+          </button>
           {projects.map((p) => (
             <button key={p.id} type="button" className={`pill ${project === p.id ? 'on' : ''}`} onClick={() => setProject(p.id)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 11px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 12 }}>
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: p.color }} />{p.short}
+              <ProjectIcon project={p} size={15} />{p.short}
             </button>
           ))}
         </div>
-        <label style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--line)', borderRadius: 7, overflow: 'hidden', background: 'var(--card)' }}>
-          <span className="mono" style={{ fontSize: 11, padding: '6px 8px', background: 'var(--elev)', color: 'var(--muted)', borderRight: '1px solid var(--line)' }}>{L('MES', 'MONTH')}</span>
-          <input type="month" className="mono" value={month} onChange={(e) => setMonth(e.target.value)} style={{ border: 0, outline: 'none', background: 'transparent', padding: '5px 8px', fontSize: 11.5 }} />
-        </label>
+        <MonthPicker value={month} onChange={setMonth} />
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)' }}>
           {L(`${BUILTIN_ACTIONS.length + allCustom.length} acciones · ${totalExecuted} ejecutadas en esta sesión`, `${BUILTIN_ACTIONS.length + allCustom.length} actions · ${totalExecuted} run this session`)}
         </span>
@@ -201,21 +216,28 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
       <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
         <div style={{ minWidth: 860 }}>
           <div className="mono" style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '9px 16px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
-            <span>{L('Método', 'Method')}</span><span>{L('Acción integrada', 'Built-in action')}</span><span>{L('Parámetros', 'Parameters')}</span><span>{L('Último resultado', 'Last result')}</span><span />
+            <span>{L('Acción integrada', 'Built-in action')}</span><span>{L('Parámetros', 'Parameters')}</span><span>{L('Último resultado', 'Last result')}</span><span />
           </div>
           {BUILTIN_ACTIONS.map((a, idx) => {
-            const [id, method, descEs, descEn, paramsDef, isExt, endpoint] = a
-            const isGet = method === 'GET'
+            const [id, titleEs, titleEn, method, descEs, descEn, paramsDef, isExt, endpoint] = a
+            const title = en ? titleEn : titleEs
             const r = results[id]
             const isRunning = running === id
-            const params = paramsDef.map((x) => (x === 'PROJECT' ? proj?.short ?? (project || '—') : x === 'MONTH' ? month : x))
+            const params = paramsDef.map((x) => (
+              x === 'PROJECT'
+                ? (proj?.short ?? (project === 'all' ? L('elige proyecto', 'pick project') : project || '—'))
+                : x === 'PROJECT_OR_ALL'
+                  ? (project === 'all' ? L('Todos', 'All') : (proj?.short ?? project))
+                  : x === 'MONTH'
+                    ? month
+                    : x
+            ))
             return (
               <div key={id} style={{ borderBottom: idx === BUILTIN_ACTIONS.length - 1 ? 0 : '1px solid var(--line)' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: GRID, gap: 14, padding: '12px 16px', alignItems: 'center' }}>
-                  <span className="mono" style={{ fontSize: 10.5, padding: '3px 8px', borderRadius: 5, width: 'fit-content', background: isGet ? 'rgba(76,141,255,.12)' : 'rgba(124,124,240,.12)', color: isGet ? '#4C8DFF' : '#A5A5F5', border: `1px solid ${isGet ? 'rgba(76,141,255,.3)' : 'rgba(124,124,240,.3)'}` }}>{method}</span>
                   <button type="button" onClick={() => setOpen(open === id ? null : id)} aria-expanded={open === id} style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, textAlign: 'left' }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className="mono" style={{ fontWeight: 600, fontSize: 12.5 }}>{id}</span>
+                      <span style={{ fontWeight: 600, fontSize: 13 }}>{title}</span>
                       {isExt && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'rgba(229,160,75,.12)', color: '#E5A04B', border: '1px solid rgba(229,160,75,.3)' }}>{L('red externa', 'external network')}</span>}
                     </span>
                     <span className="trunc" style={{ fontSize: 12, color: 'var(--muted)', maxWidth: '100%' }}>{en ? descEn : descEs}</span>
@@ -226,11 +248,11 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
                   </span>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: r ? (r.ok ? '#2FB67C' : '#F05252') : 'var(--line)' }} />
-                    <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{r ? `${r.ok ? '200' : 'error'} · ${ago(r.at, Date.now(), lang)}` : L('sin ejecutar', 'not run')}</span>
+                    <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{r ? `${r.ok ? 'OK' : 'error'} · ${ago(r.at, Date.now(), lang)}` : L('sin ejecutar', 'not run')}</span>
                   </span>
-                  <button type="button" className="btnp" onClick={() => runBuiltin(a)} disabled={!!running || !!customRunning} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, background: isRunning ? 'var(--elev)' : 'var(--acc)', color: isRunning ? 'var(--muted)' : 'var(--accfg)', border: '1px solid var(--line)', fontWeight: 500, fontSize: 12 }}>
-                    {isRunning ? <Spinner /> : <PlayIcon />}{isRunning ? L('Ejecutando', 'Running') : L('Ejecutar', 'Run')}
-                  </button>
+                  <Btn primary type="button" onClick={() => runBuiltin(a)} disabled={!!running || !!customRunning} loading={isRunning} style={{ padding: '6px 10px', fontSize: 12 }}>
+                    <PlayIcon />{L('Ejecutar', 'Run')}
+                  </Btn>
                 </div>
                 {open === id && (
                   <div className="fade" style={{ padding: '0 16px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -242,7 +264,7 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
                     )}
                     <ResultConsole
                       prefix={method}
-                      cmd={endpoint}
+                      cmd={title}
                       running={isRunning}
                       result={r}
                       onClose={() => setOpen(null)}
@@ -264,13 +286,17 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
             <div style={{ fontWeight: 600, fontSize: 14 }}>{L('Acciones propias y del repositorio', 'Custom & repository actions')} <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{allCustom.length}</span></div>
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>{L('Comandos reutilizables sin shell, lanzables desde aquí o con orch action run <id>.', 'Reusable shell-free commands, runnable from here or via orch action run <id>.')}</div>
           </div>
-          <div style={{ display: 'flex', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }} role="tablist">
-            {[['all', L('Todas', 'All'), allCustom.length], ['local', L('Propias', 'Local'), localActions.length], ['repo', L('Del repo', 'From repo'), repoActions.length]].map(([k, l, n]) => (
-              <button key={k} type="button" role="tab" aria-selected={sourceTab === k} className={`seg ${sourceTab === k ? 'on' : ''}`} onClick={() => setSourceTab(k)} style={{ padding: '4px 9px', borderRadius: 6, color: 'var(--muted)', fontSize: 12 }}>
-                {l} <span className="mono" style={{ fontSize: 10.5, opacity: 0.7 }}>{n}</span>
-              </button>
-            ))}
-          </div>
+          <GlassTabs
+            value={sourceTab}
+            onChange={setSourceTab}
+            label={L('Origen de las acciones', 'Action source')}
+            btnStyle={{ padding: '4px 9px', fontSize: 12 }}
+            options={[
+              { id: 'all', label: L('Todas', 'All'), count: allCustom.length },
+              { id: 'local', label: L('Propias', 'Local'), count: localActions.length },
+              { id: 'repo', label: L('Del repo', 'From repo'), count: repoActions.length },
+            ]}
+          />
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <button type="button" className="hv" onClick={() => setPresetsOpen(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
               <Icon name="spark" size={12} stroke={2} />{L('Añadir desde plantilla', 'Add from template')}
@@ -286,8 +312,8 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
 
         {warnings.length > 0 && (
           <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--line)' }}>
-            <InfoNote compact tone="warn" title={L('Avisos al leer .spec2ship/actions.json', 'Warnings reading .spec2ship/actions.json')}
-              items={warnings.map((w) => ({ label: `${w.project_id} · ${w.file}`, text: w.message }))} />
+            <InfoNote compact tone="warn" title={L('Avisos al leer las acciones del proyecto', 'Warnings reading project actions')}
+              items={warnings.map((w) => ({ label: w.project_id, text: w.message }))} />
           </div>
         )}
 
@@ -299,12 +325,12 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
             </span>
             <span style={{ fontWeight: 600, fontSize: 13.5 }}>
               {sourceTab === 'repo'
-                ? L('Ningún repositorio declara .spec2ship/actions.json', 'No repository declares .spec2ship/actions.json')
+                ? L('Ningún repositorio declara acciones compartidas', 'No repository declares shared actions')
                 : L('Aún no tienes acciones configuradas', 'No custom actions configured yet')}
             </span>
             <span style={{ color: 'var(--muted)', fontSize: 12.5, maxWidth: 460, lineHeight: 1.5 }}>
               {sourceTab === 'repo'
-                ? L('Puedes crear una acción propia y pulsar «Compartir» para guardarla en .spec2ship/actions.json y versionarla con tu equipo.', 'Create a local action and click “Share” to write it to .spec2ship/actions.json for your team.')
+                ? L('Puedes crear una acción propia y pulsar «Compartir» para guardarla en el repositorio y versionarla con tu equipo.', 'Create a local action and click “Share” to save it in the repository for your team.')
                 : L('Añade plantillas listas para tu stack (tests, linters, builds) o crea comandos reutilizables con parámetros.', 'Add ready-made presets for your stack (tests, linters, builds) or create parameterized commands.')}
             </span>
             <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -341,7 +367,7 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', flexWrap: 'wrap' }}>
                 <button type="button" onClick={() => setCustomOpen(customOpen === act.id ? null : act.id)} style={{ flex: '1 1 200px', minWidth: 180, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span className="mono" style={{ fontWeight: 600, fontSize: 12.5 }}>{act.name}</span>
+                    <span style={{ fontWeight: 600, fontSize: 13 }}>{humanActionName(act.name)}</span>
                     <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: isRepo ? 'rgba(47,182,124,.14)' : 'var(--elev)', color: isRepo ? '#2FB67C' : 'var(--muted)' }}>
                       {isRepo ? 'repo' : L('propia', 'local')}
                     </span>
@@ -363,10 +389,9 @@ export default function Actions({ projects, project: globalProject, go, setCrumb
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
                   {act.available ? (
-                    <button type="button" className="btnp" disabled={!!running || !!customRunning} onClick={() => triggerCustom(act)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 7, background: isRunning ? 'var(--elev)' : 'var(--acc)', color: isRunning ? 'var(--muted)' : 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
-                      {isRunning ? <Spinner /> : <PlayIcon />}{isRunning ? L('Ejecutando', 'Running') : L('Ejecutar', 'Run')}
-                    </button>
+                    <Btn primary type="button" disabled={!!running || !!customRunning} loading={isRunning} onClick={() => triggerCustom(act)} style={{ padding: '6px 11px', fontSize: 12 }}>
+                      <PlayIcon />{L('Ejecutar', 'Run')}
+                    </Btn>
                   ) : (
                     <span className="mono" style={{ fontSize: 11, padding: '5px 9px', borderRadius: 6, background: 'var(--elev)', color: 'var(--muted)' }}>{L('No disponible en este equipo', 'Not available on this machine')}</span>
                   )}

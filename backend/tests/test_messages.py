@@ -4,8 +4,11 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 import time
+import urllib.parse
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -27,6 +30,47 @@ def test_agent_header_marks_presence(client):
     client.get("/api/projects", headers={"X-Orchestrator-Agent": "OpenCode"})
     a = next(x for x in client.get("/api/agents").json()["agents"] if x["name"] == "OpenCode")
     assert a["presence"] == "online"
+
+
+def test_edit_own_message_and_delete_any_message(client):
+    """Desde los chats se editan mensajes propios y se elimina cualquier mensaje."""
+    task = client.post("/api/tasks", json={"project_id": "alpha", "title": "Editar conversación"}).json()
+    mine = client.post("/api/messages", json={
+        "body": "Texto original", "recipient": "OpenCode", "task_id": task["id"],
+    }).json()
+    answer = client.post("/api/messages", json={
+        "body": "Respuesta del agente", "sender": "OpenCode", "recipient": "Usuario",
+        "task_id": task["id"], "reply_to": mine["id"], "kind": "answer",
+    }).json()
+
+    edited = client.patch(f"/api/messages/{mine['id']}", json={"body": "  Texto corregido  "})
+    assert edited.status_code == 200
+    assert edited.json()["body"] == "Texto corregido"
+    for key in ("sender", "recipient", "task_id", "project_id", "kind", "created_at"):
+        assert edited.json()[key] == mine[key]
+
+    # La restricción de edición se aplica en el backend, no solo ocultando botones.
+    assert client.patch(f"/api/messages/{answer['id']}", json={"body": "Manipulado"}).status_code == 403
+    assert client.patch(f"/api/messages/{mine['id']}", json={"body": "   "}).status_code == 400
+    assert client.patch("/api/messages/999999999", json={"body": "Nada"}).status_code == 404
+
+    # Se puede borrar tanto una respuesta del agente como un mensaje propio.
+    assert client.delete(f"/api/messages/{answer['id']}").json() == {"deleted": answer["id"]}
+    assert client.delete(f"/api/messages/{mine['id']}").status_code == 200
+    remaining = client.get(f"/api/tasks/{task['id']}").json()["messages"]
+    assert not {mine["id"], answer["id"]} & {m["id"] for m in remaining}
+    conversation = client.get("/api/messages", params={"agent": "OpenCode"}).json()
+    assert not {mine["id"], answer["id"]} & {m["id"] for m in conversation}
+    assert client.delete(f"/api/messages/{mine['id']}").status_code == 404
+
+
+def test_message_edit_errors_are_translated(client):
+    message = client.post("/api/messages", json={
+        "body": "Respuesta", "sender": "OpenCode", "recipient": "Usuario",
+    }).json()
+    r = client.patch(f"/api/messages/{message['id']}", json={"body": "Cambiado"},
+                     headers={"X-Orchestrator-Lang": "en"})
+    assert r.status_code == 403 and r.json()["detail"] == "You can only edit your own messages"
 
 
 def _free_port() -> int:
@@ -124,6 +168,69 @@ def test_hook_antigravity_and_opencode_plain(client, live_server, root):
     assert again_oc.returncode == 0 and again_oc.stdout.strip() == ""
     read_oc = client.get("/api/inbox", params={"agent": "OpenCode", "unread": "false"}).json()
     assert next(x for x in read_oc if x["id"] == m_oc["id"])["read_by"] == "OpenCode"
+
+
+def test_copilot_user_prompt_hook_delivers_and_marks_web_chat_messages(root):
+    pending = [{
+        "id": 821,
+        "kind": "comment",
+        "body": "MENSAJE WEB PARA COPILOT",
+        "project_id": "alpha",
+        "task_id": None,
+    }]
+    read_events = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def _json(self, data):
+            payload = json.dumps(data).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def do_GET(self):
+            path = urllib.parse.urlsplit(self.path).path
+            if path == "/api/projects":
+                self._json([{"id": "alpha", "path": str(root / "repos" / "alpha")}])
+            elif path == "/api/inbox":
+                self._json(pending)
+            else:
+                self._json([])
+
+        def do_POST(self):
+            size = int(self.headers.get("Content-Length", "0"))
+            read_events.append(json.loads(self.rfile.read(size)))
+            pending.clear()
+            self._json({"marked": 1})
+
+        def log_message(self, _format, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    event = json.dumps({
+        "sessionId": "copilot-test",
+        "timestamp": "2026-12-04T00:00:00Z",
+        "cwd": str(root / "repos" / "alpha"),
+        "prompt": "continúa",
+    })
+    try:
+        out = _orch(url, "inbox", "--hook=copilot", stdin=event, agent="GitHub Copilot")
+        assert out.returncode == 0, out.stderr
+        data = json.loads(out.stdout)
+        assert "MENSAJE WEB PARA COPILOT" in data["additionalContext"]
+        assert read_events == [{"reader": "GitHub Copilot", "ids": [821]}]
+
+        again = _orch(url, "inbox", "--hook=copilot", stdin=event, agent="GitHub Copilot")
+        assert again.returncode == 0
+        assert json.loads(again.stdout) == {}
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
 
 
 def test_hook_from_parent_folder_of_projects(client, live_server, root, tmp_path):

@@ -3,9 +3,6 @@
 Los tokens y credenciales se guardan con services.secrets (llavero del sistema) y nunca se devuelven.
 """
 import json
-import os
-import platform
-import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -19,46 +16,31 @@ from .. import settings
 from ..events import publish
 from ..db import get_conn
 from ..services import git_connections as gc
+from ..services import providers as pv
 from ..services import secrets
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 
 CATALOG = {
     "gitlab": {"name": "GitLab", "desc": "Ramas, merge requests y pipelines", "url_key": "gitlab_url",
-               "secrets": {"token": "gitlab_token"}, "url_example": "https://gitlab.com"},
+               "secrets": {"token": "gitlab_token"}, "url_example": "https://gitlab.com",
+               "capabilities": ["git", "issues", "publish"]},
     "github": {"name": "GitHub", "desc": "Ramas, pull requests y GitHub Actions", "url_key": "github_url",
-               "secrets": {"token": "github_token"}, "url_example": "https://api.github.com"},
+               "secrets": {"token": "github_token"}, "url_example": "https://api.github.com",
+               "capabilities": ["git", "issues", "publish"]},
     "basecamp": {"name": "Basecamp", "desc": "Publicación del reporte mensual como to-dos",
                  "secrets": {"client_id": "basecamp_client_id", "client_secret": "basecamp_client_secret",
-                             "refresh_token": "basecamp_refresh_token"}},
-    "jira": {"name": "Jira", "desc": "Incidencias y sprints", "soon": True},
+                             "refresh_token": "basecamp_refresh_token"},
+                 "capabilities": ["publish"]},
+    **pv.PROVIDER_SPECS,
 }
-LEGACY_BC = {"client_id": "BC_CLIENT_ID", "client_secret": "BC_CLIENT_SECRET", "refresh_token": "BC_REFRESH_TOKEN"}
 _last_test: dict[str, dict] = {}
 UA = "Spec2Ship AI Assistant (local)"
 
 
-def _legacy_keychain(key: str) -> str:
-    """Credenciales de Basecamp guardadas antes a mano en el llavero de macOS (cuenta «basecamp»)."""
-    if platform.system() != "Darwin" or os.environ.get("ORCH_SECRETS") == "file":
-        return ""
-    try:
-        p = subprocess.run(["security", "find-generic-password", "-a", "basecamp", "-s", LEGACY_BC[key], "-w"],
-                           capture_output=True, text=True, timeout=5)
-        return p.stdout.strip() if p.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        return ""
-
-
 def basecamp_credentials() -> dict[str, str]:
-    """client_id, client_secret y refresh_token: del almacén del orquestador o, si no, del llavero antiguo."""
-    out = {k: secrets.get(v) for k, v in CATALOG["basecamp"]["secrets"].items()}
-    legacy_off = settings.load().get("basecamp", {}).get("legacy_disabled", False)
-    if not all(out.values()) and not legacy_off:
-        legacy = {k: _legacy_keychain(k) for k in LEGACY_BC}
-        if all(legacy.values()):
-            return {**legacy, "source": "legacy"}
-    return {**out, "source": "store"}
+    """client_id, client_secret y refresh_token del almacén seguro del orquestador."""
+    return {k: secrets.get(v) for k, v in CATALOG["basecamp"]["secrets"].items()}
 
 
 def _is_git(iid: str) -> bool:
@@ -73,7 +55,9 @@ def _configured(iid: str) -> bool:
         return False
     if iid == "basecamp":
         creds = basecamp_credentials()
-        return all(creds[k] for k in LEGACY_BC) and bool(settings.load().get("basecamp", {}).get("account_id"))
+        return all(creds.values()) and bool(settings.load().get("basecamp", {}).get("account_id"))
+    if iid in pv.PROVIDER_SPECS:
+        return pv.is_configured(iid)
     return all(secrets.get(v) for v in c["secrets"].values()) and bool(settings.load().get(c["url_key"]))
 
 
@@ -93,14 +77,25 @@ def _projects_by_connection() -> dict[str, list[dict]]:
     return out
 
 
+GIT_OPT_DEFAULTS = {
+    "default_branch": "",
+    "auto_link_commits": True,
+    "publish_issues": False,
+    "default_repo": "",
+}
+
+
 def _public_git(conn: dict, used: dict | None = None) -> dict:
     meta, cat = gc.PROVIDERS[conn["provider"]], CATALOG[conn["provider"]]
     configured, last = gc.configured(conn), _last_test.get(conn["id"])
     where = secrets.where(conn["token_key"])
+    opts = {**GIT_OPT_DEFAULTS, **((settings.load().get("git_options") or {}).get(conn["id"]) or {})}
     return {"id": conn["id"], "provider": conn["provider"], "name": conn["name"], "desc": cat["desc"],
             "primary": conn["primary"], "url": conn["url"], "host": conn["host"], "url_example": meta["url_example"],
             "status": "off" if not configured else ("error" if last and not last["ok"] else "ok"),
             "configured": configured, "fields": ["name", "url", "token"], "store": secrets.store(), "last_test": last,
+            "capabilities": list(cat.get("capabilities", ["git"])),
+            "options": opts,
             "keys": [{"field": "token", "key": conn["token_key"], "where": where,
                       "entry": f"{secrets.SERVICE} › {conn['token_key']}" if where == "keyring" else None}],
             "projects": (used or {}).get(conn["id"], [])}
@@ -113,22 +108,31 @@ def _public(iid: str, used: dict | None = None) -> dict:
     configured = _configured(iid)
     last = _last_test.get(iid)
     status = "soon" if c.get("soon") else ("off" if not configured else ("error" if last and not last["ok"] else "ok"))
-    out = {"id": iid, "name": c["name"], "desc": c["desc"], "status": status, "configured": configured,
-           "fields": [], "store": secrets.store(), "last_test": last}
+    out = {"id": iid, "provider": iid, "name": c["name"], "desc": c["desc"], "status": status, "configured": configured,
+           "fields": list(c.get("fields", [])), "capabilities": list(c.get("capabilities", [])),
+           "store": secrets.store(), "last_test": last}
     if c.get("url_key"):
         out["url"] = cfg.get(c["url_key"], "")
         out["url_example"] = c["url_example"]
         out["fields"] = ["url", "token"]
+    elif iid in pv.PROVIDER_SPECS:
+        pcfg = cfg.get(iid) or {}
+        if "url" in c.get("fields", []):
+            out["url"] = pcfg.get("url", "")
+            out["url_example"] = c.get("url_example", "")
+        if "email" in c.get("fields", []):
+            out["email"] = pcfg.get("email", "")
+        if "project_key" in c.get("fields", []):
+            out["project_key"] = pcfg.get("project_key", "")
+        if "team_id" in c.get("fields", []):
+            out["team_id"] = pcfg.get("team_id", "")
     # Qué claves hay guardadas y dónde (nunca el valor): entrada del llavero = servicio «ai-orchestrator», cuenta = clave.
-    legacy = iid == "basecamp" and basecamp_credentials()["source"] == "legacy"
-    out["keys"] = [{"field": f, "key": k, "where": secrets.where(k) or ("legacy" if legacy else None),
-                    "entry": f"{secrets.SERVICE} › {k}" if secrets.where(k) == "keyring" else
-                             (f"basecamp › {LEGACY_BC[f]}" if legacy and not secrets.where(k) else None)}
+    out["keys"] = [{"field": f, "key": k, "where": secrets.where(k),
+                    "entry": f"{secrets.SERVICE} › {k}" if secrets.where(k) == "keyring" else None}
                    for f, k in c.get("secrets", {}).items()]
     if iid == "basecamp":
         out["account_id"] = cfg.get("basecamp", {}).get("account_id")
         out["fields"] = ["account_id", "client_id", "client_secret", "refresh_token"]
-        out["legacy_keychain"] = basecamp_credentials()["source"] == "legacy"
     return out
 
 
@@ -149,10 +153,14 @@ class IntegrationIn(BaseModel):
     name: Optional[str] = Field(None, max_length=80)
     url: Optional[str] = Field(None, max_length=300)
     token: Optional[str] = Field(None, max_length=500)
+    email: Optional[str] = Field(None, max_length=200)
+    project_key: Optional[str] = Field(None, max_length=40)
+    team_id: Optional[str] = Field(None, max_length=80)
     account_id: Optional[int] = None
     client_id: Optional[str] = Field(None, max_length=300)
     client_secret: Optional[str] = Field(None, max_length=300)
     refresh_token: Optional[str] = Field(None, max_length=1000)
+    options: Optional[dict] = None
 
 
 def _get(iid: str) -> dict:
@@ -175,10 +183,29 @@ def save_integration(iid: str, body: IntegrationIn):
         conn = gc.update(iid, url=data.get("url"), name=data.get("name"))
         if "token" in data:
             secrets.put(conn["token_key"], data["token"])
+        if "options" in data and isinstance(data["options"], dict):
+            all_opts = dict(settings.load().get("git_options") or {})
+            clean_opts = {
+                **GIT_OPT_DEFAULTS,
+                **(all_opts.get(iid) or {}),
+                **{k: v for k, v in data["options"].items() if k in GIT_OPT_DEFAULTS},
+            }
+            all_opts[iid] = clean_opts
+            settings.update({"git_options": all_opts})
         _last_test.pop(iid, None)
         publish("integration.updated", {"id": iid})
         return _public(iid)
-    if "url" in data:
+    if iid in pv.PROVIDER_SPECS:
+        pcfg = dict(settings.load().get(iid) or {})
+        if "url" in data:
+            if not data["url"].startswith("https://"):
+                raise HTTPException(400, "La dirección debe empezar por https://")
+            pcfg["url"] = data["url"].rstrip("/")
+        for k in ("email", "project_key", "team_id"):
+            if k in data:
+                pcfg[k] = data[k].strip()
+        settings.update({iid: pcfg})
+    elif "url" in data:
         if not data["url"].startswith("https://"):
             raise HTTPException(400, "La dirección debe empezar por https://")
         settings.update({c["url_key"]: data["url"].rstrip("/")})
@@ -190,21 +217,6 @@ def save_integration(iid: str, body: IntegrationIn):
     _last_test.pop(iid, None)
     publish("integration.updated", {"id": iid})
     return _public(iid)
-
-
-def _delete_legacy_basecamp() -> list[str]:
-    """Borra las entradas antiguas del llavero (cuenta «basecamp»). Devuelve las que se borraron."""
-    if platform.system() != "Darwin" or os.environ.get("ORCH_SECRETS") == "file":
-        return []
-    removed = []
-    for svc in LEGACY_BC.values():
-        try:
-            if subprocess.run(["security", "delete-generic-password", "-a", "basecamp", "-s", svc],
-                              capture_output=True, timeout=5).returncode == 0:
-                removed.append(svc)
-        except (OSError, subprocess.SubprocessError):
-            pass
-    return removed
 
 
 class ConnectionIn(BaseModel):
@@ -240,18 +252,12 @@ def remove_integration(iid: str):
         _last_test.pop(iid, None)
         publish("integration.updated", {"id": iid, "removed": True})
         return {**({} if extra else _public(iid)), "id": iid, "removed": True, "deleted": extra,
-                "projects_released": released, "note": "Las claves se borraron de este equipo.", "legacy_removed": []}
+                "projects_released": released, "note": "Las claves se borraron de este equipo."}
     for key in c.get("secrets", {}).values():
         secrets.put(key, "")
-    legacy_removed = []
-    if iid == "basecamp":
-        # Quitar = Basecamp deja de estar configurado: también las credenciales antiguas (y, por si alguna
-        # no se pudiera borrar, se marcan como no utilizables hasta que se vuelva a configurar).
-        legacy_removed = _delete_legacy_basecamp()
-        settings.update({"basecamp": {**settings.load().get("basecamp", {}), "legacy_disabled": True}})
     _last_test.pop(iid, None)
     publish("integration.updated", {"id": iid, "removed": True})
-    return {**_public(iid), "note": "Las claves se borraron de este equipo.", "legacy_removed": legacy_removed}
+    return {**_public(iid), "note": "Las claves se borraron de este equipo."}
 
 
 def _http(url: str, headers: dict, data: bytes | None = None):
@@ -280,31 +286,14 @@ def _test(iid: str) -> tuple[bool, str]:
             me = _http(f"https://3.basecampapi.com/{cfg['basecamp']['account_id']}/my/profile.json",
                        {"Authorization": f"Bearer {tok}", "User-Agent": ua})
             return True, f"Conectado como {me.get('name')}"
+        if iid in pv.PROVIDER_SPECS:
+            return pv.test_provider(iid)
     except urllib.error.HTTPError as e:
         return False, {401: "La clave no es válida o caducó", 403: "La clave no tiene permiso suficiente",
                        404: "No se encontró la cuenta o la dirección"}.get(e.code, f"El servicio respondió {e.code}")
     except (urllib.error.URLError, TimeoutError, OSError, KeyError, ValueError):
         return False, f"No se pudo conectar con {conn['name'] if conn else CATALOG[iid]['name']}. Revisa la dirección o tu conexión."
     return False, "Integración desconocida"
-
-
-class AdoptIn(BaseModel):
-    remove_legacy: bool = False
-
-
-@router.post("/basecamp/adopt-legacy")
-def adopt_legacy(body: AdoptIn):
-    """Copia las credenciales antiguas de Basecamp (llavero, cuenta «basecamp») al almacén del orquestador."""
-    settings.update({"basecamp": {**settings.load().get("basecamp", {}), "legacy_disabled": False}})
-    legacy = {k: _legacy_keychain(k) for k in LEGACY_BC}
-    if not all(legacy.values()):
-        raise HTTPException(404, "No se encontraron las credenciales antiguas de Basecamp en el llavero")
-    stored = {f: secrets.put(CATALOG["basecamp"]["secrets"][f], v) for f, v in legacy.items()}
-    removed = []
-    if body.remove_legacy and all(w == "keyring" for w in stored.values()):
-        removed = _delete_legacy_basecamp()
-    publish("integration.updated", {"id": "basecamp", "adopted": True})
-    return {**_public("basecamp"), "adopted": list(stored), "stored_in": sorted(set(stored.values())), "legacy_removed": removed}
 
 
 @router.post("/{iid}/test")
@@ -316,3 +305,83 @@ def test_integration(iid: str):
     _last_test[iid] = {"ok": ok, "detail": detail, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     publish("integration.tested", {"id": iid, "ok": ok})
     return _public(iid)
+
+
+@router.get("/{iid}/items")
+def list_provider_items(iid: str, query: str = "", limit: int = 20):
+    """Obtiene incidencias/elementos desde un proveedor compatible (p. ej. Jira o Linear) para planificar tareas."""
+    _get(iid)
+    if not _configured(iid):
+        raise HTTPException(400, f"{CATALOG[iid]['name']} no está configurado")
+    try:
+        items = pv.fetch_items(iid, query=query, limit=limit)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise HTTPException(502, f"Error al consultar {CATALOG[iid]['name']}: {e}")
+    return {"provider": iid, "items": items}
+
+
+class ImportItemIn(BaseModel):
+    external_id: str = ""
+    title: str = Field(..., min_length=1, max_length=240)
+    description: str = ""
+    priority: str = "medium"
+    estimated_hours: Optional[float] = Field(None, ge=0.25, le=500)
+    labels: list[str] = Field(default_factory=list)
+
+
+class ImportBatchIn(BaseModel):
+    project_id: str
+    items: list[ImportItemIn] = Field(..., min_length=1, max_length=50)
+    agent: Optional[str] = None
+
+
+@router.post("/{iid}/import", status_code=201)
+def import_provider_items(iid: str, body: ImportBatchIn):
+    """Importa incidencias de un proveedor externo (Jira, Linear) como tareas planificadas en Spec2Ship."""
+    _get(iid)
+    from .tasks import insert_task
+    from ..schemas import TaskIn
+    created = []
+    with get_conn() as conn:
+        for it in body.items:
+            tags = list(dict.fromkeys([iid] + ([it.external_id] if it.external_id else []) + list(it.labels)))
+            prio = it.priority if it.priority in ("low", "medium", "high", "critical") else "medium"
+            desc = it.description
+            if it.external_id and it.external_id not in desc:
+                desc = f"[{iid.upper()} {it.external_id}]\n\n{desc}".strip()
+            task = insert_task(conn, TaskIn(
+                project_id=body.project_id,
+                title=it.title,
+                description=desc,
+                priority=prio,
+                agent=body.agent or "",
+                tags=tags,
+                estimated_hours=it.estimated_hours or 4.0,
+            ).model_dump())
+            created.append(task)
+    publish("integration.imported", {"id": iid, "project_id": body.project_id, "count": len(created)})
+    return {"provider": iid, "created": created}
+
+
+class PublishIn(BaseModel):
+    title: str = Field(..., min_length=1, max_length=240)
+    body: str = ""
+    target: str = ""
+
+
+@router.post("/{iid}/publish")
+def publish_to_provider(iid: str, body: PublishIn):
+    """Publica un resumen, artefacto o tarea en cualquier integración con capacidad de publicación."""
+    _get(iid)
+    if not _configured(iid):
+        raise HTTPException(400, f"{CATALOG[iid]['name']} no está configurado")
+    try:
+        res = pv.publish_item(iid, title=body.title, body=body.body, target=body.target)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise HTTPException(502, f"Error al publicar en {CATALOG[iid]['name']}: {e}")
+    publish("integration.published", {"id": iid, "title": body.title})
+    return res

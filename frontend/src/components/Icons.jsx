@@ -10,10 +10,12 @@ const P = {
   bolt: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
   search: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>,
   chevron: <path d="M7 10l5 5 5-5" />,
+  sidebar: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16M15 10l-2 2 2 2" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
   moon: <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />,
   kanban: <><rect x="3" y="4" width="5" height="16" rx="1" /><rect x="10" y="4" width="5" height="11" rx="1" /><rect x="17" y="4" width="4" height="7" rx="1" /></>,
   list: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
+  gantt: <><rect x="3" y="4.5" width="9" height="3.5" rx="1" /><rect x="7" y="10.25" width="11" height="3.5" rx="1" /><rect x="11" y="16" width="10" height="3.5" rx="1" /></>,
   folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   minus: <path d="M5 12h14" />,
@@ -27,6 +29,9 @@ const P = {
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 8v4M12 16h.01" /></>,
   monitor: <><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>,
   users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6" /></>,
+  robot: <><circle cx="12" cy="3.4" r="1.1" /><path d="M12 4.6V7" /><rect x="4" y="7" width="16" height="13" rx="3" /><path d="M2 12v3M22 12v3M9.5 16.4h5" /><circle cx="9.2" cy="12.5" r="1.15" fill="currentColor" stroke="none" /><circle cx="14.8" cy="12.5" r="1.15" fill="currentColor" stroke="none" /></>,
+  calendar: <><rect x="3" y="4.5" width="18" height="16.5" rx="2.5" /><path d="M8 2.5v4M16 2.5v4M3 9.5h18" /></>,
+  code: <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5.5l-3 13" />,
   dash: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
   archive: <><path d="M21 8v13H3V8" /><path d="M1 3h22v5H1zM10 12h4" /></>,
   fileText: <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M9 13h6M9 17h6M9 9h1" /></>,
@@ -52,6 +57,24 @@ export function PlayIcon({ size = 11 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
 }
 
-export function Spinner() {
-  return <span className="spin" style={{ width: 11, height: 11, borderRadius: '50%', border: '2px solid currentColor', borderTopColor: 'transparent', display: 'inline-block' }} />
+const SPIN_TONES = { current: 'currentColor', acc: 'var(--acc)', muted: 'var(--muted)', ok: 'var(--ok)', bad: 'var(--bad)', warn: 'var(--warn)' }
+
+export function Spinner({ size = 12, tone = 'current', style }) {
+  const color = SPIN_TONES[tone] ?? tone
+  return (
+    <span
+      className="spin"
+      aria-hidden="true"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: '50%',
+        border: `${size >= 16 ? 2.2 : 2}px solid ${color}`,
+        borderTopColor: 'transparent',
+        display: 'inline-block',
+        flex: 'none',
+        ...style,
+      }}
+    />
+  )
 }

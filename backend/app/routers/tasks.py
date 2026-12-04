@@ -1,7 +1,7 @@
 import json
 import re
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
@@ -30,19 +30,19 @@ def add_log(conn, *, project_id, task_id, message, kind="log", level="info", age
         " VALUES(?,?,?,?,?,?,?,?,?)",
         (project_id, task_id, kind, level, agent, message, json.dumps(data or {}, ensure_ascii=False),
          source, created_at or now()))
-    return row(conn.execute("SELECT * FROM task_logs WHERE id=?", (cur.lastrowid,)).fetchone())
+    return row(conn.execute("SELECT * FROM task_logs WHERE id=?", (cur.lastrowid,)).fetchone()) or {}
 
 
 def insert_task(conn, body: dict) -> dict:
     ts = now()
     cur = conn.execute(
         "INSERT INTO tasks(project_id,parent_id,code,title,description,status,priority,agent,plan,tags,files,"
-        "sprint,position,created_at,updated_at,completed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "sprint,estimated_hours,position,created_at,updated_at,completed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (body["project_id"], body.get("parent_id"), body.get("code") or None, body["title"],
          body.get("description", ""), body.get("status", "pending"), body.get("priority", "medium"),
          body.get("agent", ""), body.get("plan", ""), json.dumps(body.get("tags", []), ensure_ascii=False),
          json.dumps(body.get("files", []), ensure_ascii=False), (body.get("sprint") or "").strip(),
-         body.get("position", 0), ts, ts, ts if body.get("status") == "done" else None))
+         body.get("estimated_hours"), body.get("position", 0), ts, ts, ts if body.get("status") == "done" else None))
     return get_task_or_404(conn, cur.lastrowid)
 
 
@@ -159,7 +159,7 @@ def next_code(project_id: str):
         codes = [r[0] for r in conn.execute(
             "SELECT code FROM tasks WHERE project_id=? AND parent_id IS NULL AND deleted_at IS NULL AND code IS NOT NULL AND code!='' "
             "ORDER BY created_at DESC, id DESC", (project_id,))]
-    parsed = [m.groups() for c in codes if (m := re.fullmatch(r"([A-Za-z]+-)(\d+)", c))]
+    parsed = [m.groups() for c in codes if (m := re.fullmatch(r"([A-Za-z0-9]+-)(\d+)", c))]
     if not parsed:
         prefix = re.sub(r"[^A-Z]", "", project_id.upper())[:3] or "T"
         return {"code": f"{prefix}-001", "prefix": f"{prefix}-"}
@@ -232,25 +232,73 @@ def remove_task_dep(task_id: int, depends_on_id: int):
     return out
 
 
-def _patch(conn, task_id: int, changes: dict, note: Optional[str] = None, agent: str = "") -> dict:
+def _patch(conn, task_id: int, changes: dict, note: Optional[str] = None, agent: str = "", commits: Optional[list[str]] = None) -> dict:
     before = get_task_or_404(conn, task_id)
-    if not changes:
+    raw_files = list(changes["files"]) if "files" in changes and isinstance(changes["files"], list) else None
+    if not changes and not commits and not note:
         return before
-    for k in ("tags", "files"):
-        if k in changes:
-            changes[k] = json.dumps(changes[k], ensure_ascii=False)
-    if "status" in changes:
-        changes["completed_at"] = now() if changes["status"] == "done" else None
-    sets = ", ".join(f"{k}=?" for k in changes)
-    conn.execute(f"UPDATE tasks SET {sets}, updated_at=? WHERE id=?", (*changes.values(), now(), task_id))
+    if changes:
+        for k in ("tags", "files"):
+            if k in changes:
+                changes[k] = json.dumps(changes[k], ensure_ascii=False)
+        if "status" in changes:
+            changes["completed_at"] = now() if changes["status"] == "done" else None
+        sets = ", ".join(f"{k}=?" for k in changes)
+        conn.execute(f"UPDATE tasks SET {sets}, updated_at=? WHERE id=?", (*changes.values(), now(), task_id))
     after = get_task_or_404(conn, task_id)
     if "status" in changes and before["status"] != after["status"]:
+        log_data: dict[str, Any] = {"from": before["status"], "to": after["status"]}
+        if raw_files:
+            log_data["files"] = raw_files
+        if commits:
+            log_data["commits"] = commits
         add_log(conn, project_id=after["project_id"], task_id=task_id, kind="status",
                 level="success" if after["status"] == "done" else "info", agent=agent or after["agent"],
                 message=f"Estado: {before['status']} → {after['status']}" + (f" — {note}" if note else ""),
-                data={"from": before["status"], "to": after["status"]})
-    elif note:
-        add_log(conn, project_id=after["project_id"], task_id=task_id, kind="note", agent=agent, message=note)
+                data=log_data)
+        from ..services import notifications as _notif
+        who = agent or after["agent"] or "Agente"
+        ref = after["code"] or f"#{task_id}"
+        status_names = {
+            "pending": "Pendiente",
+            "planning": "Planificación",
+            "in_progress": "Implementación",
+            "testing": "Pruebas / QA",
+            "done": "Completada",
+        }
+        if after["status"] == "done":
+            _notif.create(
+                f"{who} completó {ref}",
+                after["title"],
+                kind="task_done",
+                agent=who,
+                project_id=after["project_id"],
+                task_id=task_id,
+                link=f"tasks:{task_id}",
+                level="success",
+                conn=conn,
+            )
+        else:
+            st_lbl = status_names.get(after["status"], after["status"])
+            _notif.create(
+                f"{ref} → {st_lbl}",
+                f"{after['title']} ({who})",
+                kind="task_status",
+                agent=who,
+                project_id=after["project_id"],
+                task_id=task_id,
+                link=f"tasks:{task_id}",
+                level="info",
+                conn=conn,
+            )
+    elif note or commits or raw_files:
+        extra_data: dict[str, Any] = {}
+        if raw_files:
+            extra_data["files"] = raw_files
+        if commits:
+            extra_data["commits"] = commits
+        add_log(conn, project_id=after["project_id"], task_id=task_id, kind="note", agent=agent,
+                message=note or "Archivos y commits vinculados", data=extra_data)
     if after["parent_id"] and "status" in changes:
         _rollup_parent(conn, after["parent_id"])
     return after
@@ -299,9 +347,10 @@ def update_task(task_id: int, body: TaskPatch):
     from .actions import notify_if_closed
     changes = body.model_dump(exclude_none=True)
     note = changes.pop("note", None)
+    commits = changes.pop("commits", None)
     with get_conn() as conn:
         before = get_task_or_404(conn, task_id)
-        t = _patch(conn, task_id, changes, note=note, agent=body.agent or "")
+        t = _patch(conn, task_id, changes, note=note, agent=body.agent or "", commits=commits)
     publish("task.updated", t)
     if before["status"] != "done" and t["status"] == "done" and not t["parent_id"]:
         notify_if_closed("done", "Tarea completada", f"{t['code'] or '#' + str(t['id'])} · {t['title']}")
@@ -340,12 +389,19 @@ def set_plan(task_id: int, body: PlanIn):
     from .actions import notify_if_closed
     with get_conn() as conn:
         t = get_task_or_404(conn, task_id)
-        changes = {"plan": body.plan, "review_state": "pending_review" if needs_review(t) else ""}
+        changes: dict[str, Any] = {"plan": body.plan, "review_state": "pending_review" if needs_review(t) else ""}
+        if body.estimated_hours is not None:
+            changes["estimated_hours"] = body.estimated_hours
+        elif t.get("estimated_hours") is None:
+            m = re.search(r"(?:estimad[oa]|duraci[oó]n|tiempo|effort|estimate)[^0-9]{0,20}(\d+(?:[.,]\d+)?)\s*h\b", body.plan, re.I)
+            if m:
+                changes["estimated_hours"] = float(m.group(1).replace(",", "."))
         if body.set_status and t["status"] == "pending":
             changes["status"] = "planning"
         t = _patch(conn, task_id, changes, agent=body.agent)
         add_log(conn, project_id=t["project_id"], task_id=task_id, kind="plan", agent=body.agent,
-                message="Plan de implementación actualizado", data={"plan": body.plan})
+                message="Plan de implementación actualizado" + (f" ({t['estimated_hours']:g} h)" if t.get("estimated_hours") else ""),
+                data={"plan": body.plan, "estimated_hours": t.get("estimated_hours")})
         _plan_artifact(conn, t, body.agent)
     publish("task.updated", t)
     if t.get("review_state") == "pending_review":
@@ -355,7 +411,7 @@ def set_plan(task_id: int, body: PlanIn):
 
 
 # ---------- artefactos automáticos (diseño: «aparecen en cuanto una tarea cierra una fase») ----------
-STATUS_ES = {"pending": "Pendiente", "planning": "Planificación", "in_progress": "Implementación", "testing": "Testing / QA", "done": "Completada"}
+STATUS_ES = {"pending": "Pendiente", "planning": "Planificación", "in_progress": "Implementación", "testing": "Pruebas / QA", "done": "Completada"}
 
 
 def _art_name(prefix: str, t: dict) -> str:
@@ -366,9 +422,10 @@ def _art_name(prefix: str, t: dict) -> str:
 def _plan_artifact(conn, t: dict, agent: str) -> None:
     from .artifacts import upsert
     subs = rows(conn.execute("SELECT title, status, agent FROM tasks WHERE parent_id=? AND deleted_at IS NULL ORDER BY position, id", (t["id"],)))
+    est = f"  \n**Tiempo estimado:** {t['estimated_hours']:g} h" if t.get("estimated_hours") else ""
     body = [f"# Plan técnico · {t['title']}", "",
             f"**Tarea:** {t['code'] or '#' + str(t['id'])}  ", f"**Fase actual:** {STATUS_ES[t['status']]}  ",
-            f"**Generado por:** {agent or t['agent'] or 'agente'}", ""]
+            f"**Generado por:** {agent or t['agent'] or 'agente'}{est}", ""]
     if t["description"]:
         body += ["## Objetivo", "", t["description"], ""]
     body += ["## Plan", "", t["plan"].strip(), ""]
@@ -458,36 +515,88 @@ def list_logs(task_id: int, limit: int = 200):
 
 @router.get("/tasks/{task_id}/commits")
 def list_task_commits(task_id: int, limit: int = Query(50, le=200)):
-    """Commits del repositorio del proyecto cuyo mensaje menciona el código de la tarea."""
+    """Commits del repositorio del proyecto vinculados a la tarea (por código, #id o hashes registrados)."""
     with get_conn() as conn:
         t = get_task_or_404(conn, task_id)
         p = get_project_or_404(conn, t["project_id"])
+        logs = rows(conn.execute("SELECT data FROM task_logs WHERE task_id=?", (task_id,)))
     code = (t.get("code") or "").strip()
     is_git = (Path(p["path"]) / ".git").exists()
-    if not code or not is_git:
-        return {"task_id": task_id, "code": code or None, "is_git": is_git, "commits": []}
-    ere_code = re.sub(r"([\\.^$*+?()[\]{}|])", r"\\\1", code)
-    ere_grep = f"(^|[^A-Za-z0-9]){ere_code}([^A-Za-z0-9]|$)"
+    if not is_git:
+        return {"task_id": task_id, "code": code or None, "is_git": False, "commits": [], "files": []}
+
+    # 1. Buscar en git commits cuyo mensaje mencione el código (ej. S2S-025) o #<id> (ej. #779)
+    patterns: list[tuple[str, re.Pattern[str]]] = []
+    if code:
+        ere_code = re.sub(r"([\\.^$*+?()[\]{}|])", r"\\\1", code)
+        patterns.append((f"(^|[^A-Za-z0-9]){ere_code}([^A-Za-z0-9]|$)",
+                         re.compile(rf"(?<![A-Za-z0-9]){re.escape(code)}(?![A-Za-z0-9])", re.IGNORECASE)))
+    id_tok = f"#{task_id}"
+    patterns.append((rf"(^|[^A-Za-z0-9])#{task_id}([^0-9]|$)",
+                     re.compile(rf"(?<![A-Za-z0-9]){re.escape(id_tok)}(?![0-9])")))
+
+    ere_grep = "|".join(f"({ere})" for ere, _ in patterns)
     raw = _git(
         p["path"], "log", "--all", "-n", str(limit), "-i", "-E", f"--grep={ere_grep}",
         f"--pretty=format:%H{SEP}%h{SEP}%s{SEP}%an{SEP}%aI{SEP}%D{SEP}%b\x1e",
     )
-    pattern = re.compile(rf"(?<![A-Za-z0-9]){re.escape(code)}(?![A-Za-z0-9])", re.IGNORECASE)
-    commits = []
+    commits: list[dict[str, Any]] = []
+    seen_hashes: set[str] = set()
     for rec in raw.split("\x1e"):
         rec = rec.strip("\r\n")
         if not rec:
             continue
         h, short, subject, author, date, refs, body = (rec.split(SEP, 6) + [""] * 7)[:7]
-        if not pattern.search(f"{subject}\n{body}"):
+        full_msg = f"{subject}\n{body}"
+        if not any(rx.search(full_msg) for _, rx in patterns):
             continue
+        seen_hashes.add(h)
         commits.append({
             "hash": h, "short": short, "subject": subject, "author": author, "date": date,
             "refs": [r.strip() for r in refs.split(",") if r.strip()],
         })
         if len(commits) >= limit:
             break
-    return {"task_id": task_id, "code": code, "is_git": True, "commits": commits}
+
+    # 2. Sumar hashes de commits explícitamente registrados en los logs de la tarea
+    extra_refs: list[str] = []
+    for lg in logs:
+        c_list = (lg.get("data") or {}).get("commits")
+        if isinstance(c_list, list):
+            for h in c_list:
+                hs = str(h).strip()
+                if hs and re.fullmatch(r"[0-9a-fA-F]{6,40}", hs):
+                    extra_refs.append(hs)
+    for ref_hash in extra_refs:
+        if len(commits) >= limit:
+            break
+        rec = _git(p["path"], "show", "-s", f"--pretty=format:%H{SEP}%h{SEP}%s{SEP}%an{SEP}%aI{SEP}%D", ref_hash).strip()
+        if not rec or SEP not in rec:
+            continue
+        h, short, subject, author, date, refs = (rec.split(SEP, 5) + [""] * 6)[:6]
+        if h in seen_hashes:
+            continue
+        seen_hashes.add(h)
+        commits.append({
+            "hash": h, "short": short, "subject": subject, "author": author, "date": date,
+            "refs": [r.strip() for r in refs.split(",") if r.strip()],
+        })
+
+    commits.sort(key=lambda c: c.get("date") or "", reverse=True)
+
+    # 3. Extraer lista deduplicada de archivos modificados por estos commits
+    commit_files: list[str] = []
+    if commits:
+        hashes = [c["hash"] for c in commits[:limit]]
+        raw_files = _git(p["path"], "show", "--no-commit-id", "--name-only", "--pretty=format:", *hashes)
+        seen_f: set[str] = set()
+        for ln in raw_files.splitlines():
+            f = ln.strip()
+            if f and f not in seen_f:
+                seen_f.add(f)
+                commit_files.append(f)
+
+    return {"task_id": task_id, "code": code or None, "is_git": True, "commits": commits, "files": commit_files}
 
 
 @router.post("/tasks/{task_id}/logs", status_code=201)
@@ -511,6 +620,7 @@ def create_test_run(task_id: int, body: TestRunIn):
             (task_id, body.suite, body.command, body.status, body.passed, body.failed, body.skipped,
              body.duration_ms, body.output[-20000:], body.agent, now()))
         run = row(conn.execute("SELECT * FROM test_runs WHERE id=?", (cur.lastrowid,)).fetchone())
+        assert run is not None
         add_log(conn, project_id=t["project_id"], task_id=task_id, kind="test", agent=body.agent,
                 level="success" if body.status == "passed" else ("warn" if body.status == "skipped" else "error"),
                 message=f"Tests {body.suite or ''} {body.status}: {body.passed}✓ {body.failed}✗ {body.skipped}⊘".strip(),

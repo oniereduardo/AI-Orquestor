@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, qs } from '../lib/api'
 import { useData, useLive, useToast } from '../lib/live'
-import { COLUMNS, STATUS, ago, home, tint } from '../lib/util'
+import { COLUMNS, STATUS, ago, tint } from '../lib/util'
 import { statusLabel, useT } from '../lib/i18n'
 import Icon from '../components/Icons'
-import { ErrorLine } from '../components/Shared'
+import { CountUp, ErrorLine, ProjectIcon, StackBadges } from '../components/Shared'
 import InfoNote from '../components/InfoNote'
 
 const pct = (n, d) => (d ? Math.round((n / d) * 100) : 0)
@@ -85,7 +85,8 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
     },
     {
       label: L('Casos de uso implementados', 'Implemented use cases'),
-      value: `${k.uc_done}/${k.uc_total}`,
+      value: k.uc_done,
+      total: k.uc_total,
       color: '#7C7CF0',
       segs: [{ w: pct(k.uc_done, k.uc_total), c: '#2FB67C' }],
       sub: `${pct(k.uc_done, k.uc_total)}% · ${k.oldest_open
@@ -115,10 +116,12 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
         {!data && Array.from({ length: 4 }).map((_, i) => <div key={i} className="skel" style={{ height: 112 }} />)}
         {kpis.map((x) => (
-          <button key={x.label} className="card hv" onClick={x.go} style={{ textAlign: 'left', ...card, borderRadius: 10, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <button key={x.label} className="card dash-card hv" onClick={x.go} style={{ textAlign: 'left', ...card, borderRadius: 12, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)' }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: x.color }} />{x.label}</span>
-            <span style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-.02em', lineHeight: 1.1, color: x.valueColor ?? 'var(--fg)' }}>{x.value}</span>
-            <span style={{ display: 'flex', height: 5, borderRadius: 3, overflow: 'hidden', background: 'var(--elev)', marginTop: 2 }}>{x.segs.map((sg, i) => <span key={i} style={{ width: `${sg.w}%`, background: sg.c }} />)}</span>
+            <span className="tnum" style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-.02em', lineHeight: 1.1, color: x.valueColor ?? 'var(--fg)' }}>
+              <CountUp value={x.value} animateOnMount />{x.total != null ? <>/<CountUp value={x.total} animateOnMount /></> : null}
+            </span>
+            <span className="pbar-track" style={{ display: 'flex', height: 5, marginTop: 2 }}>{x.segs.map((sg, i) => <span key={i} className="pbar-seg" style={{ width: `${sg.w}%`, background: sg.c, animationDelay: `${i * 35}ms` }} />)}</span>
             <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }} title={x.sub}>{x.sub}</span>
           </button>
         ))}
@@ -130,7 +133,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: 12 }}>
         {!data && Array.from({ length: 3 }).map((_, i) => <div key={i} className="skel" style={{ height: 300 }} />)}
-        {(data?.projects ?? []).map((p) => {
+        {(data?.projects ?? []).map((p, idx) => {
           const meta = byId[p.id] ?? { color: '#8B93A1', short: p.name }
           const flags = []
           if (p.failing) flags.push({ t: L(`${p.failing} test fallido${p.failing === 1 ? '' : 's'}`, `${p.failing} failed test${p.failing === 1 ? '' : 's'}`), bg: 'rgba(240,82,82,.14)', fg: '#F05252' })
@@ -138,31 +141,31 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
           if (p.blocked) flags.push({ t: L(`${p.blocked} bloqueada${p.blocked === 1 ? '' : 's'}`, `${p.blocked} blocked`), bg: 'rgba(210,153,34,.14)', fg: '#D29922' })
           flags.push({ t: L(`${p.integrations} integraci${p.integrations === 1 ? 'ón' : 'ones'}`, `${p.integrations} integration${p.integrations === 1 ? '' : 's'}`), bg: 'var(--elev)', fg: 'var(--muted)' })
           return (
-            <div key={p.id} className="card" style={{ ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div key={p.id} className={`card dash-card ${(data?.projects?.length ?? 0) <= 60 ? 'stagger-item' : ''}`} style={{ '--i': idx, ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ width: 30, height: 30, borderRadius: 8, display: 'grid', placeItems: 'center', background: tint(meta.color, 0.16), color: meta.color, flex: 'none' }}><Icon name="hex" size={15} stroke={2} /></span>
-                <span style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
+                <ProjectIcon project={{ ...p, ...meta }} size={30} />
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
                   <span style={{ fontWeight: 600, fontSize: 14 }}>{p.name}</span>
-                  <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }} title={p.path}>{p.stack || '—'} · {home(p.path)}</span>
+                  <StackBadges stack={p.stack} size={15} />
                 </span>
                 <button className="hv" onClick={() => go('tasks', null, p.id)} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, whiteSpace: 'nowrap' }}>{L('Ver tablero', 'Open board')}</button>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <span style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', background: 'var(--elev)', gap: 2 }}>
-                  {(p.total ? segsOf(p.columns, p.total) : []).map((sg, i) => sg.w > 0 && <span key={i} style={{ width: `${sg.w}%`, background: sg.c }} />)}
+                <span className="pbar-track" style={{ display: 'flex', height: 8, borderRadius: 4, gap: 2 }}>
+                  {(p.total ? segsOf(p.columns, p.total) : []).map((sg, i) => sg.w > 0 && <span key={i} className="pbar-seg" style={{ width: `${sg.w}%`, background: sg.c, animationDelay: `${i * 35}ms` }} />)}
                 </span>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
                   {COLUMNS.map((c) => (
                     <span key={c.id} style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                      <span style={{ fontSize: 16, fontWeight: 600 }}>{p.columns[c.id]}</span>
+                      <span style={{ fontSize: 16, fontWeight: 600 }}><CountUp value={p.columns[c.id]} animateOnMount /></span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--muted)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: c.color }} />{shortCols[c.id]}</span>
                     </span>
                   ))}
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ display: 'flex', alignItems: 'center', fontSize: 12 }}><span style={{ flex: 1, color: 'var(--muted)' }}>{L('Casos de uso implementados', 'Implemented use cases')}</span><span className="mono">{p.uc_done}/{p.uc_total}</span></span>
-                <span style={{ height: 4, borderRadius: 2, background: 'var(--elev)', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${pct(p.uc_done, p.uc_total)}%`, background: '#2FB67C' }} /></span>
+                <span style={{ display: 'flex', alignItems: 'center', fontSize: 12 }}><span style={{ flex: 1, color: 'var(--muted)' }}>{L('Casos de uso implementados', 'Implemented use cases')}</span><span className="mono tnum"><CountUp value={p.uc_done} />/<CountUp value={p.uc_total} /></span></span>
+                <span className="pbar-track" style={{ height: 4 }}><span className="pbar-fill" style={{ background: '#2FB67C', transform: `scaleX(${pct(p.uc_done, p.uc_total) / 100})` }} /></span>
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {flags.map((f) => <span key={f.t} className="mono" style={{ fontSize: 10.5, padding: '2px 7px', borderRadius: 4, background: f.bg, color: f.fg }}>{f.t}</span>)}
@@ -190,7 +193,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
       <HistoryCharts history={data?.history} card={card} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 12 }}>
-        <div style={{ ...card, overflow: 'hidden' }}>
+        <div className="dash-card" style={{ ...card, overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid var(--line)' }}>
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#F05252' }} />
             <h2 style={{ margin: 0, fontSize: 13.5, fontWeight: 600, flex: 1 }}>{L('Requiere tu atención', 'Needs your attention')}</h2>
@@ -205,7 +208,7 @@ export default function Dashboard({ project, projects, byId, go, setCrumb }) {
           ))}
           {data && !attention.length && <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>{L('Nada pendiente', 'All caught up')}</div>}
         </div>
-        <div style={{ ...card, overflow: 'hidden' }}>
+        <div className="dash-card" style={{ ...card, overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid var(--line)' }}>
             <span className={live.connected && !live.paused ? 'pulse' : ''} style={{ width: 7, height: 7, borderRadius: '50%', background: live.offline ? '#F05252' : live.paused ? '#8B93A1' : '#2FB67C' }} />
             <h2 style={{ margin: 0, fontSize: 13.5, fontWeight: 600, flex: 1 }}>{L('Actividad del agente', 'Agent activity')}</h2>
@@ -237,6 +240,7 @@ function fmtHours(h) {
 }
 
 function WeeklyBars({ title, sub, items, field, color, emptyText, card }) {
+  const [hov, setHov] = useState(null)
   const vals = items.map((w) => w[field] ?? 0)
   const total = vals.reduce((a, b) => a + b, 0)
   const max = Math.max(1, ...vals)
@@ -252,7 +256,7 @@ function WeeklyBars({ title, sub, items, field, color, emptyText, card }) {
   const barW = Math.min(26, step * 0.54)
 
   return (
-    <div style={{ ...card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+    <div className="dash-card" style={{ ...card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <h3 style={{ margin: 0, fontSize: 13, fontWeight: 600, flex: 1 }}>{title}</h3>
         <span className="mono" style={{ fontSize: 11.5, color: total ? color : 'var(--muted)', fontWeight: 600 }}>{sub(total)}</span>
@@ -260,26 +264,35 @@ function WeeklyBars({ title, sub, items, field, color, emptyText, card }) {
       {total === 0 ? (
         <div style={{ height: H, display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--muted)' }}>{emptyText}</div>
       ) : (
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={title} style={{ display: 'block', overflow: 'visible' }}>
-          <line x1={padL} y1={padT + innerH} x2={W - padR} y2={padT + innerH} stroke="var(--line)" strokeWidth="1" />
-          <line x1={padL} y1={padT + innerH / 2} x2={W - padR} y2={padT + innerH / 2} stroke="var(--line)" strokeDasharray="2 3" strokeWidth="1" opacity="0.5" />
-          {items.map((w, i) => {
-            const v = w[field] ?? 0
-            const bh = v ? Math.max(4, (v / max) * innerH) : 2
-            const x = padL + i * step + (step - barW) / 2
-            const y = padT + innerH - bh
-            return (
-              <g key={w.week}>
-                <title>{`${w.label} (${w.week}): ${v}`}</title>
-                <rect x={x} y={y} width={barW} height={bh} rx="3" fill={v ? color : 'var(--elev)'} opacity={v ? 0.9 : 1} />
-                {v > 0 && (
-                  <text x={x + barW / 2} y={y - 5} textAnchor="middle" fill="var(--fg)" fontSize="10" className="mono">{v}</text>
-                )}
-                <text x={x + barW / 2} y={H - 6} textAnchor="middle" fill="var(--muted)" fontSize="9.5" className="mono">{w.label}</text>
-              </g>
-            )
-          })}
-        </svg>
+        <div style={{ position: 'relative' }} onMouseLeave={() => setHov(null)}>
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={title} style={{ display: 'block', overflow: 'visible' }}>
+            <line x1={padL} y1={padT + innerH} x2={W - padR} y2={padT + innerH} stroke="var(--line)" strokeWidth="1" />
+            <line x1={padL} y1={padT + innerH / 2} x2={W - padR} y2={padT + innerH / 2} stroke="var(--line)" strokeDasharray="2 3" strokeWidth="1" opacity="0.5" />
+            {items.map((w, i) => {
+              const v = w[field] ?? 0
+              const bh = v ? Math.max(4, (v / max) * innerH) : 2
+              const x = padL + i * step + (step - barW) / 2
+              const y = padT + innerH - bh
+              const hot = hov?.i === i
+              return (
+                <g key={w.week} onMouseEnter={() => setHov({ i, xPct: ((x + barW / 2) / W) * 100, yPct: (y / H) * 100, text: `${w.label} (${w.week}): ${v}` })} style={{ cursor: 'default' }}>
+                  <title>{`${w.label} (${w.week}): ${v}`}</title>
+                  <rect x={padL + i * step} y={padT} width={step} height={innerH} fill="transparent" />
+                  <rect className="chart-bar-y" x={x} y={y} width={barW} height={bh} rx="3" fill={v ? color : 'var(--elev)'} opacity={hov ? (hot ? 1 : 0.45) : (v ? 0.9 : 1)} style={{ animationDelay: `${i * 35}ms` }} />
+                  {v > 0 && (
+                    <text x={x + barW / 2} y={y - 5} textAnchor="middle" fill="var(--fg)" fontSize="10" className="mono">{v}</text>
+                  )}
+                  <text x={x + barW / 2} y={H - 6} textAnchor="middle" fill={hot ? 'var(--fg)' : 'var(--muted)'} fontSize="9.5" className="mono">{w.label}</text>
+                </g>
+              )
+            })}
+          </svg>
+          {hov && (
+            <div className="chart-tip glass mono" style={{ left: `${Math.max(18, Math.min(82, hov.xPct))}%`, top: `${Math.max(12, hov.yPct - 4)}%` }}>
+              {hov.text}
+            </div>
+          )}
+        </div>
       )}
     </div>
   )
@@ -287,6 +300,7 @@ function WeeklyBars({ title, sub, items, field, color, emptyText, card }) {
 
 function PhaseBars({ items, card }) {
   const { lang, L } = useT()
+  const [hov, setHov] = useState(null)
   const active = items.filter((p) => p.avg_hours != null)
   const max = Math.max(0.1, ...active.map((p) => p.avg_hours))
   const W = 320
@@ -297,7 +311,7 @@ function PhaseBars({ items, card }) {
   const trackW = W - labelW - valW - 10
 
   return (
-    <div style={{ ...card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+    <div className="dash-card" style={{ ...card, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <h3 style={{ margin: 0, fontSize: 13, fontWeight: 600, flex: 1 }}>{L('Tiempo medio por fase', 'Average time per phase')}</h3>
         <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{active.length ? L(`${active.reduce((n, x) => n + x.samples, 0)} cambios`, `${active.reduce((n, x) => n + x.samples, 0)} transitions`) : L('sin datos', 'no data')}</span>
@@ -305,23 +319,33 @@ function PhaseBars({ items, card }) {
       {!active.length ? (
         <div style={{ height: 128, display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--muted)' }}>{L('Aún no hay cambios de fase registrados', 'No phase transitions recorded yet')}</div>
       ) : (
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={L('Tiempo medio por fase', 'Average time per phase')} style={{ display: 'block' }}>
-          {items.map((p, i) => {
-            const y = 8 + i * rowH
-            const c = STATUS[p.phase]?.color ?? '#8B93A1'
-            const w = p.avg_hours != null ? Math.max(6, (p.avg_hours / max) * trackW) : 0
-            const lbl = statusLabel(p.phase, lang)
-            return (
-              <g key={p.phase}>
-                <title>{`${lbl}: ${fmtHours(p.avg_hours)} (${p.samples} ${L(p.samples === 1 ? 'registro' : 'registros', p.samples === 1 ? 'sample' : 'samples')})`}</title>
-                <text x={0} y={y + 13} fill="var(--muted)" fontSize="11">{lbl}</text>
-                <rect x={labelW} y={y + 4} width={trackW} height={11} rx="4" fill="var(--elev)" />
-                {w > 0 && <rect x={labelW} y={y + 4} width={w} height={11} rx="4" fill={c} opacity="0.9" />}
-                <text x={W - 2} y={y + 13} textAnchor="end" fill={p.avg_hours != null ? 'var(--fg)' : 'var(--muted)'} fontSize="10.5" className="mono">{fmtHours(p.avg_hours)}</text>
-              </g>
-            )
-          })}
-        </svg>
+        <div style={{ position: 'relative' }} onMouseLeave={() => setHov(null)}>
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={L('Tiempo medio por fase', 'Average time per phase')} style={{ display: 'block' }}>
+            {items.map((p, i) => {
+              const y = 8 + i * rowH
+              const c = STATUS[p.phase]?.color ?? '#8B93A1'
+              const w = p.avg_hours != null ? Math.max(6, (p.avg_hours / max) * trackW) : 0
+              const lbl = statusLabel(p.phase, lang)
+              const tip = `${lbl}: ${fmtHours(p.avg_hours)} (${p.samples} ${L(p.samples === 1 ? 'registro' : 'registros', p.samples === 1 ? 'sample' : 'samples')})`
+              const hot = hov?.i === i
+              return (
+                <g key={p.phase} onMouseEnter={() => setHov({ i, yPct: ((y + 4) / H) * 100, text: tip })} style={{ cursor: 'default' }}>
+                  <title>{tip}</title>
+                  <rect x={0} y={y} width={W} height={rowH - 4} fill="transparent" />
+                  <text x={0} y={y + 13} fill={hot ? 'var(--fg)' : 'var(--muted)'} fontSize="11">{lbl}</text>
+                  <rect x={labelW} y={y + 4} width={trackW} height={11} rx="4" fill="var(--elev)" />
+                  {w > 0 && <rect className="chart-bar-x" x={labelW} y={y + 4} width={w} height={11} rx="4" fill={c} opacity={hov ? (hot ? 1 : 0.45) : 0.9} style={{ animationDelay: `${i * 40}ms` }} />}
+                  <text x={W - 2} y={y + 13} textAnchor="end" fill={p.avg_hours != null ? 'var(--fg)' : 'var(--muted)'} fontSize="10.5" className="mono">{fmtHours(p.avg_hours)}</text>
+                </g>
+              )
+            })}
+          </svg>
+          {hov && (
+            <div className="chart-tip glass mono" style={{ left: '52%', top: `${Math.max(12, hov.yPct)}%` }}>
+              {hov.text}
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

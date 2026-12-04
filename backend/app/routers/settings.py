@@ -14,9 +14,15 @@ router = APIRouter(prefix="/api/settings", tags=["settings"])
 
 
 class ReportPatch(BaseModel):
-    hours: Optional[int] = Field(None, ge=1, le=744)
     language: Optional[Literal["es", "en"]] = None
     title: Optional[str] = Field(None, min_length=1, max_length=120)
+    accent: Optional[str] = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
+    font: Optional[Literal["sans", "serif", "mono"]] = None
+    density: Optional[Literal["compact", "normal", "airy"]] = None
+    show_header: Optional[bool] = None
+    show_footer: Optional[bool] = None
+    logo_position: Optional[Literal["left", "center", "right", "none"]] = None
+    logo_size: Optional[int] = Field(None, ge=16, le=120)
 
 
 class SettingsPatch(BaseModel):
@@ -58,7 +64,7 @@ def _public(cfg: dict) -> dict:
     now = time.time()
     return {
         **{k: v for k, v in cfg.items() if not settings.is_secret(k)},
-        "report": {**settings.DEFAULTS["report"], **(cfg.get("report") or {})},
+        "report": {**settings.DEFAULTS["report"], **{k: v for k, v in (cfg.get("report") or {}).items() if k != "hours"}},
         "gitlab_configured": bool(secrets.get("gitlab_token")),
         "github_configured": bool(secrets.get("github_token")),
         "secrets_store": secrets.store(),

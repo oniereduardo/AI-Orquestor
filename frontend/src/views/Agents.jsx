@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, qs } from '../lib/api'
 import { useData, useToast } from '../lib/live'
 import { STATUS, ago } from '../lib/util'
 import { useT } from '../lib/i18n'
+import { usePresence } from '../lib/motion'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import Chat from '../components/Chat'
 import Icon from '../components/Icons'
+import OverlayPortal from '../components/OverlayPortal'
 import InfoNote from '../components/InfoNote'
 import { AgentModal, HookPreviewModal } from '../components/AgentModals'
-import { AUTO_DELIVERY_TYPES, AgentAvatar, DeliveryBadge, ErrorLine, PRESENCE_META, presenceLabel } from '../components/Shared'
+import { AUTO_DELIVERY_TYPES, AgentAvatar, DeliveryBadge, ErrorLine, PRESENCE_META, Switch, presenceLabel } from '../components/Shared'
 
 function ageLabel(s, en) {
   if (s == null) return en ? 'no activity' : 'sin actividad'
@@ -18,7 +20,7 @@ function ageLabel(s, en) {
   return en ? `${Math.round(s / 86400)}d ago` : `hace ${Math.round(s / 86400)} d`
 }
 
-export default function Agents({ byId, go, arg, setCrumb }) {
+export default function Agents({ project = 'all', byId, go, arg, setCrumb }) {
   const { lang, en, L } = useT()
   const { data, error, reload } = useData('/api/agents', ['agent', 'task', 'handoff', 'message', 'log', 'settings'])
   const [chatAgent, setChatAgent] = useState(arg || null)
@@ -42,15 +44,21 @@ export default function Agents({ byId, go, arg, setCrumb }) {
   }, [chatAgent])
 
   const allAgents = data?.agents ?? []
+  const roleCatalog = Array.isArray(data?.role_catalog) ? data.role_catalog : [];
   const configured = allAgents.filter((a) => a.configured !== false)
   const detected = allAgents.filter((a) => a.configured === false)
   const online = configured.filter((a) => a.presence === 'online').length
   const activeAgent = chatAgent ? allAgents.find((a) => a.name === chatAgent) ?? null : null
+  // Conserva el agente durante la animación de salida para no vaciar el panel.
+  const lastAgentRef = useRef(null)
+  useEffect(() => { if (activeAgent) lastAgentRef.current = activeAgent }, [activeAgent])
+  const paneAgent = activeAgent ?? lastAgentRef.current
+  const { mounted: chatMounted, state: chatState } = usePresence(!!activeAgent, 260)
 
   const toggleChat = (name) => setChatAgent((cur) => (cur === name ? null : name))
 
   return (
-    <section className="fill-view split-view" style={{ display: 'flex', minHeight: 0, overflow: 'hidden' }}>
+    <section className="fill-view split-view" style={{ display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
       <div style={{ flex: 1, minWidth: 320, height: '100%', overflowY: 'auto', overscrollBehavior: 'contain', padding: '18px 20px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>
@@ -80,7 +88,7 @@ export default function Agents({ byId, go, arg, setCrumb }) {
 
         {data && !configured.length && !detected.length ? (
           <div style={{ border: '1px dashed var(--line)', borderRadius: 12, background: 'var(--card)', padding: '48px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-            <span style={{ width: 42, height: 42, borderRadius: 10, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--muted)' }}><Icon name="users" size={20} /></span>
+            <span style={{ width: 42, height: 42, borderRadius: 10, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--muted)' }}><Icon name="robot" size={20} /></span>
             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{L('Aún no tienes agentes configurados', 'No agents configured yet')}</h2>
             <p style={{ margin: 0, maxWidth: 460, color: 'var(--muted)', lineHeight: 1.55 }}>
               {L('Añade los agentes que usas (Claude Code, Antigravity, OpenCode, Cursor, Codex o uno propio) para ver su estado, relevos y chatear con ellos.', 'Add the agents you use (Claude Code, Antigravity, OpenCode, Cursor, Codex, or a custom one) to track their status, handoffs, and chat with them.')}
@@ -90,7 +98,7 @@ export default function Agents({ byId, go, arg, setCrumb }) {
             </button>
           </div>
         ) : data && (
-          <div style={{ display: 'grid', gridTemplateColumns: activeAgent ? 'repeat(auto-fill, minmax(290px, 1fr))' : 'repeat(auto-fill, minmax(340px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 12 }}>
             {configured.map((a) => (
               <AgentCard
                 key={a.name}
@@ -98,8 +106,8 @@ export default function Agents({ byId, go, arg, setCrumb }) {
                 byId={byId}
                 go={go}
                 chatOpen={chatAgent === a.name}
+                roleCatalog={roleCatalog}
                 onToggleChat={() => toggleChat(a.name)}
-                onEdit={() => setAgentModal({ agent: a })}
                 onOpenHook={() => setHookModal({ name: a.name, action: 'install' })}
                 onOpenInstructions={() => setHookModal({ name: a.name, action: 'install', kind: 'instructions' })}
               />
@@ -143,12 +151,16 @@ export default function Agents({ byId, go, arg, setCrumb }) {
         />
       </div>
 
-      {activeAgent && (
-        <aside className="resizable-col slide" aria-label={L(`Chat con ${activeAgent.name}`, `Chat with ${activeAgent.name}`)}
-          style={{ flex: 'none', width: panel.width, maxWidth: '100%', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--card)', borderLeft: '1px solid var(--line)', position: 'relative' }}>
-          <ResizeHandle panel={panel} label={L('Cambiar el ancho del chat', 'Resize chat panel')} />
-          <AgentChatPane agent={activeAgent} onClose={() => setChatAgent(null)} onInstallHook={() => setHookModal({ name: activeAgent.name, action: 'install' })} />
-        </aside>
+      {chatMounted && paneAgent && (
+        <OverlayPortal>
+          <div className="panel-backdrop panel-backdrop--fixed" data-state={chatState} onClick={() => setChatAgent(null)} aria-hidden="true" />
+          <aside className="resizable-col liquid-glass panel-overlay panel-overlay--flush" data-state={chatState}
+            aria-label={L(`Chat con ${paneAgent.name}`, `Chat with ${paneAgent.name}`)}
+            style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: panel.width, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <ResizeHandle panel={panel} label={L('Cambiar el ancho del chat', 'Resize chat panel')} />
+            <AgentChatPane agent={paneAgent} project={project} go={go} onClose={() => setChatAgent(null)} onInstallHook={() => setHookModal({ name: paneAgent.name, action: 'install' })} />
+          </aside>
+        </OverlayPortal>
       )}
 
       {agentModal && (
@@ -173,7 +185,7 @@ export default function Agents({ byId, go, arg, setCrumb }) {
   )
 }
 
-function AgentChatPane({ agent: a, onClose, onInstallHook }) {
+function AgentChatPane({ agent: a, project = 'all', go, onClose, onInstallHook }) {
   const { lang, en, L } = useT()
   const toast = useToast()
   const { data: conv } = useData(`/api/messages${qs({ agent: a.name })}`, ['message'])
@@ -219,7 +231,11 @@ function AgentChatPane({ agent: a, onClose, onInstallHook }) {
         showTask
         messages={conv}
         onSend={send}
+        onEdit={(messageId, body) => api.patch(`/api/messages/${messageId}`, { body })}
+        onDelete={(messageId) => api.del(`/api/messages/${messageId}`)}
         defaultRecipient={a.name}
+        projectId={project !== 'all' ? project : null}
+        onOpenArtifact={(ref) => go('artifacts', ref)}
         submitLabel={isNoInbox ? L('Guardar nota', 'Save note') : L('Enviar', 'Send')}
         placeholder={isNoInbox ? L(`Escribe una nota sobre ${a.name}…`, `Write a note about ${a.name}…`) : L(`Escribe a ${a.name}…`, `Message ${a.name}…`)}
         emptyText={isNoInbox ? L(`${a.name} no tiene buzón configurado. Puedes guardar notas locales aquí.`, `${a.name} has no inbox configured. You can save local notes here.`) : L(`Aquí verás tu conversación con ${a.name}: tus instrucciones generales y los mensajes de sus tareas.`, `Your conversation with ${a.name}: general instructions and messages about its tasks.`)}
@@ -228,7 +244,7 @@ function AgentChatPane({ agent: a, onClose, onInstallHook }) {
   )
 }
 
-function AgentCard({ a, go, chatOpen, onToggleChat, onEdit, onOpenHook, onOpenInstructions }) {
+function AgentCard({ a, go, chatOpen, onToggleChat, roleCatalog, onOpenHook, onOpenInstructions }) {
   const { lang, en, L } = useT()
   const toast = useToast()
   const p = PRESENCE_META[a.presence] ?? PRESENCE_META.never
@@ -260,11 +276,24 @@ function AgentCard({ a, go, chatOpen, onToggleChat, onEdit, onOpenHook, onOpenIn
             <span style={{ fontWeight: 600, fontSize: 14.5 }}>{a.name}</span>
             {a.holder && <span className="mono" style={{ fontSize: 9.5, padding: '1px 6px', borderRadius: 4, background: 'rgba(124,124,240,.16)', color: '#A5A5F5' }}>{L('TESTIGO', 'ACTIVE')}</span>}
           </div>
-          <div className="trunc" style={{ fontSize: 12, color: 'var(--muted)', marginTop: 1 }} title={a.role}>{a.role || L('Sin rol definido', 'No role set')}</div>
+          {(a.roles ?? []).length > 0 ? (
+            (a.roles).map((rid) => {
+              const r = Array.isArray(roleCatalog) ? roleCatalog.find((c) => c.id === rid) : null
+              const label = r ? (en ? r.name_en || r.name_es : r.name_es || r.name_en) : rid
+              return (
+                <span
+                  key={rid}
+                  style={{ fontSize: 11, padding: '1px 7px', borderRadius: 8, background: 'rgba(124,124,240,.10)', color: '#A5A5F5', border: '1px solid rgba(124,124,240,.25)', display: 'inline-block', marginTop: 1 }}
+                  title={a.role_legacy || label}
+                >
+                  {label}
+                </span>
+              )
+            })
+          ) : (
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 1 }} title={a.role}>{a.role || L('Sin rol definido', 'No role set')}</div>
+          )}
         </div>
-        <button type="button" className="hv" onClick={onEdit} aria-label={L(`Editar ${a.name}`, `Edit ${a.name}`)} title={L('Editar agente', 'Edit agent')} style={{ width: 28, height: 28, borderRadius: 6, display: 'grid', placeItems: 'center', color: 'var(--muted)' }}>
-          <Icon name="edit" size={13} />
-        </button>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -323,9 +352,7 @@ function AgentCard({ a, go, chatOpen, onToggleChat, onEdit, onOpenHook, onOpenIn
         </button>
         <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--muted)' }}>
           {a.enabled ? L('disponible', 'available') : L('desactivado', 'disabled')}
-          <button type="button" className="sw" role="switch" aria-checked={a.enabled} aria-label={L(`${a.name} disponible para relevos`, `${a.name} available for handoffs`)} onClick={toggle} style={{ background: a.enabled ? 'var(--acc)' : 'var(--line)' }}>
-            <span style={{ transform: `translateX(${a.enabled ? 16 : 0}px)` }} />
-          </button>
+          <Switch on={a.enabled} label={L(`${a.name} disponible para relevos`, `${a.name} available for handoffs`)} onToggle={toggle} />
         </span>
       </div>
     </div>

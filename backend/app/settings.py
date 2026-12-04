@@ -29,17 +29,39 @@ DEFAULTS: dict[str, Any] = {
     "gitlab_token": "",             # secreto: nunca sale por la API ni por los eventos
     # Conexiones git adicionales [{"id", "provider": gitlab|github, "name", "url"}] (services/git_connections.py)
     "git_connections": [],
-    "notifications": {"enabled": False, "questions": True, "reviews": True, "tests": True, "done": False},
-    "basecamp": {"project_id": None,
+    # Opciones de comportamiento por conexión git {conn_id: {default_branch, auto_link_commits, publish_issues, default_repo}}
+    "git_options": {},
+    "notifications": {"enabled": False, "questions": True, "reviews": True, "tests": True, "done": True},
+    "basecamp": {"project_id": None, "vault_id": None,
                  "todoset_id": None, "lista_id": None, "sprint_todosets": {},
+                 # projects_config: {<spec2ship_project_id>: {"project_id": int, "vault_id": int, "lista_id": int, "todoset_id": int}}
+                 "projects_config": {},
                  # rules: [{"match": ["palabra", …], "group": "Grupo en Basecamp"}]; exclude: secciones que no se publican
                  "rules": [], "exclude": [], "account_id": None, "user_agent": ""},
-    "report": {"hours": 160, "language": "es", "title": "Reporte mensual · {mes}"},
+    "jira": {"url": "", "email": "", "project_key": ""},
+    "linear": {"team_id": ""},
+    "bitbucket": {"url": "https://api.bitbucket.org/2.0", "email": ""},
+    "slack": {},
+    "report": {
+        "language": "es",
+        "title": "Reporte mensual · {mes}",
+        "accent": "#7C7CF0",
+        "font": "sans",
+        "density": "normal",
+        "show_header": True,
+        "show_footer": True,
+        "logo_position": "left",
+        "logo_size": 40,
+    },
     # [{"name", "role", "color", "delivery": claude-hook|antigravity-hook|opencode-plugin|manual|none}]
     "agents": [],
 }
 
-DELIVERY_TYPES = ("claude-hook", "antigravity-hook", "opencode-plugin", "manual", "none")
+DELIVERY_TYPES = (
+    "claude-hook", "antigravity-hook", "opencode-plugin",
+    "codex-hook", "gemini-hook", "cursor-hook", "windsurf-hook", "copilot-hook",
+    "manual", "none",
+)
 
 def _migrate(cfg: dict, existed: bool) -> bool:
     """Completa configuraciones de versiones anteriores con las claves nuevas. Devuelve True si cambió algo."""
@@ -63,7 +85,11 @@ def _migrate(cfg: dict, existed: bool) -> bool:
 
 
 # Secretos: nunca salen por la API ni por los eventos; se guardan en el llavero del sistema (services/secrets.py).
-SECRET_KEYS = {"gitlab_token", "github_token", "basecamp_client_id", "basecamp_client_secret", "basecamp_refresh_token"}
+SECRET_KEYS = {
+    "gitlab_token", "github_token",
+    "basecamp_client_id", "basecamp_client_secret", "basecamp_refresh_token",
+    "jira_token", "linear_token", "bitbucket_token", "slack_webhook_url",
+}
 
 
 def is_secret(key: str) -> bool:

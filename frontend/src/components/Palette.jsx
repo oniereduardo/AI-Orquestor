@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { statusLabel, ucStatusLabel, useT } from '../lib/i18n'
 import Icon from './Icons'
 import { useScrollLock } from '../lib/scroll'
+import { usePresence, useReducedMotion } from '../lib/motion'
+import { humanSkillName } from './Shared'
 
 const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -36,19 +38,42 @@ const NAV = [
 
 export default function Palette({ onClose, go, byId }) {
   const { lang, en, L } = useT()
+  const reduced = useReducedMotion()
+  const [alive, setAlive] = useState(true)
+  const { state } = usePresence(alive, 200)
   const [q, setQ] = useState('')
   const [idx, setIdx] = useState(0)
   const [all, setAll] = useState(null)
   const [deep, setDeep] = useState(null)
   const input = useRef(null)
+  const prevFocus = useRef(typeof document !== 'undefined' ? document.activeElement : null)
+  const closingRef = useRef(false)
+  const timerRef = useRef(null)
   useScrollLock()
 
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return
+    closingRef.current = true
+    if (reduced) { onClose?.(); return }
+    setAlive(false)
+    timerRef.current = setTimeout(() => onClose?.(), 200)
+  }, [onClose, reduced])
+
   const KIND = useMemo(() => (en
-    ? { task: 'TASK', message: 'MSG', doc: '.MD', skill: 'SKILL', artifact: 'ARTIF.' }
-    : { task: 'TAREA', message: 'MENSAJE', doc: '.MD', skill: 'SKILL', artifact: 'ARTEF.' }
+    ? { task: 'TASK', message: 'MSG', doc: 'GUIDE', skill: 'SKILL', artifact: 'ARTIF.' }
+    : { task: 'TAREA', message: 'MENSAJE', doc: 'GUÍA', skill: 'SKILL', artifact: 'ARTEF.' }
   ), [en])
 
-  useEffect(() => { input.current?.focus() }, [])
+  useEffect(() => {
+    input.current?.focus()
+    const prev = prevFocus.current
+    return () => {
+      clearTimeout(timerRef.current)
+      if (prev && typeof prev.focus === 'function' && document.contains(prev)) {
+        try { prev.focus() } catch { /* ignore */ }
+      }
+    }
+  }, [])
   useEffect(() => {
     Promise.allSettled([
       api.get('/api/tasks?limit=2000'), api.get('/api/docs'), api.get('/api/skills'), api.get('/api/mcps'), api.get('/api/graph'), api.get('/api/artifacts'),
@@ -57,9 +82,9 @@ export default function Palette({ onClose, go, byId }) {
       const items = NAV.map(([id, esL, enL]) => ({ label: en ? enL : esL, sub: L('vista', 'view'), kind: L('VISTA', 'VIEW'), c: 'var(--acc)', go: () => go(id) }))
       ;(v(t) ?? []).forEach((x) => items.push({ key: `tasks:${x.id}:plan`, label: x.title, sub: `${x.code ?? '#' + x.id} · ${statusLabel(x.status, lang)}`, kind: KIND.task, c: byId[x.project_id]?.color, go: () => go('tasks', String(x.id)) }))
       ;(v(ar) ?? []).forEach((x) => items.push({ label: x.title, sub: `${byId[x.project_id]?.short ?? 'General'} · ${x.type}`, kind: KIND.artifact, c: byId[x.project_id]?.color ?? '#8B93A1', go: () => go('artifacts', `${x.project_id}/${x.name}`) }))
-      ;(v(d) ?? []).forEach((x) => items.push({ label: x.name, sub: x.path, kind: '.MD', c: '#8B93A1', go: () => go('docs', x.path) }))
-      ;(v(s) ?? []).forEach((x) => items.push({ label: x.name, sub: x.triggers[0] || x.description, kind: 'SKILL', c: '#7C7CF0', go: () => go('skills', x.id) }))
-      ;(v(m)?.servers ?? []).forEach((x) => items.push({ label: x.name, sub: x.command ? `${x.command} ${x.script ?? (x.args ?? []).join(' ')}` : x.url, kind: x.type === 'external-script' ? 'SCRIPT' : 'MCP', c: x.status === 'active' ? '#2FB67C' : '#F05252', go: () => go('mcp', x.id) }))
+      ;(v(d) ?? []).forEach((x) => items.push({ label: x.name.replace(/\.md$/i, ''), sub: x.scope === 'global' ? L('Global', 'Global') : (byId[x.project_id]?.short ?? ''), kind: KIND.doc, c: '#8B93A1', go: () => go('docs', x.path) }))
+      ;(v(s) ?? []).forEach((x) => items.push({ label: humanSkillName(x.name), sub: x.triggers[0] || x.description, kind: 'SKILL', c: '#7C7CF0', go: () => go('skills', x.id) }))
+      ;(v(m)?.servers ?? []).forEach((x) => items.push({ label: x.name, sub: x.description || (x.type === 'openapi' ? 'OpenAPI' : 'MCP'), kind: x.type === 'external-script' ? 'SCRIPT' : 'MCP', c: x.status === 'active' ? '#2FB67C' : '#F05252', go: () => go('mcp', x.id) }))
       ;(v(g)?.nodes ?? []).forEach((x) => items.push({ label: x.label, sub: x.type === 'project' ? L('proyecto', 'project') : `${L('caso de uso', 'use case')} · ${byId[x.project_id]?.short ?? x.project_id} · ${ucStatusLabel(x.status, lang)}`, kind: L('NODO', 'NODE'), c: byId[x.project_id]?.color, go: () => go('network', x.id) }))
       setAll(items)
     })
@@ -91,31 +116,57 @@ export default function Palette({ onClose, go, byId }) {
     return out
   }, [all, q, deep, byId, go, KIND])
   const cur = Math.min(idx, Math.max(0, res.length - 1))
-  const pick = (it) => { it.go(); onClose() }
-  useEffect(() => { document.querySelector('.pal.on')?.scrollIntoView({ block: 'nearest' }) }, [cur])
+  const pick = (it) => { it.go(); requestClose() }
+  const listRef = useRef(null)
+  const itemRefs = useRef({})
+  const [hl, setHl] = useState(null)
+
+  const syncHl = useCallback(() => {
+    const el = itemRefs.current[cur]
+    const list = listRef.current
+    if (el && list) {
+      el.scrollIntoView({ block: 'nearest' })
+      let y = 0
+      let node = el
+      while (node && node !== list) {
+        y += node.offsetTop
+        node = node.offsetParent
+      }
+      setHl({ y, h: el.offsetHeight })
+    } else {
+      setHl(null)
+    }
+  }, [cur])
+
+  useEffect(() => {
+    syncHl()
+    const raf = requestAnimationFrame(syncHl)
+    return () => cancelAnimationFrame(raf)
+  }, [syncHl, res.length, q, deep])
 
   const onKey = (e) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(res.length - 1, i + 1)) }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(Math.max(0, res.length - 1), i + 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(0, i - 1)) }
     else if (e.key === 'Enter') { e.preventDefault(); if (res[cur]) pick(res[cur]) }
-    else if (e.key === 'Escape') { e.stopPropagation(); onClose() }
+    else if (e.key === 'Escape') { e.stopPropagation(); requestClose() }
   }
 
   return (
-    <div className="fade" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.5)', zIndex: 60, display: 'flex', justifyContent: 'center', padding: '12vh 16px 16px' }}>
-      <div className="pop" role="dialog" aria-label="Command palette" onClick={(e) => e.stopPropagation()} style={{ width: 'min(760px, 100%)', height: 'fit-content', maxHeight: '76vh', background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 30px 80px rgba(0,0,0,.5)' }}>
+    <div className="modal-backdrop" data-state={state} onClick={requestClose} style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.5)', zIndex: 60, display: 'flex', justifyContent: 'center', padding: '12vh 16px 16px' }}>
+      <div className="modal-panel glass-strong" data-state={state} role="dialog" aria-modal="true" aria-label={L('Paleta de comandos', 'Command palette')} onKeyDown={onKey} onClick={(e) => e.stopPropagation()} style={{ width: 'min(760px, 100%)', height: 'fit-content', maxHeight: '76vh', borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px', height: 52, borderBottom: '1px solid var(--line)' }}>
           <Icon name="search" size={17} stroke={2} style={{ color: 'var(--muted)' }} />
           <span className="sr-only">{L('Buscar', 'Search')}</span>
-          <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setIdx(0) }} onKeyDown={onKey} placeholder={L('Buscar en tareas, planes, mensajes, guías y artefactos…', 'Search tasks, plans, messages, guides, and artifacts…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', fontSize: 15, height: '100%' }} />
+          <input ref={input} className="bare-input" value={q} onChange={(e) => { setQ(e.target.value); setIdx(0) }} placeholder={L('Buscar en tareas, planes, mensajes, guías y artefactos…', 'Search tasks, plans, messages, guides, and artifacts…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', fontSize: 15, height: '100%' }} />
           <span className="mono" style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, border: '1px solid var(--line)', color: 'var(--muted)' }}>esc</span>
         </label>
-        <div style={{ overflowY: 'auto', padding: 6 }}>
+        <div ref={listRef} className={`menu-list ${hl ? 'has-hl' : ''}`} style={{ overflowY: 'auto', padding: 6 }}>
+          {hl && res.length > 0 && <span className="menu-hl glass-pill pal-hl" aria-hidden="true" style={{ height: hl.h, transform: `translate3d(0, ${hl.y}px, 0)` }} />}
           {!all && Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ height: 30, margin: 4 }} />)}
           {res.map((p, i) => (
             <div key={i}>
               {p.first && <div style={{ fontSize: 10.5, color: 'var(--muted)', letterSpacing: '.06em', textTransform: 'uppercase', padding: '10px 10px 4px' }}>{L('En el contenido', 'In content')} <span className="mono">{deep?.total}</span></div>}
-              <button className={`pal ${i === cur ? 'on' : ''}`} onClick={() => pick(p)} onMouseEnter={() => setIdx(i)} style={{ width: '100%', display: 'flex', alignItems: p.deep ? 'flex-start' : 'center', gap: 10, padding: '8px 10px', borderRadius: 7, textAlign: 'left' }}>
+              <button ref={(el) => { if (el) itemRefs.current[i] = el; else delete itemRefs.current[i] }} className={`pal ${i === cur ? 'on' : ''}`} onClick={() => pick(p)} onMouseEnter={() => setIdx(i)} style={{ width: '100%', display: 'flex', alignItems: p.deep ? 'flex-start' : 'center', gap: 10, padding: '8px 10px', borderRadius: 7, textAlign: 'left' }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: p.c || '#8B93A1', flex: 'none', marginTop: p.deep ? 5 : 0 }} />
                 <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <span className="trunc">{p.deep ? <Hl text={p.label} q={q} /> : p.label}</span>

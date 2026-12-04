@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { qs } from '../lib/api'
 import { useData, useToast } from '../lib/live'
-import { home } from '../lib/util'
 import { useT } from '../lib/i18n'
 import Icon from '../components/Icons'
 import Markdown from '../components/Markdown'
+import ImportSkillsModal from '../components/ImportSkillsModal'
 import { useScrollLock } from '../lib/scroll'
-import { ErrorLine } from '../components/Shared'
+import { ErrorLine, humanSkillName } from '../components/Shared'
 
 const CATS = [
   ['all', 'Todas', 'All', null],
@@ -14,19 +14,19 @@ const CATS = [
   ['project', 'Proyecto', 'Project', 'project'],
   ['system', 'Sistema', 'System', 'system'],
 ]
-const catOf = (s) => (s.source === 'global' ? 'global' : s.source === 'project' ? s.project_id : s.source.replace('system:', '').replace('-home', ''))
 
-export default function Skills({ arg, go, setCrumb }) {
+export default function Skills({ projects = [], arg, go, setCrumb }) {
   const { en, L } = useT()
-  const { data, error } = useData('/api/skills', [])
+  const { data, error, reload } = useData('/api/skills', ['skill'])
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('all')
-  useEffect(() => { setCrumb('skills / ~/.ai-orchestrator/skills') }, [setCrumb])
+  const [importOpen, setImportOpen] = useState(false)
+  useEffect(() => { setCrumb(L('habilidades / catálogo', 'skills / catalog')) }, [setCrumb, en]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useMemo(() => {
     const src = CATS.find((c) => c[0] === cat)?.[3]
     const s = q.trim().toLowerCase()
-    return (data ?? []).filter((k) => (!src || k.source.startsWith(src)) && (!s || `${k.name} ${k.description} ${k.triggers.join(' ')} ${k.path}`.toLowerCase().includes(s)))
+    return (data ?? []).filter((k) => (!src || k.source.startsWith(src)) && (!s || `${k.name} ${humanSkillName(k.name)} ${k.description} ${k.triggers.join(' ')}`.toLowerCase().includes(s)))
   }, [data, q, cat])
 
   return (
@@ -35,22 +35,29 @@ export default function Skills({ arg, go, setCrumb }) {
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', height: 34, borderRadius: 8, border: '1px solid var(--line)', background: 'var(--card)', flex: '1 1 260px', maxWidth: 380 }}>
           <Icon name="search" size={14} stroke={2} style={{ color: 'var(--muted)' }} />
           <span className="sr-only">{L('Buscar skills', 'Search skills')}</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Buscar por nombre, trigger o ruta…', 'Search by name, trigger, or path…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', height: '100%' }} />
+          <input className="bare-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Buscar por nombre o trigger…', 'Search by name or trigger…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', height: '100%' }} />
         </label>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {CATS.map(([id, esL, enL]) => <button key={id} className={`pill ${cat === id ? 'on' : ''}`} onClick={() => setCat(id)} style={{ padding: '5px 11px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 12 }}>{en ? enL : esL}</button>)}
         </div>
         <span className="mono" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)' }}>{L(`${list.length} de ${data?.length ?? '–'}`, `${list.length} of ${data?.length ?? '–'}`)}</span>
+        <button
+          type="button"
+          className="btnp"
+          onClick={() => setImportOpen(true)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12.5 }}
+        >
+          <Icon name="plus" size={13} stroke={2.2} />{L('Importar habilidades', 'Import skills')}
+        </button>
       </div>
       {error && <ErrorLine text={error} />}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12 }}>
         {!data && Array.from({ length: 9 }).map((_, i) => <div key={i} className="skel" style={{ height: 190 }} />)}
-        {list.map((s) => (
-          <div key={s.id} className="card" style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {list.map((s, idx) => (
+          <div key={s.id} className={`card ${list.length <= 60 ? 'stagger-item' : ''}`} style={{ '--i': idx, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ width: 28, height: 28, borderRadius: 7, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--acc)', flex: 'none' }}><Icon name="sparkOne" size={15} stroke={2} /></span>
-              <span className="trunc" style={{ fontWeight: 600, fontSize: 13.5, flex: 1 }}>{s.name}</span>
-              <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{catOf(s)}</span>
+              <span className="trunc" style={{ fontWeight: 600, fontSize: 13.5, flex: 1 }} title={humanSkillName(s.name)}>{humanSkillName(s.name)}</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>trigger</span>
@@ -58,7 +65,7 @@ export default function Skills({ arg, go, setCrumb }) {
             </div>
             <p className="clamp3" style={{ margin: 0, color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.55 }}>{s.description || L('Sin descripción.', 'No description.')}</p>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 8, borderTop: '1px solid var(--line)' }}>
-              <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)', flex: 1 }} title={s.path}>{home(s.path)}</span>
+              <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)', flex: 1 }}>{s.source === 'global' ? L('Global', 'Global') : s.source === 'project' ? L(`Proyecto · ${s.project_id}`, `Project · ${s.project_id}`) : L('Sistema', 'System')}</span>
               <button className="hv" onClick={() => go('skills', s.id)} style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, whiteSpace: 'nowrap' }}>{L('Ver instrucciones', 'View instructions')}</button>
             </div>
           </div>
@@ -66,6 +73,7 @@ export default function Skills({ arg, go, setCrumb }) {
       </div>
       {data && !list.length && <div style={{ padding: 48, textAlign: 'center', color: 'var(--muted)', border: '1px dashed var(--line)', borderRadius: 10 }}>{L(`Ninguna skill coincide con “${q}”.`, `No skill matches “${q}”.`)}</div>}
       {arg && <SkillModal id={arg} onClose={() => go('skills')} />}
+      {importOpen && <ImportSkillsModal projects={projects} onClose={() => setImportOpen(false)} onImported={reload} />}
     </section>
   )
 }
@@ -86,9 +94,8 @@ function SkillModal({ id, onClose }) {
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '16px 18px', borderBottom: '1px solid var(--line)' }}>
           <span style={{ width: 32, height: 32, borderRadius: 8, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--acc)', flex: 'none' }}><Icon name="sparkOne" size={16} stroke={2} /></span>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={{ fontSize: 16, fontWeight: 600 }}>{sk?.name ?? '…'}</span>
+            <span style={{ fontSize: 16, fontWeight: 600 }}>{sk?.name ? humanSkillName(sk.name) : '…'}</span>
             <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>trigger: <span style={{ color: 'var(--fg)' }}>{sk?.triggers?.[0] || '—'}</span></span>
-            <span className="mono trunc" style={{ fontSize: 11, color: 'var(--muted)' }}>{sk && `${home(sk.path)}/SKILL.md`}</span>
           </div>
           <button className="hv" onClick={onClose} aria-label={L('Cerrar', 'Close')} style={{ width: 30, height: 30, borderRadius: 7, display: 'grid', placeItems: 'center' }}><Icon name="close" size={15} stroke={2} /></button>
         </div>

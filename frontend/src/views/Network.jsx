@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAnalyzers } from '../lib/analyzers'
 import { api } from '../lib/api'
 import { useData, useToast } from '../lib/live'
+import { usePresence } from '../lib/motion'
 import { STATUS, UCST, home, tint } from '../lib/util'
 import { ucStatusLabel, useT } from '../lib/i18n'
 import Icon from '../components/Icons'
-import { ErrorLine } from '../components/Shared'
+import OverlayPortal from '../components/OverlayPortal'
+import { Btn } from '../components/Form'
+import { ErrorLine, ProjectIcon, StackBadges } from '../components/Shared'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import { useConfirm } from '../components/Confirm'
 import { EdgeForm, NodeForm } from '../components/GraphForms'
@@ -66,6 +69,17 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
 
   useEffect(() => { setCrumb(`${L('ecosistema', 'ecosystem')} / ${project === 'all' ? L('todos', 'all') : project}`) }, [project, setCrumb, en]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (arg) setSel(arg) }, [arg])
+  // Conserva la selección durante la animación de salida del inspector.
+  const lastSelRef = useRef(null)
+  useEffect(() => { if (sel) lastSelRef.current = sel }, [sel])
+  const paneSel = sel ?? lastSelRef.current
+  const { mounted: inspMounted, state: inspState } = usePresence(!!sel, 260)
+  useEffect(() => {
+    if (!sel) return undefined
+    const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true], [role=alertdialog]')) setSel(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sel])
 
   const nodes = data?.nodes ?? []
   const { pos, W, H } = useMemo(() => layout(nodes, projects), [nodes, projects])
@@ -143,7 +157,7 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
     try {
       const r = await api.post('/api/graph/sync', {})
       const total = Object.values(r.synced).reduce((n, x) => n + x.features, 0)
-      toast(L('Red sincronizada desde el código', 'Network synced from code'), `${total} ${L('módulos', 'modules')} · POST /api/graph/sync`)
+      toast(L('Red sincronizada desde el código', 'Network synced from code'), `${total} ${L('módulos', 'modules')}`)
       reload()
     } catch (e) { toast(L('No se pudo sincronizar', 'Sync failed'), e.message, true) } finally { setSyncing(false) }
   }
@@ -169,8 +183,8 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
 
   return (
     <section ref={netRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onWheel={onWheel}
-      className="fill-view" style={{ position: 'relative', minHeight: 0, overflow: 'hidden', cursor: dragging ? 'grabbing' : 'grab', backgroundColor: 'var(--bg)', backgroundImage: 'radial-gradient(var(--line) 1.2px, transparent 1.2px)', backgroundSize: `${24 * view.z}px ${24 * view.z}px`, backgroundPosition: `${view.px}px ${view.py}px`, touchAction: 'none' }}>
-      <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '0 0', transform: `translate(${view.px}px, ${view.py}px) scale(${view.z})` }}>
+      className="fill-view" style={{ position: 'relative', minHeight: 0, overflow: 'hidden', cursor: dragging ? 'grabbing' : 'grab', backgroundColor: 'transparent', backgroundImage: 'radial-gradient(var(--line) 1.2px, transparent 1.2px)', backgroundSize: `${24 * view.z}px ${24 * view.z}px`, backgroundPosition: `${view.px}px ${view.py}px`, touchAction: 'none' }}>
+      <div className={data ? 'net-canvas' : undefined} style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '0 0', transform: `translate(${view.px}px, ${view.py}px) scale(${view.z})` }}>
         <svg width={W} height={H} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }} aria-hidden="true">
           {intEdges.map((e) => <line key={e.id} className="edge" x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} style={{ stroke: e.c, strokeWidth: e.w, opacity: e.op, strokeDasharray: e.dash }} />)}
           {xEdges.map((x) => (
@@ -193,8 +207,8 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
             <button key={n.id} className="nnode" onClick={() => setSel(n.id)} onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} aria-label={`${isProj ? L('Proyecto', 'Project') : L('Caso de uso', 'Use case')} ${n.label}`}
               style={{ position: 'absolute', left: at.x, top: at.y, transform: 'translate(-50%, -50%)', opacity: op, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               {isProj ? <>
-                <span className="ncore" style={{ width: 78, height: 78, borderRadius: '50%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${tint(p.color, 0.22)}, var(--card) 70%)`, border: `1.5px solid ${p.color}`, boxShadow: `0 0 0 ${hot ? 8 : 5}px ${tint(p.color, hot ? 0.28 : 0.12)}, 0 0 42px ${tint(p.color, hot ? 0.55 : 0.3)}`, color: p.color }}>
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z" /><path d="M12 22V12M21 7l-9 5-9-5" /></svg>
+                <span className="ncore" style={{ width: 78, height: 78, borderRadius: '50%', overflow: 'hidden', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${tint(p.color, 0.22)}, var(--card) 70%)`, border: `1.5px solid ${p.color}`, boxShadow: `0 0 0 ${hot ? 8 : 5}px ${tint(p.color, hot ? 0.28 : 0.12)}, 0 0 42px ${tint(p.color, hot ? 0.55 : 0.3)}`, color: p.color }}>
+                  <ProjectIcon project={p} size={78} circle />
                 </span>
                 <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '3px 8px', borderRadius: 6, background: 'var(--card)', border: '1px solid var(--line)' }}>
                   <span style={{ fontWeight: 600, fontSize: 12.5, whiteSpace: 'nowrap' }}>{n.label}</span>
@@ -233,9 +247,9 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 22, height: 1, background: 'var(--subtle)' }} />{L('Relación interna (imports)', 'Internal relation (imports)')}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 22, height: 2, background: 'linear-gradient(90deg, #7C7CF0, #2FB67C)' }} />{L('Integración entre proyectos', 'Cross-project integration')}</span>
         </div>
-        <button className="hv" onClick={sync} disabled={syncing} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', background: 'var(--elev)', fontSize: 12 }}>
-          <Icon name="refresh" size={13} stroke={2} />{syncing ? L('Sincronizando…', 'Syncing…') : L('Sincronizar desde el código', 'Sync from code')}
-        </button>
+        <Btn type="button" onClick={sync} loading={syncing} style={{ padding: '6px 10px', background: 'var(--elev)', fontSize: 12 }}>
+          <Icon name="refresh" size={13} stroke={2} />{L('Sincronizar desde el código', 'Sync from code')}
+        </Btn>
         <button className="hv" onClick={() => setForm({ kind: 'node' })} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
           <Icon name="plus" size={13} stroke={2} />{L('Nuevo caso de uso', 'New use case')}
         </button>
@@ -258,7 +272,7 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
       </div>
 
       <button aria-label={L('Minimapa: clic para centrar', 'Minimap: click to center')} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); const wx = (e.clientX - r.left) / f, wy = (e.clientY - r.top) / f; setView((v) => ({ ...v, px: vw / 2 - wx * v.z, py: vh / 2 - wy * v.z })) }}
-        style={{ position: 'absolute', bottom: 14, right: sel ? panel.width + 28 : 14, width: MW + 2, height: MH + 2, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 9, overflow: 'hidden', cursor: 'crosshair' }}>
+        style={{ position: 'absolute', bottom: 14, right: 14, width: MW + 2, height: MH + 2, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 9, overflow: 'hidden', cursor: 'crosshair' }}>
         <span style={{ position: 'absolute', left: 1, top: 1, width: MW, height: MH, display: 'block' }}>
           {nodes.filter((n) => ops[n.id] > 0 && pos[n.id]).map((n) => {
             const s = n.type === 'project' ? 8 : 4
@@ -268,7 +282,7 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
         </span>
       </button>
 
-      {sel && <Inspector panel={panel} sel={sel} nodes={nodes} nodeById={nodeById} edges={edges} tasks={tasks ?? []} pOf={pOf} onSelect={setSel} onClose={() => setSel(null)} openTask={(id) => go('tasks', String(id))}
+      {inspMounted && paneSel && <Inspector panel={panel} sel={paneSel} state={inspState} nodes={nodes} nodeById={nodeById} edges={edges} tasks={tasks ?? []} pOf={pOf} onSelect={setSel} onClose={() => setSel(null)} openTask={(id) => go('tasks', String(id))}
         onEdit={(x) => setForm(x)} onDelete={removeSel} onSyncProject={async (pid) => {
           setSyncing(true)
           try {
@@ -284,7 +298,7 @@ export default function Network({ project, projects, byId, arg, go, setCrumb }) 
   )
 }
 
-function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, onClose, openTask, onEdit, onDelete, onSyncProject, syncing }) {
+function Inspector({ panel, sel, state = 'open', nodes, nodeById, edges, tasks, pOf, onSelect, onClose, openTask, onEdit, onDelete, onSyncProject, syncing }) {
   const { lang, L } = useT()
   const toast = useToast()
   const [changedAnalyzer, setChangedAnalyzer] = useState(null)
@@ -321,7 +335,7 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
       const act = tasks.filter((t) => t.project_id === n.project_id && t.status !== 'done')
       insp = {
         actions: [[L('Editar', 'Edit'), 'edit', () => onEdit({ kind: 'node', node: n })], [L('Conectar', 'Connect'), 'network', () => onEdit({ kind: 'edge', source: n.id })]],
-        kind: L('Proyecto', 'Project'), title: p.name, sub: `${p.stack || 'general'} · ${home(p.path)}`, color: p.color,
+        kind: L('Proyecto', 'Project'), title: p.name, sub: p.stack ? <StackBadges stack={p.stack} size={16} /> : 'general', color: p.color,
         stats: Object.entries(UCST).map(([k, v]) => ({ v: ucs.filter((u) => u.status === k).length, l: ucStatusLabel(k, lang), c: v.color })),
         sections: [
           { title: L('Casos de uso', 'Use cases'), items: ucs.map((u) => ({ key: u.id, label: u.label, meta: ucStatusLabel(u.status, lang), c: UCST[u.status]?.color, go: () => onSelect(u.id) })) },
@@ -338,7 +352,7 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
       const st = UCST[n.status] ?? UCST.planned
       insp = {
         actions: [[L('Editar', 'Edit'), 'edit', () => onEdit({ kind: 'node', node: n })], [L('Conectar', 'Connect'), 'network', () => onEdit({ kind: 'edge', source: n.id })], [L('Eliminar', 'Delete'), 'trash', () => onDelete(n.id), true]],
-        kind: `${L('Caso de uso', 'Use case')} · ${ucStatusLabel(n.status, lang)}`, title: n.label, sub: `${p.name}${n.meta?.path ? ' · ' + n.meta.path : ''}`, color: st.color, desc: n.description,
+        kind: `${L('Caso de uso', 'Use case')} · ${ucStatusLabel(n.status, lang)}`, title: n.label, sub: p.name, color: st.color, desc: n.description,
         stats: n.meta?.files != null ? [{ v: n.meta.files, l: L('archivos', 'files'), c: p.color }, { v: n.meta.usecases ?? 0, l: 'use cases', c: p.color }, { v: n.meta.blocs ?? 0, l: 'blocs', c: p.color }] : null,
         sections: [
           { title: L('Integraciones externas', 'External integrations'), items: xs.map((e) => xItem(e, n.id)) },
@@ -360,7 +374,9 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
   }
 
   return (
-    <aside data-panel className="slide" style={{ position: 'absolute', top: 14, right: 14, bottom: 14, width: panel.width, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 12, display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,.35)', overflow: 'hidden', cursor: 'default' }}>
+    <OverlayPortal>
+    <div className="panel-backdrop panel-backdrop--fixed" data-panel data-state={state} onClick={onClose} aria-hidden="true" />
+    <aside data-panel className="liquid-glass panel-overlay" data-state={state} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: panel.width, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'default' }}>
       <ResizeHandle panel={panel} offset={0} label={L('Cambiar el ancho del inspector', 'Resize inspector')} />
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 14, borderBottom: '1px solid var(--line)' }}>
         <span style={{ width: 10, height: 10, borderRadius: '50%', background: insp.color, marginTop: 5, flex: 'none', boxShadow: `0 0 12px ${insp.color}` }} />
@@ -427,10 +443,10 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
               {changedAnalyzer === projMeta.id ? (
                 <div style={{ padding: '9px 11px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
                   <span style={{ color: 'var(--muted)' }}>{L('Se volverán a leer los módulos de este proyecto.', 'Project modules will be rescanned.')}</span>
-                  <button type="button" className="btnp" disabled={syncing} onClick={async () => { await onSyncProject(projMeta.id); setChangedAnalyzer(null) }}
-                    style={{ alignSelf: 'flex-start', padding: '5px 11px', borderRadius: 6, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500, fontSize: 12 }}>
-                    {syncing ? L('Sincronizando…', 'Syncing…') : L('Sincronizar ahora', 'Sync now')}
-                  </button>
+                  <Btn primary type="button" loading={syncing} onClick={async () => { await onSyncProject(projMeta.id); setChangedAnalyzer(null) }}
+                    style={{ alignSelf: 'flex-start', padding: '5px 11px', borderRadius: 6, fontSize: 12 }}>
+                    {L('Sincronizar ahora', 'Sync now')}
+                  </Btn>
                 </div>
               ) : noAn && (
                 <div style={{ padding: '9px 11px', borderRadius: 8, border: '1px solid rgba(210,153,34,.45)', background: 'rgba(210,153,34,.08)', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
@@ -465,5 +481,6 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
         )}
       </div>
     </aside>
+    </OverlayPortal>
   )
 }

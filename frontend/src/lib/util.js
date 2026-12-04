@@ -11,7 +11,7 @@ export function projectColor(p, index = 0) {
 export const COLUMNS = [
   { id: 'planning', label: 'Planificación', color: '#8B93A1', statuses: ['pending', 'planning'] },
   { id: 'implementation', label: 'Implementación', color: '#4C8DFF', statuses: ['in_progress'] },
-  { id: 'testing', label: 'Testing / QA', color: '#D29922', statuses: ['testing'] },
+  { id: 'testing', label: 'Pruebas / QA', color: '#D29922', statuses: ['testing'] },
   { id: 'done', label: 'Completadas', color: '#2FB67C', statuses: ['done'] },
 ]
 export const COLUMN_TARGET = { planning: 'planning', implementation: 'in_progress', testing: 'testing', done: 'done' }
@@ -19,7 +19,7 @@ export const STATUS = {
   pending: { label: 'Pendiente', color: '#8B93A1' },
   planning: { label: 'Planificación', color: '#8B93A1' },
   in_progress: { label: 'Implementación', color: '#4C8DFF' },
-  testing: { label: 'Testing / QA', color: '#D29922' },
+  testing: { label: 'Pruebas / QA', color: '#D29922' },
   done: { label: 'Completada', color: '#2FB67C' },
 }
 export const PRIORITY = {

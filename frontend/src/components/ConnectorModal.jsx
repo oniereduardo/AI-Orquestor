@@ -19,6 +19,22 @@ const HELP = {
     "Credenciales OAuth de tu aplicación en 37signals Launchpad + ID de cuenta.",
     "OAuth credentials for your 37signals Launchpad app + Account ID.",
   ],
+  jira: [
+    "Dirección de tu sitio Atlassian, correo de la cuenta y API token generado en id.atlassian.com.",
+    "Your Atlassian site URL, account email, and API token from id.atlassian.com.",
+  ],
+  linear: [
+    "Clave API personal de Linear (Settings › API › Personal API keys) y opcionalmente tu Team ID.",
+    "Linear personal API key (Settings › API › Personal API keys) and optional Team ID.",
+  ],
+  bitbucket: [
+    "Dirección de la API de Bitbucket, tu usuario y un App Password con permiso de lectura.",
+    "Bitbucket API URL, username, and an App Password with read access.",
+  ],
+  slack: [
+    "URL de un Incoming Webhook de Slack para enviar avisos y publicar resúmenes.",
+    "A Slack Incoming Webhook URL to send alerts and publish summaries.",
+  ],
 };
 
 /** Modal compartido para configurar, probar y quitar integraciones (GitLab, GitHub, Basecamp).
@@ -32,15 +48,19 @@ export default function ConnectorModal({
   const toast = useToast();
   const confirm = useConfirm();
   const [item, setItem] = useState(initialItem);
-  const [removeLegacy, setRemoveLegacy] = useState(false);
   const isBc = item.id === "basecamp";
   const kind = item.provider ?? item.id;
   const isNew = !item.id;
   const named = !!item.provider && !item.primary; // las conexiones adicionales llevan nombre propio
   const providerName =
     kind === "github" ? "GitHub" : kind === "gitlab" ? "GitLab" : item.name;
+  const fields = item.fields?.length ? item.fields : (isBc ? ["account_id", "client_id", "client_secret", "refresh_token"] : ["url", "token"]);
+  const hasField = (f) => fields.includes(f);
   const [name, setName] = useState(named ? item.name || "" : "");
   const [url, setUrl] = useState(item.url || item.url_example || "");
+  const [email, setEmail] = useState(item.email || "");
+  const [projectKey, setProjectKey] = useState(item.project_key || "");
+  const [teamId, setTeamId] = useState(item.team_id || "");
   const [token, setToken] = useState("");
   const [accountId, setAccountId] = useState(
     item.account_id ? String(item.account_id) : "",
@@ -57,8 +77,8 @@ export default function ConnectorModal({
       ? L("llavero del sistema", "system keychain")
       : item.store === "file"
         ? L(
-            "config.json (solo este equipo, permisos 600)",
-            "config.json (this machine only, mode 600)",
+            "almacenamiento local (solo este equipo, permisos 600)",
+            "local storage (this machine only, mode 600)",
           )
         : (item.store ?? L("este equipo", "this machine"));
 
@@ -70,15 +90,20 @@ export default function ConnectorModal({
           "Ponle un nombre para reconocerla (p. ej. «GitLab de la empresa»)",
           "Give it a name you will recognise (e.g. “Company GitLab”)",
         );
-      const u = url.trim();
-      if (!u)
-        e.url = L("Indica la dirección del servidor", "Enter the server URL");
-      else if (!u.startsWith("https://"))
-        e.url = L(
-          "La dirección debe empezar por https://",
-          "URL must start with https://",
-        );
-      if (!item.configured && !token.trim())
+      if (hasField("url")) {
+        const u = url.trim();
+        if (!u)
+          e.url = L("Indica la dirección del servidor", "Enter the server URL");
+        else if (!u.startsWith("https://"))
+          e.url = L(
+            "La dirección debe empezar por https://",
+            "URL must start with https://",
+          );
+      }
+      if (hasField("email") && !email.trim()) {
+        e.email = L("Introduce tu correo o usuario", "Enter your email or username");
+      }
+      if (hasField("token") && !item.configured && !token.trim())
         e.token = L("Introduce una clave de acceso", "Enter an access token");
     } else {
       if (!accountId.trim() || !/^\d+$/.test(accountId.trim()))
@@ -98,7 +123,11 @@ export default function ConnectorModal({
 
   const buildPayload = () => {
     if (!isBc) {
-      const p = { url: url.trim().replace(/\/$/, "") };
+      const p = {};
+      if (hasField("url")) p.url = url.trim().replace(/\/$/, "");
+      if (hasField("email")) p.email = email.trim();
+      if (hasField("project_key")) p.project_key = projectKey.trim();
+      if (hasField("team_id")) p.team_id = teamId.trim();
       if (token.trim()) p.token = token.trim();
       if (named) p.name = name.trim();
       return p;
@@ -182,8 +211,8 @@ export default function ConnectorModal({
             "The connection and its key are deleted from this machine. Projects that used it go back to the automatic connection.",
           )
         : L(
-            `Las claves se borrarán de este equipo.${hasLegacy ? " También se borran las credenciales antiguas del llavero (cuenta «basecamp»)." : ""} Tus proyectos y tareas no se ven afectados.`,
-            `Keys will be deleted from this machine.${hasLegacy ? " The old keychain credentials (account “basecamp”) are deleted too." : ""} Your projects and tasks are unaffected.`,
+            "Las claves se borrarán de este equipo. Tus proyectos y tareas no se ven afectados.",
+            "Keys will be deleted from this machine. Your projects and tasks are unaffected.",
           ),
       prefix: "✕",
       command: `DELETE /api/integrations/${item.id}`,
@@ -223,13 +252,8 @@ export default function ConnectorModal({
   };
   const WHERE = {
     keyring: [L("Guardada en el llavero", "Saved in the keychain"), "#2FB67C"],
-    legacy: [
-      L("En el llavero antiguo", "In the old keychain entry"),
-      "#D29922",
-    ],
-    file: [L("Guardada en config.json", "Saved in config.json"), "#D29922"],
+    file: [L("Guardada localmente", "Saved locally"), "#D29922"],
   };
-  const hasLegacy = keys.some((k) => k.where === "legacy");
   const savedPh = (field) => {
     const w = keyOf(field)?.where;
     return w === "keyring"
@@ -237,29 +261,6 @@ export default function ConnectorModal({
       : w
         ? L("•••••••• (guardada)", "•••••••• (saved)")
         : "";
-  };
-  const adopt = async () => {
-    setBusy("adopt");
-    try {
-      const r = await api.post("/api/integrations/basecamp/adopt-legacy", {
-        remove_legacy: removeLegacy,
-      });
-      setItem(r);
-      onSaved?.(r);
-      toast(
-        L(
-          "Credenciales de Basecamp guardadas en el llavero",
-          "Basecamp credentials saved in the keychain",
-        ),
-        r.legacy_removed?.length
-          ? L("se borraron las entradas antiguas", "old entries were deleted")
-          : L("las entradas antiguas se conservan", "old entries were kept"),
-      );
-    } catch (e2) {
-      toast(L("No se pudieron pasar", "Could not move them"), e2.message, true);
-    } finally {
-      setBusy("");
-    }
   };
 
   return (
@@ -288,15 +289,11 @@ export default function ConnectorModal({
           <Btn type="button" onClick={onClose}>
             {L("Cancelar", "Cancel")}
           </Btn>
-          <Btn type="button" disabled={!!busy} onClick={saveAndTest}>
-            {busy === "test"
-              ? L("Probando…", "Testing…")
-              : L("Probar conexión", "Test connection")}
+          <Btn type="button" disabled={!!busy} loading={busy === "test"} onClick={saveAndTest}>
+            {L("Probar conexión", "Test connection")}
           </Btn>
-          <Btn primary type="submit" form="connector-form" disabled={!!busy}>
-            {busy === "save"
-              ? L("Guardando…", "Saving…")
-              : L("Guardar", "Save")}
+          <Btn primary type="submit" form="connector-form" disabled={!!busy} loading={busy === "save"}>
+            {L("Guardar", "Save")}
           </Btn>
         </>
       }
@@ -340,24 +337,68 @@ export default function ConnectorModal({
                 />
               </Field>
             )}
+            {hasField("url") && (
+              <Field
+                label={L("Dirección", "Server URL")}
+                error={err.url}
+                hint={L(
+                  `Solo https. Ejemplo: ${item.url_example}`,
+                  `HTTPS only. Example: ${item.url_example}`,
+                )}
+              >
+                <input
+                  className="mono"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder={item.url_example}
+                  style={inputStyle}
+                />
+              </Field>
+            )}
+            {hasField("email") && (
+              <Field
+                label={kind === "bitbucket" ? L("Usuario", "Username") : L("Correo electrónico", "Email")}
+                error={err.email}
+              >
+                <input
+                  className="mono"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={kind === "bitbucket" ? "usuario" : "nombre@empresa.com"}
+                  style={inputStyle}
+                />
+              </Field>
+            )}
+            {hasField("project_key") && (
+              <Field
+                label={L("Clave de proyecto (opcional)", "Project key (optional)")}
+                hint={L("Ej. ENG o APP — se usa por defecto al importar o publicar.", "E.g. ENG or APP — default for importing or publishing.")}
+              >
+                <input
+                  className="mono"
+                  value={projectKey}
+                  onChange={(e) => setProjectKey(e.target.value)}
+                  placeholder="ENG"
+                  style={inputStyle}
+                />
+              </Field>
+            )}
+            {hasField("team_id") && (
+              <Field
+                label={L("Team ID (opcional)", "Team ID (optional)")}
+                hint={L("Necesario para publicar nuevas incidencias en Linear.", "Required to publish new issues to Linear.")}
+              >
+                <input
+                  className="mono"
+                  value={teamId}
+                  onChange={(e) => setTeamId(e.target.value)}
+                  placeholder="team_..."
+                  style={inputStyle}
+                />
+              </Field>
+            )}
             <Field
-              label={L("Dirección", "Server URL")}
-              error={err.url}
-              hint={L(
-                `Solo https. Ejemplo: ${item.url_example}`,
-                `HTTPS only. Example: ${item.url_example}`,
-              )}
-            >
-              <input
-                className="mono"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder={item.url_example}
-                style={inputStyle}
-              />
-            </Field>
-            <Field
-              label={L("Clave de acceso (token)", "Access token")}
+              label={kind === "slack" ? L("URL del Webhook", "Webhook URL") : L("Clave de acceso (token)", "Access token")}
               error={err.token}
               hint={
                 item.configured
@@ -471,59 +512,6 @@ export default function ConnectorModal({
         </div>
       )}
 
-      {hasLegacy && (
-        <InfoNote
-          tone="warn"
-          title={L(
-            "Credenciales en el llavero antiguo",
-            "Credentials in the old keychain entry",
-          )}
-        >
-          <span style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span>
-              {L(
-                "Estas claves se guardaron a mano en el llavero (cuenta «basecamp»). Funcionan, pero no se gestionan desde aquí. Pásalas al llavero del orquestador para poder cambiarlas o quitarlas desde el panel.",
-                "These keys were saved by hand in the keychain (account “basecamp”). They work, but are not managed here. Move them to the orchestrator keychain entry to change or remove them from the dashboard.",
-              )}
-            </span>
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                color: "var(--fg)",
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={removeLegacy}
-                onChange={(e) => setRemoveLegacy(e.target.checked)}
-                style={{ accentColor: "var(--acc)" }}
-              />
-              {L(
-                "Borrar las entradas antiguas después de copiarlas",
-                "Delete the old entries after copying them",
-              )}
-            </label>
-            <span>
-              <Btn
-                type="button"
-                disabled={!!busy}
-                onClick={adopt}
-                style={{ padding: "5px 11px", fontSize: 12 }}
-              >
-                {busy === "adopt"
-                  ? L("Pasando…", "Moving…")
-                  : L(
-                      "Pasar al llavero del orquestador",
-                      "Move to the orchestrator keychain",
-                    )}
-              </Btn>
-            </span>
-          </span>
-        </InfoNote>
-      )}
-
       <InfoNote
         compact
         tone={item.store === "keyring" ? "info" : "warn"}
@@ -557,8 +545,8 @@ export default function ConnectorModal({
                     `In this machine’s ${storeLabel} (service “ai-orchestrator”). They never leave your machine and are never shown in the dashboard.`,
                   )
                 : L(
-                    "Este equipo no tiene llavero disponible: se guardan en config.json (permisos 600). En Linux instala secret-tool (GNOME Keyring o KWallet) para usar el llavero.",
-                    "No keychain is available on this machine: keys are stored in config.json (mode 600). On Linux, install secret-tool (GNOME Keyring or KWallet) to use the keychain.",
+                    "Este equipo no tiene llavero disponible: se guardan en almacenamiento local cifrado por permisos (600). En Linux instala secret-tool (GNOME Keyring o KWallet) para usar el llavero.",
+                    "No keychain is available on this machine: keys are stored locally (mode 600). On Linux, install secret-tool (GNOME Keyring or KWallet) to use the keychain.",
                   ),
           },
         ]}

@@ -73,7 +73,7 @@ def list_actions(project_id: Optional[str] = None, source: str = "all"):
 @router.get("/presets")
 def get_presets(project_id: Optional[str] = None):
     project = None
-    if project_id:
+    if project_id and project_id != "all":
         with get_conn() as conn:
             project = get_project_or_404(conn, project_id)
         project["detected_analyzer"] = _detect(project["path"])

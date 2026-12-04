@@ -15,6 +15,13 @@ def test_next_code_follows_latest_prefix(client):
     assert client.get("/api/tasks/next-code", params={"project_id": "alpha"}).json()["code"] == "AL-011"
 
 
+def test_next_code_supports_digits_in_prefix(client):
+    _new(client, code="S2S-001")
+    _new(client, code="S2S-025")
+    r = client.get("/api/tasks/next-code", params={"project_id": "alpha"}).json()
+    assert r["code"] == "S2S-026" and r["prefix"] == "S2S-"
+
+
 def test_duplicate_code_is_rejected(client):
     _new(client, code="DUP-001")
     assert client.post("/api/tasks", json={"project_id": "alpha", "title": "x", "code": "DUP-001"}).status_code == 409
@@ -99,6 +106,15 @@ def test_task_commits_and_repo_task_links(client, root):
 
     r_none = client.get(f"/api/tasks/{t_no_code['id']}/commits").json()
     assert r_none["code"] is None and r_none["commits"] == []
+
+    # Una tarea sin código sí vincula commits que mencionen #<id> o hashes explícitos en PATCH, junto con sus archivos.
+    t_hash = _new(client, project_id="commits-demo", title="Por hash")
+    (repo / "lib" / "by_id.dart").write_text("void id() {}\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", f"feat: cambio por id (#{t_hash['id']})")
+    r_id = client.get(f"/api/tasks/{t_hash['id']}/commits").json()
+    assert len(r_id["commits"]) == 1
+    assert "lib/by_id.dart" in r_id["files"]
 
     assert client.get("/api/tasks/999999/commits").status_code == 404
 

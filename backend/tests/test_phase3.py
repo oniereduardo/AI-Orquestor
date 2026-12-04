@@ -9,8 +9,9 @@ from app.routers import integrations, repo
 
 def test_integrations_lifecycle(client):
     items = {i["id"]: i for i in client.get("/api/integrations").json()["integrations"]}
-    assert set(items) == {"gitlab", "github", "basecamp", "jira"} and items["jira"]["status"] == "soon"
-    assert client.put("/api/integrations/jira", json={"url": "https://x"}).status_code == 409
+    assert {"gitlab", "github", "basecamp", "jira", "linear", "bitbucket", "slack"}.issubset(set(items)) and items["jira"]["status"] == "off"
+    assert client.put("/api/integrations/jira", json={"url": "https://x"}).status_code == 200
+    assert client.delete("/api/integrations/jira").status_code == 200
     assert client.put("/api/integrations/gitlab", json={"url": "http://inseguro"}).status_code == 400
     r = client.put("/api/integrations/gitlab", json={"url": "https://127.0.0.1:9", "token": "glpat-PRUEBA"})
     assert r.status_code == 200 and "glpat-PRUEBA" not in r.text and r.json()["status"] == "ok"
@@ -76,12 +77,25 @@ def test_github_and_hosting(client, root, monkeypatch):
 
 
 def test_report_template(client, root):
-    client.patch("/api/settings", json={"report": {"hours": 120, "title": "Informe de {mes}"}})
-    r = client.post("/api/actions/monthly-report", json={"month": "2026-11"}).json()
-    assert sum(p["suggested_hours"] for p in r["projects"]) in (0, 120, 119, 121)
-    art = client.get("/api/artifacts/general/reporte-mensual-2026-11.md").json()
-    assert art["title"] == "Informe de noviembre 2026" and "120 h" in art["content"]
-    assert client.get("/api/settings").json()["report"]["language"] == "es"
+    client.patch("/api/settings", json={"report": {"title": "Informe de {mes}", "accent": "#2FB67C", "font": "serif", "density": "airy"}})
+    r = client.post("/api/actions/monthly-report", json={"month": "2026-11", "project_id": "all"}).json()
+    assert isinstance(r["projects"], list) and len(r["artifacts"]) >= 2
+    art_a = client.get("/api/artifacts/alpha/reporte-mensual-2026-11.md").json()
+    art_b = client.get("/api/artifacts/beta/reporte-mensual-2026-11.md").json()
+    assert art_a["title"].startswith("Informe de noviembre 2026")
+    assert art_b["title"].startswith("Informe de noviembre 2026")
+    rep = client.get("/api/settings").json()["report"]
+    assert rep["language"] == "es" and rep["accent"] == "#2FB67C" and rep["font"] == "serif" and "hours" not in rep
+
+    # Switching report language to English and running for only 'alpha' updates only alpha, leaving beta intact
+    client.patch("/api/settings", json={"report": {"language": "en", "title": "Reporte mensual · {mes}"}})
+    r_one = client.post("/api/actions/monthly-report", json={"month": "2026-11", "project_id": "alpha"}).json()
+    assert r_one["count"] == 1
+    art_en = client.get("/api/artifacts/alpha/reporte-mensual-2026-11.md").json()
+    art_b_after = client.get("/api/artifacts/beta/reporte-mensual-2026-11.md").json()
+    assert art_en["title"].startswith("Monthly report · November 2026") and "## Summary" in art_en["content"]
+    assert art_b_after["title"].startswith("Informe de noviembre 2026")
+    client.patch("/api/settings", json={"report": {"language": "es", "title": "Reporte mensual · {mes}"}})
 
 
 def test_custom_action_project_modes(client):
@@ -118,27 +132,16 @@ def test_integration_keys_status_never_expose_values(client):
     client.delete("/api/integrations/github")
     gh = next(i for i in client.get("/api/integrations").json()["integrations"] if i["id"] == "github")
     assert gh["keys"][0]["where"] is None
-    # sin credenciales antiguas en el llavero: no hay nada que pasar
-    assert client.post("/api/integrations/basecamp/adopt-legacy", json={}).status_code == 404
 
 
-def test_removing_basecamp_also_drops_legacy_credentials(client, tmp_path, monkeypatch):
-    legacy = {"client_id": "old-id", "client_secret": "old-secret", "refresh_token": "old-rt"}
-    deleted = []
-    monkeypatch.setattr(integrations, "_legacy_keychain", lambda k: "" if deleted else legacy[k])
-    monkeypatch.setattr(integrations, "_delete_legacy_basecamp", lambda: deleted.extend(["BC_CLIENT_ID"]) or ["BC_CLIENT_ID"])
-    client.patch("/api/basecamp/config", json={"account_id": 99})
-    client.patch("/api/settings", json={})  # sin cambios
+def test_removing_basecamp_clears_stored_credentials(client):
+    client.put("/api/integrations/basecamp", json={
+        "account_id": 99, "client_id": "cid", "client_secret": "csec", "refresh_token": "rtok",
+    })
     item = lambda: next(i for i in client.get("/api/integrations").json()["integrations"] if i["id"] == "basecamp")  # noqa: E731
-    assert item()["configured"] and item()["legacy_keychain"]
+    assert item()["configured"] is True
     r = client.delete("/api/integrations/basecamp").json()
-    assert r["status"] == "off" and r["configured"] is False and r["legacy_removed"] == ["BC_CLIENT_ID"]
-    # aunque una entrada antigua no se hubiera podido borrar, ya no cuenta como configurado
-    deleted.clear()
+    assert r["status"] == "off" and r["configured"] is False
     assert item()["configured"] is False
     body = {"project_id": 1, "todoset_id": 2, "listas": [{"nombre": "G", "tareas": [{"titulo": "t", "dias": 1}]}]}
     assert client.post("/api/basecamp/run", json=body).status_code == 400
-    # volver a usar las antiguas es una decisión explícita
-    assert client.post("/api/integrations/basecamp/adopt-legacy", json={}).status_code == 200
-    assert item()["configured"]
-    client.delete("/api/integrations/basecamp")

@@ -12,8 +12,12 @@ def test_fresh_user_full_onboarding_and_plan_approval(client, root, tmp_path, mo
     empty_root.mkdir()
     monkeypatch.setattr(defaults, "ORCH_ROOT", empty_root)
     created = defaults.seed()
-    assert set(created) == {"core-rules/", "skills/", "ORCHESTRATOR.md", "mcps/mcps.json",
-                            "templates/flutter-clean/", "templates/spring-boot-modulo/"}
+    assert set(created) == {
+        "core-rules/", "skills/", "ORCHESTRATOR.md", "mcps/mcps.json",
+        "templates/flutter-clean/", "templates/spring-boot-modulo/",
+        "templates/react-vite-feature/", "templates/python-fastapi-module/",
+        "templates/node-express-module/", "templates/go-clean-package/",
+    }
     assert (empty_root / "ORCHESTRATOR.md").exists()
     assert (empty_root / "core-rules" / "00-orchestrator-protocol.md").exists()
     assert json.loads((empty_root / "mcps" / "mcps.json").read_text(encoding="utf-8"))["servers"] == []

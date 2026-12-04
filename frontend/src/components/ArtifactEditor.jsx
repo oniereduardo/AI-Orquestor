@@ -122,20 +122,16 @@ export default function ArtifactEditor({
             style={{ fontSize: 10.5, color: "var(--muted)" }}
           >
             {L(
-              "Markdown · se guarda en ~/.ai-orchestrator · ⌘S",
-              "Markdown · saved in ~/.ai-orchestrator · ⌘S",
+              "Guardado local automático · ⌘S",
+              "Saved locally in workspace · ⌘S",
             )}
           </span>
           <span style={{ marginLeft: "auto" }} />
           <Btn type="button" onClick={close}>
             {L("Cancelar", "Cancel")}
           </Btn>
-          <Btn primary type="button" onClick={save} disabled={busy || !loaded}>
-            {busy
-              ? L("Guardando…", "Saving…")
-              : editing
-                ? L("Guardar", "Save")
-                : L("Crear", "Create")}
+          <Btn primary type="button" onClick={save} disabled={!loaded} loading={busy}>
+            {editing ? L("Guardar", "Save") : L("Crear", "Create")}
           </Btn>
         </>
       }

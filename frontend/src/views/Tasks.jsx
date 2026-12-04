@@ -3,20 +3,23 @@ import { api, qs } from '../lib/api'
 import { useData, useLive, useToast } from '../lib/live'
 import { useSettings } from '../lib/settings'
 import { useScrollLock } from '../lib/scroll'
+import { usePresence } from '../lib/motion'
 import { ResizeHandle, usePanelWidth } from '../components/Resizable'
 import { COLUMNS, COLUMN_TARGET, PRIORITY, STATUS, ago, tint } from '../lib/util'
 import { columnLabel, priorityLabel, statusLabel, useT } from '../lib/i18n'
 import { DEFAULT_FILTERS, countActiveFilters, filterTasks } from '../lib/taskFilters'
 import Icon from '../components/Icons'
+import OverlayPortal from '../components/OverlayPortal'
 import Markdown from '../components/Markdown'
 import Chat from '../components/Chat'
 import TaskForm from '../components/TaskForm'
-import { inputStyle } from '../components/Form'
-import { Empty, ErrorLine } from '../components/Shared'
+import TaskGantt from '../components/TaskGantt'
+import { Btn, GlassTabs, inputStyle } from '../components/Form'
+import { CountUp, Empty, ErrorLine, ProjectIcon } from '../components/Shared'
 
 export { Empty, ErrorLine }
 
-const LIST_COLS = '84px minmax(240px, 1fr) 120px 140px 90px 110px 100px'
+const LIST_COLS = '136px minmax(280px, 1fr) 76px 136px 86px 96px 96px'
 
 function decorate(t, byId) {
   const p = byId[t.project_id] ?? { short: t.project_id, color: '#8B93A1' }
@@ -88,7 +91,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
   const examples = allTasks.filter((t) => t.tags?.includes('ejemplo')).length
   const toast = useToast()
   const removeExamples = async () => {
-    try { const r = await api.del('/api/actions/seed-examples'); toast(L(`${r.deleted} tareas de ejemplo eliminadas`, `${r.deleted} sample tasks removed`), 'DELETE /api/actions/seed-examples') } catch (e) { toast(L('No se pudieron quitar', 'Could not remove'), e.message, true) }
+    try { const r = await api.del('/api/actions/seed-examples'); toast(L(`${r.deleted} tareas de ejemplo eliminadas`, `${r.deleted} sample tasks removed`)) } catch (e) { toast(L('No se pudieron quitar', 'Could not remove'), e.message, true) }
   }
   const columns = COLUMNS.map((c) => {
     const ts = tasks.filter((t) => c.statuses.includes(t.status))
@@ -101,6 +104,10 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
   const curName = project === 'all' ? L('Todos los proyectos', 'All projects') : byId[project]?.name
   const flashing = (t) => (Date.now() - (live.flash[t.id] ?? 0) < 2500 ? 'flash' : '')
   const open = (t) => (selecting ? toggleSelect(t.id) : go('tasks', String(t.id)))
+  // Mantiene el detalle montado durante su animación de salida.
+  const [lastDrawerArg, setLastDrawerArg] = useState(null)
+  useEffect(() => { if (arg) setLastDrawerArg(arg) }, [arg])
+  const { mounted: drawerMounted, state: drawerState } = usePresence(!!arg, 260)
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'n' || e.metaKey || e.ctrlKey || e.altKey || form || arg) return
@@ -111,10 +118,21 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
     return () => window.removeEventListener('keydown', onKey)
   }, [form, arg])
 
+  const [dragId, setDragId] = useState(null)
+  const [dragCol, setDragCol] = useState(null)
+  const [droppedId, setDroppedId] = useState(null)
+
   const drop = async (e, col) => {
+    e.preventDefault()
     const id = Number(e.dataTransfer.getData('text/task'))
+    setDragId(null)
+    setDragCol(null)
     const t = tasks.find((x) => x.id === id)
-    if (t && !col.statuses.includes(t.status)) await api.patch(`/api/tasks/${id}`, { status: COLUMN_TARGET[col.id], note: L('Movida desde el tablero', 'Moved from board') })
+    if (t && !col.statuses.includes(t.status)) {
+      setDroppedId(id)
+      setTimeout(() => setDroppedId((cur) => (cur === id ? null : cur)), 380)
+      await api.patch(`/api/tasks/${id}`, { status: COLUMN_TARGET[col.id], note: L('Movida desde el tablero', 'Moved from board') })
+    }
   }
 
   const selStyle = { ...inputStyle, width: 'auto', padding: '5px 9px', fontSize: 12, background: 'var(--card)' }
@@ -123,18 +141,22 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
   return (
     <section style={{ padding: '16px 20px 24px', display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', padding: 3, borderRadius: 8, background: 'var(--elev)', gap: 2 }} role="tablist">
-          {[['kanban', 'Kanban', 'kanban'], ['list', L('Lista', 'List'), 'list']].map(([id, label, icon]) => (
-            <button key={id} role="tab" aria-selected={mode === id} className={`seg ${mode === id ? 'on' : ''}`} onClick={() => setMode(id)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 6, color: 'var(--muted)' }}>
-              <Icon name={icon} size={14} stroke={2} />{label}
-            </button>
-          ))}
-        </div>
+        <GlassTabs
+          value={mode}
+          onChange={setMode}
+          label={L('Vista del tablero', 'Board view')}
+          btnStyle={{ padding: '5px 10px' }}
+          options={[
+            { id: 'kanban', label: 'Kanban', icon: 'kanban' },
+            { id: 'list', label: L('Lista', 'List'), icon: 'list' },
+            { id: 'gantt', label: 'Gantt', icon: 'gantt' },
+          ]}
+        />
         <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>
           {activeFilters ? L(`${tasks.length} de ${allTasks.length}`, `${tasks.length} of ${allTasks.length}`) : tasks.length} {L('tareas', 'tasks')} · {activeN} {L('activas', 'active')} · {curName}
         </span>
         {examples > 0 && <button className="hv" onClick={removeExamples} style={{ padding: '4px 10px', borderRadius: 999, border: '1px dashed var(--line)', fontSize: 11.5, color: 'var(--muted)' }}>{L(`Quitar ${examples} tareas de ejemplo`, `Remove ${examples} sample tasks`)}</button>}
-        <span className="mono trunc" style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--muted)', maxWidth: 380 }}>{live.lastEvent}</span>
+        <span style={{ marginLeft: 'auto' }} />
         {allTasks.length > 0 && (
           <button className={`hv ${selecting ? 'seg on' : ''}`} onClick={toggleSelecting} style={{ padding: '6px 11px', borderRadius: 7, border: '1px solid var(--line)', fontSize: 12 }}>
             {selecting ? L('Salir de selección', 'Exit selection') : L('Seleccionar', 'Select')}
@@ -150,7 +172,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
           <label style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '0 9px', height: 30, borderRadius: 7, border: '1px solid var(--line)', background: 'var(--card)', flex: '1 1 200px', maxWidth: 280 }}>
             <Icon name="search" size={13} stroke={2} style={{ color: 'var(--muted)' }} />
             <span className="sr-only">{L('Buscar tareas', 'Search tasks')}</span>
-            <input value={filters.q} onChange={setFilter('q')} placeholder={L('Buscar por texto o código…', 'Search by text or code…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', fontSize: 12 }} />
+            <input className="bare-input" value={filters.q} onChange={setFilter('q')} placeholder={L('Buscar por texto o código…', 'Search by text or code…')} style={{ flex: 1, border: 0, outline: 'none', background: 'transparent', fontSize: 12 }} />
           </label>
           <select aria-label={L('Filtrar por agente', 'Filter by agent')} value={filters.agent} onChange={setFilter('agent')} style={selStyle}>
             <option value="">{L('Todos los agentes', 'All agents')}</option>
@@ -216,34 +238,52 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
         <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto', paddingBottom: 4 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(250px, 1fr))', gap: 12, minWidth: 1040, alignItems: 'start' }}>
             {columns.map((col) => (
-              <div key={col.id} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(e, col)} style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, display: 'flex', flexDirection: 'column', minHeight: 420 }}>
+              <div
+                key={col.id}
+                className={`kanban-col ${dragCol === col.id ? 'drop-over' : ''}`}
+                onDragOver={(e) => { e.preventDefault(); if (dragCol !== col.id) setDragCol(col.id) }}
+                onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragCol((c) => (c === col.id ? null : c)) }}
+                onDrop={(e) => drop(e, col)}
+                style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, display: 'flex', flexDirection: 'column', minHeight: 420 }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: col.color }} />
                   <span className="mono" style={{ fontSize: 11, letterSpacing: '.05em', textTransform: 'uppercase', fontWeight: 500 }}>{columnLabel(col.id, lang)}</span>
-                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto', padding: '0 6px', borderRadius: 4, background: 'var(--elev)' }}>{data ? col.tasks.length : '–'}</span>
+                  <span className="mono tnum" style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto', padding: '0 6px', borderRadius: 4, background: 'var(--elev)' }}>{data ? <CountUp value={col.tasks.length} duration={280} /> : '–'}</span>
                 </div>
-                <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 'calc(100vh - 230px)', overflowY: 'auto' }}>
+                <div className="scroll-shadows" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 'calc(100vh - 230px)', overflowY: 'auto' }}>
                   {!data && Array.from({ length: 3 }).map((_, i) => <div key={i} className="skel" style={{ height: 92 }} />)}
-                  {col.tasks.map((t) => {
+                  {col.tasks.map((t, idx) => {
                     const isChecked = selected.has(t.id)
+                    const stagger = tasks.length <= 60 ? 'stagger-item' : ''
                     return (
-                      <button key={t.id} draggable={!selecting} onDragStart={(e) => e.dataTransfer.setData('text/task', String(t.id))} className={`card ${flashing(t)} ${parseInt(arg, 10) === t.id || isChecked ? 'is-selected' : ''}`} aria-current={parseInt(arg, 10) === t.id || undefined} onClick={() => open(t)} style={{ textAlign: 'left', width: '100%', background: 'var(--bg)', border: `1px solid ${isChecked ? 'var(--acc)' : 'var(--line)'}`, borderRadius: 8, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <button
+                        key={t.id}
+                        draggable={!selecting}
+                        onDragStart={(e) => { e.dataTransfer.setData('text/task', String(t.id)); setDragId(t.id) }}
+                        onDragEnd={() => { setDragId(null); setDragCol(null) }}
+                        className={`card ${stagger} ${flashing(t)} ${dragId === t.id ? 'is-dragging' : ''} ${droppedId === t.id ? 'just-dropped' : ''} ${parseInt(arg, 10) === t.id || isChecked ? 'is-selected' : ''}`}
+                        aria-current={parseInt(arg, 10) === t.id || undefined}
+                        onClick={() => open(t)}
+                        style={{ '--i': idx, textAlign: 'left', width: '100%', background: 'var(--bg)', border: `1px solid ${isChecked ? 'var(--acc)' : 'var(--line)'}`, borderRadius: 8, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}
+                      >
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                           {selecting && <input type="checkbox" checked={isChecked} onChange={() => {}} aria-label={L(`Seleccionar ${t.ref}`, `Select ${t.ref}`)} style={{ accentColor: 'var(--acc)', pointerEvents: 'none' }} />}
-                          <ProjBadge p={t.p} />
-                          {t.sprint && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)' }}>{t.sprint}</span>}
+                          <ProjectIcon project={t.p} size={18} />
+                          {t.sprint && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{t.sprint}</span>}
+                          {t.estimated_hours != null && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{t.estimated_hours} h</span>}
                           {(t.blocked_by?.length > 0 || t.tags?.includes('blocked')) && (
                             <span className="mono" title={t.blocked_by?.length ? `${L('Bloqueada por', 'Blocked by')}: ${t.blocked_by.map((d) => `${d.code || '#' + d.id} ${d.title}`).join(', ')}` : L('Bloqueada', 'Blocked')}
-                              style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, color: '#F05252', border: '1px solid rgba(240,82,82,.35)' }}>
+                              style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, color: '#F05252', border: '1px solid rgba(240,82,82,.35)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
                               {t.blocked_by?.length ? `${L('bloqueada por', 'blocked by')} ${t.blocked_by.slice(0, 2).map((d) => d.code || `#${d.id}`).join(', ')}${t.blocked_by.length > 2 ? ` +${t.blocked_by.length - 2}` : ''}` : L('bloqueada', 'blocked')}
                             </span>
                           )}
                           <PrioBars t={t} lang={lang} />
-                          <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{t.ref}</span>
+                          <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)', flex: 'none', whiteSpace: 'nowrap' }}>{t.code ? <>{t.code} <span style={{ opacity: 0.65 }}>· #{t.id}</span></> : `#${t.id}`}</span>
                         </span>
                         <span style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4 }}>{t.title}</span>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span style={{ flex: 1, height: 4, borderRadius: 2, background: 'var(--elev)', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${t.pct}%`, background: col.color, borderRadius: 2 }} /></span>
+                          <span className="pbar-track" style={{ flex: 1, height: 4 }}><span className="pbar-fill" style={{ background: col.color, transform: `scaleX(${Math.max(0, Math.min(1, (t.pct ?? 0) / 100))})` }} /></span>
                           <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{t.sub}</span>
                           <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{ago(t.updated_at, Date.now(), lang)}</span>
                         </span>
@@ -256,29 +296,38 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
             ))}
           </div>
         </div>
+      ) : mode === 'gantt' ? (
+        <TaskGantt
+          tasks={tasks}
+          arg={arg}
+          selecting={selecting}
+          selected={selected}
+          onOpen={open}
+        />
       ) : (
         <div style={{ overflowX: 'auto', overscrollBehaviorY: 'auto', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--card)' }}>
-          <div style={{ minWidth: 900 }}>
-            <div className="mono" style={{ display: 'grid', gridTemplateColumns: listCols, gap: 12, padding: '9px 14px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)', alignItems: 'center' }}>
+          <div style={{ minWidth: 980 }}>
+            <div className="mono" style={{ display: 'grid', gridTemplateColumns: listCols, gap: 14, padding: '10px 16px', fontSize: 10.5, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)', borderBottom: '1px solid var(--line)', alignItems: 'center' }}>
               {selecting && <input type="checkbox" aria-label={L('Seleccionar todas', 'Select all')} checked={tasks.length > 0 && visibleSelectedIds.length === tasks.length} onChange={(e) => (e.target.checked ? selectAllVisible() : clearSelection())} style={{ accentColor: 'var(--acc)' }} />}
-              <span>ID</span><span>{L('Tarea', 'Task')}</span><span>{L('Proyecto', 'Project')}</span><span>{L('Fase', 'Phase')}</span><span>{L('Prioridad', 'Priority')}</span><span>{L('Subtareas', 'Subtasks')}</span><span>{L('Actualizada', 'Updated')}</span>
+              <span>ID</span><span>{L('Tarea', 'Task')}</span><span>{L('Proyecto', 'Project')}</span><span>{L('Fase', 'Phase')}</span><span>{L('Prioridad', 'Priority')}</span><span>{L('Subtareas', 'Subtasks')}</span><span style={{ textAlign: 'right' }}>{L('Actualizada', 'Updated')}</span>
             </div>
             {!data && <div style={{ padding: 12 }}>{Array.from({ length: 8 }).map((_, i) => <div key={i} className="skel" style={{ height: 30, marginBottom: 6 }} />)}</div>}
             {listRows.map((t) => {
               const isChecked = selected.has(t.id)
               return (
-                <button key={t.id} className={`hv ${flashing(t)} ${parseInt(arg, 10) === t.id || isChecked ? 'is-selected' : ''}`} aria-current={parseInt(arg, 10) === t.id || undefined} onClick={() => open(t)} style={{ width: '100%', display: 'grid', gridTemplateColumns: listCols, gap: 12, padding: '10px 14px', textAlign: 'left', alignItems: 'center', borderBottom: '1px solid var(--line)' }}>
+                <button key={t.id} className={`hv ${flashing(t)} ${parseInt(arg, 10) === t.id || isChecked ? 'is-selected' : ''}`} aria-current={parseInt(arg, 10) === t.id || undefined} onClick={() => open(t)} style={{ width: '100%', display: 'grid', gridTemplateColumns: listCols, gap: 14, padding: '11px 16px', textAlign: 'left', alignItems: 'center', borderBottom: '1px solid var(--line)' }}>
                   {selecting && <input type="checkbox" checked={isChecked} onChange={() => {}} aria-label={L(`Seleccionar ${t.ref}`, `Select ${t.ref}`)} style={{ accentColor: 'var(--acc)', pointerEvents: 'none' }} />}
-                  <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>{t.ref}</span>
-                  <span className="trunc" style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  <span className="mono trunc" style={{ fontSize: 11.5, color: 'var(--muted)', minWidth: 0 }}>{t.code ? <>{t.code} <span style={{ opacity: 0.65 }}>· #{t.id}</span></> : `#${t.id}`}</span>
+                  <span style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                     <span className="trunc">{t.title}</span>
+                    {t.estimated_hours != null && <span className="mono" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--elev)', color: 'var(--muted)', flex: 'none' }}>{t.estimated_hours} h</span>}
                     {t.blocked_by?.length > 0 && <span className="mono" style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, color: '#F05252', border: '1px solid rgba(240,82,82,.35)', flex: 'none' }}>{L('bloqueada por', 'blocked by')} {t.blocked_by.map((d) => d.code || `#${d.id}`).join(', ')}</span>}
                   </span>
-                  <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11 }}><Dot c={t.p.color} />{t.p.short}</span>
-                  <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11 }}><Dot c={STATUS[t.status].color} />{statusLabel(t.status, lang)}</span>
-                  <span style={{ fontSize: 12, color: t.pr.color }}>{priorityLabel(t.priority, lang)}</span>
-                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{t.sub} · {t.pct}%</span>
-                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{ago(t.updated_at, Date.now(), lang)}</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><ProjectIcon project={t.p} size={22} /></span>
+                  <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, minWidth: 0 }}><Dot c={STATUS[t.status].color} /><span className="trunc">{statusLabel(t.status, lang)}</span></span>
+                  <span style={{ fontSize: 12, color: t.pr.color, whiteSpace: 'nowrap' }}>{priorityLabel(t.priority, lang)}</span>
+                  <span className="mono tnum" style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{t.sub} · {t.pct}%</span>
+                  <span className="mono tnum" style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', textAlign: 'right' }}>{ago(t.updated_at, Date.now(), lang)}</span>
                 </button>
               )
             })}
@@ -287,7 +336,7 @@ export default function Tasks({ project, projects, byId, configuredAgents = [], 
         </div>
       )}
 
-      {arg && <TaskDrawer id={parseInt(arg, 10)} initialTab={arg.split(':')[1]} byId={byId} allTasks={allTasks} agentsList={agentsList} onOpenTask={(tid) => go('tasks', String(tid))} onClose={() => go('tasks')} onEdit={(task) => setForm({ task })} />}
+      {drawerMounted && lastDrawerArg && <TaskDrawer id={parseInt(lastDrawerArg, 10)} initialTab={lastDrawerArg.split(':')[1]} state={drawerState} byId={byId} allTasks={allTasks} agentsList={agentsList} onOpenTask={(tid) => go('tasks', String(tid))} onClose={() => go('tasks')} onEdit={(task) => setForm({ task })} go={go} />}
       {form && <TaskForm task={form.task} projects={projects} agentsList={agentsList} defaultProject={project !== 'all' ? project : undefined}
         onClose={() => setForm(null)} onSaved={(t) => { if (!form.task) go('tasks', String(t.id)) }} onDeleted={() => go('tasks')} />}
     </section>
@@ -328,7 +377,7 @@ function EmptyBoard({ project, projects, go, onNew }) {
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
         <button className="btnp" onClick={onNew} disabled={!projects.length} style={{ padding: '7px 14px', borderRadius: 7, background: 'var(--acc)', color: 'var(--accfg)', fontWeight: 500 }}>{L('Crear una tarea', 'Create a task')}</button>
-        <button className="hv" onClick={seed} disabled={busy} style={{ padding: '7px 14px', borderRadius: 7, border: '1px solid var(--line)' }}>{busy ? L('Cargando…', 'Loading…') : L('Cargar tareas de ejemplo', 'Load sample tasks')}</button>
+        <Btn type="button" onClick={seed} loading={busy}>{L('Cargar tareas de ejemplo', 'Load sample tasks')}</Btn>
         <button className="hv" onClick={() => go('docs', 'core-rules/00-orchestrator-protocol.md')} style={{ padding: '7px 14px', borderRadius: 7, border: '1px solid var(--line)' }}>{L('Revisar reglas del orquestador', 'Review orchestrator rules')}</button>
       </div>
       <div className="mono" style={{ display: 'flex', gap: 18, flexWrap: 'wrap', justifyContent: 'center', fontSize: 11, color: 'var(--muted)', paddingTop: 6 }}>
@@ -345,14 +394,14 @@ export function Dot({ c, s = 6 }) {
 }
 export function ProjBadge({ p }) {
   return (
-    <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '2px 7px 2px 6px', borderRadius: 5, background: tint(p.color, 0.14), color: 'var(--fg)', whiteSpace: 'nowrap' }}>
-      <Dot c={p.color} />{p.short}
+    <span className="mono" title={p.name || p.short} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, padding: '2px 7px 2px 6px', borderRadius: 5, background: tint(p.color, 0.14), color: 'var(--fg)', whiteSpace: 'nowrap', minWidth: 0, flex: '0 1 auto' }}>
+      <Dot c={p.color} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{p.short}</span>
     </span>
   )
 }
 function PrioBars({ t, lang }) {
   return (
-    <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'flex-end', gap: 2, height: 11 }} role="img" aria-label={`${lang === 'en' ? 'Priority' : 'Prioridad'} ${priorityLabel(t.priority, lang).toLowerCase()}`}>
+    <span style={{ marginLeft: 'auto', flex: 'none', display: 'flex', alignItems: 'flex-end', gap: 2, height: 11 }} role="img" aria-label={`${lang === 'en' ? 'Priority' : 'Prioridad'} ${priorityLabel(t.priority, lang).toLowerCase()}`}>
       {t.bars.map((b, i) => <span key={i} style={{ width: 3, height: b.h, borderRadius: 1, background: b.c }} />)}
     </span>
   )
@@ -412,7 +461,7 @@ function Subtasks({ t }) {
       <form onSubmit={add} style={{ display: 'flex', gap: 6, marginTop: 4 }}>
         <label className="sr-only" htmlFor={`sub-${t.id}`}>{L('Nueva subtarea', 'New subtask')}</label>
         <input id={`sub-${t.id}`} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L('Añadir subtarea…', 'Add subtask…')} style={{ ...inputStyle, padding: '5px 9px', fontSize: 12.5 }} />
-        <button type="submit" className="hv" disabled={!title.trim() || busy} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, flex: 'none' }}>{L('Añadir', 'Add')}</button>
+        <Btn type="submit" disabled={!title.trim()} loading={busy} style={{ padding: '4px 10px', borderRadius: 6, fontSize: 12, flex: 'none' }}>{L('Añadir', 'Add')}</Btn>
       </form>
     </section>
   )
@@ -469,7 +518,7 @@ function Dependencies({ t, allTasks, onOpenTask }) {
           <option value="">{L('Añadir «bloqueada por»…', 'Add “blocked by”…')}</option>
           {candidates.map((c) => <option key={c.id} value={c.id}>{c.ref} · {c.title}</option>)}
         </select>
-        <button type="submit" className="hv" disabled={!pick || busy} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12, flex: 'none' }}>{L('Añadir', 'Add')}</button>
+        <Btn type="submit" disabled={!pick} loading={busy} style={{ padding: '4px 10px', borderRadius: 6, fontSize: 12, flex: 'none' }}>{L('Añadir', 'Add')}</Btn>
       </form>
       {depError && (
         <div role="alert" style={{ padding: '7px 10px', borderRadius: 7, border: '1px solid rgba(210,153,34,.45)', background: 'rgba(210,153,34,.09)', color: '#D29922', fontSize: 12 }}>
@@ -492,7 +541,10 @@ function Dependencies({ t, allTasks, onOpenTask }) {
 
 const AGENTS = ['Claude Code', 'Antigravity', 'OpenCode']
 
-function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpenTask, onClose, onEdit }) {
+// Ancho mínimo del detalle: por debajo, las pestañas (Plan, Archivos, Commits…) no caben en una línea.
+const DRAWER_MIN_WIDTH = 600
+
+function TaskDrawer({ id, initialTab, state = 'open', byId, allTasks, agentsList = AGENTS, onOpenTask, onClose, onEdit, go }) {
   const { lang, en, L } = useT()
   const [tab, setTab] = useState(initialTab || 'plan')
   const [review, setReview] = useState(null)
@@ -502,7 +554,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
   const { data: t, error } = useData(`/api/tasks/${id}`, ['task', 'log', 'test', 'message'])
   const { data: commitsData, error: commitsError } = useData(`/api/tasks/${id}/commits`, ['task', 'repo'])
   useScrollLock()
-  const panel = usePanelWidth('task-drawer', { initial: 580, min: 420, max: () => window.innerWidth - 80 })
+  const panel = usePanelWidth('task-drawer', { initial: 580, min: DRAWER_MIN_WIDTH, max: () => window.innerWidth - 80 })
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true]') && onClose()
     window.addEventListener('keydown', onKey)
@@ -510,7 +562,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
   }, [onClose])
 
   const p = t ? byId[t.project_id] ?? { short: t.project_id, color: '#8B93A1' } : null
-  const files = t ? [...new Set([...splitFiles(t.files), ...t.logs.flatMap((l) => splitFiles(l.data?.files))])] : []
+  const files = t ? [...new Set([...splitFiles(t.files), ...t.logs.flatMap((l) => splitFiles(l.data?.files)), ...(commitsData?.files ?? [])])] : []
   const doneSubs = t ? t.subtasks.filter((s) => s.status === 'done').length : 0
   const last = t?.tests?.[0]
   const unread = t ? t.messages.filter((m) => m.recipient === 'Usuario' && !m.read_at).length : 0
@@ -539,9 +591,9 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
   ]
 
   return (
-    <>
-      <div className="fade" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.5)', zIndex: 50 }} />
-      <aside className="slide" role="dialog" aria-label={L('Detalle de tarea', 'Task details')} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: `min(${panel.width}px, 100vw)`, background: 'var(--card)', borderLeft: '1px solid var(--line)', zIndex: 51, display: 'flex', flexDirection: 'column', boxShadow: '-24px 0 60px rgba(0,0,0,.35)' }}>
+    <OverlayPortal>
+      <div className="panel-backdrop panel-backdrop--fixed" data-state={state} onClick={onClose} style={{ zIndex: 50 }} />
+      <aside className="liquid-glass panel-overlay panel-overlay--flush" data-state={state} role="dialog" aria-label={L('Detalle de tarea', 'Task details')} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: `min(${panel.width}px, 100vw)`, minWidth: `min(${DRAWER_MIN_WIDTH}px, 100vw)`, zIndex: 51, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <ResizeHandle panel={panel} label={L('Cambiar el ancho del detalle de la tarea', 'Resize task drawer')} />
         <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -559,6 +611,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
             <div className="mono" style={{ display: 'flex', gap: 16, fontSize: 11, color: 'var(--muted)', flexWrap: 'wrap' }}>
               <span>{L('subtareas', 'subtasks')} {doneSubs}/{t.subtasks.length}</span><span>{L('actualizada', 'updated')} {ago(t.updated_at, Date.now(), lang)}</span><span>{L('agente', 'agent')}: {t.agent || '—'}</span>
               {t.sprint && <span>sprint: {t.sprint}</span>}
+              {t.estimated_hours != null && <span>{L('estimado', 'estimate')}: {t.estimated_hours} h</span>}
               {t.review_state === 'approved' && <span style={{ color: '#2FB67C' }}>✓ {L('plan aprobado', 'plan approved')}</span>}
             </div>
           )}
@@ -595,15 +648,15 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
               {L(`Cambios pedidos ${ago(t.reviewed_at, Date.now(), lang)} · esperando un nuevo plan de ${t.agent || 'el agente'}`, `Changes requested ${ago(t.reviewed_at, Date.now(), lang)} · waiting for a revised plan from ${t.agent || 'the agent'}`)}
             </div>
           )}
-          <div style={{ display: 'flex', gap: 2, marginTop: 6, flexWrap: 'wrap' }} role="tablist">
+          <div style={{ display: 'flex', gap: 2, marginTop: 6, flexWrap: 'nowrap', overflowX: 'auto', scrollbarWidth: 'none' }} role="tablist">
             {tabs.map(([k, label, n]) => (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={{ padding: '9px 11px', borderBottom: `2px solid ${tab === k ? 'var(--acc)' : 'transparent'}`, color: tab === k ? 'var(--fg)' : 'var(--muted)', fontWeight: 500 }}>
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={{ flex: 'none', whiteSpace: 'nowrap', padding: '9px 11px', borderBottom: `2px solid ${tab === k ? 'var(--acc)' : 'transparent'}`, color: tab === k ? 'var(--fg)' : 'var(--muted)', fontWeight: 500 }}>
                 {label} <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{n}</span>
               </button>
             ))}
           </div>
         </div>
-        <div style={{ flex: 1, overflowY: 'auto', borderTop: '1px solid var(--line)', padding: 20 }}>
+        <div style={{ flex: 1, overflowY: tab === 'chat' ? 'hidden' : 'auto', borderTop: '1px solid var(--line)', padding: tab === 'chat' ? 0 : 20, display: tab === 'chat' ? 'flex' : undefined, flexDirection: tab === 'chat' ? 'column' : undefined, minHeight: tab === 'chat' ? 0 : undefined }}>
           {error && <ErrorLine text={error} />}
           {!t && !error && Array.from({ length: 6 }).map((_, i) => <div key={i} className="skel" style={{ height: 18, marginBottom: 10, width: `${90 - i * 8}%` }} />)}
           {t && tab === 'plan' && <Dependencies t={t} allTasks={allTasks} onOpenTask={onOpenTask} />}
@@ -618,12 +671,15 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
                 </div>
               ))}
             </div>
-          ) : <Empty text={L('Ningún archivo registrado. Los agentes los envían en cada relevo (--files).', 'No files recorded yet. Agents report them on each handoff (--files).')} />)}
+          ) : <Empty text={L('Ningún archivo registrado. Se cargan desde los commits vinculados o al cerrar/relevar la tarea (--files).', 'No files recorded yet. Loaded from linked commits or when closing/handing off the task (--files).')} />)}
           {t && tab === 'commits' && <CommitsTab data={commitsData} error={commitsError} task={t} onCopy={(h) => { try { navigator.clipboard.writeText(h) } catch { /* */ } toast(L('Código de commit copiado', 'Commit hash copied'), h.slice(0, 7)) }} />}
           {t && tab === 'tests' && <TestsTab last={last} runs={t.tests} task={t} />}
           {t && tab === 'chat' && (
-            <Chat messages={t.messages} onSend={sendMessage} defaultRecipient={t.agent || '*'} emptyText={L('Sin mensajes. Lo que escribas aquí le llega al agente elegido.', 'No messages yet. Anything you write here is sent to the selected agent.')}
-              recipients={[...new Set([t.agent, ...agentsList].filter(Boolean))].map((a) => [a, a]).concat([['*', L('Cualquier agente', 'Any agent')]])} />
+            <div style={{ flex: 1, minHeight: 0, height: '100%', display: 'flex', flexDirection: 'column' }}>
+              <Chat key={t.id} fill draftId={t.id} messages={t.messages} onSend={sendMessage} onEdit={(messageId, body) => api.patch(`/api/messages/${messageId}`, { body })} onDelete={(messageId) => api.del(`/api/messages/${messageId}`)} defaultRecipient={t.agent || '*'} projectId={t.project_id} onOpenArtifact={(ref) => go('artifacts', ref)} emptyText={L('Sin mensajes. Lo que escribas aquí le llega al agente elegido.', 'No messages yet. Anything you write here is sent to the selected agent.')}
+                recipients={[...new Set([t.agent, ...agentsList].filter(Boolean))].map((a) => [a, a]).concat([['*', L('Cualquier agente', 'Any agent')]])}>
+              </Chat>
+            </div>
           )}
           {t && tab === 'activity' && (t.logs.length ? (
             <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
@@ -657,7 +713,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
           ) : <Empty text={L('Sin actividad registrada.', 'No activity recorded.')} />)}
         </div>
       </aside>
-    </>
+    </OverlayPortal>
   )
 }
 
@@ -671,9 +727,8 @@ function CommitsTab({ data, error, task, onCopy }) {
       </div>
     )
   }
-  if (!task.code) return <Empty text={L('Esta tarea no tiene código. Añade un código (p. ej. NP-050) para encontrar sus commits automáticamente.', 'This task has no code. Add a code (e.g. NP-050) to match its commits automatically.')} />
   if (data.is_git === false) return <Empty text={L('La carpeta de este proyecto no tiene un repositorio git.', 'This project folder is not a git repository.')} />
-  if (!data.commits?.length) return <Empty text={L(`No hay commits que mencionen ${task.code}.`, `No commits mention ${task.code}.`)} />
+  if (!data.commits?.length) return <Empty text={L(`No hay commits vinculados a ${task.code || `#${task.id}`}.`, `No commits linked to ${task.code || `#${task.id}`}.`)} />
   return (
     <div style={{ border: '1px solid var(--line)', borderRadius: 9, overflow: 'hidden' }}>
       {data.commits.map((c, idx) => (

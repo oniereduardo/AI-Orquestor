@@ -36,6 +36,7 @@ class ArtifactIn(BaseModel):
     author: str = ""
     name: Optional[str] = Field(None, description="nombre de archivo; si falta se deriva del título")
     overwrite: bool = False
+    task_id: Optional[int] = Field(None, description="tarea a la que se relaciona el artefacto")
 
 
 class ArtifactUpdate(BaseModel):
@@ -217,6 +218,13 @@ def create_artifact(body: ArtifactIn):
     meta = {**meta_in, "title": body.title, "project": body.project_id, "type": body.type,
             "tags": body.tags or meta_in.get("tags", []), "author": body.author or meta_in.get("author", ""),
             "created": meta_in.get("created") or _now(), "updated": _now()}
+    if body.task_id is not None:
+        with get_conn() as conn:
+            t = conn.execute("SELECT id, code, title FROM tasks WHERE id = ?", (body.task_id,)).fetchone()
+        if not t:
+            raise HTTPException(404, f"La tarea {body.task_id} no existe")
+        meta["task_id"] = t["id"]
+        meta["task"] = f"{t['code'] or '#' + str(t['id'])} · {t['title']}"
     f.write_text(_compose(meta, content), encoding="utf-8")
     m = _meta(body.project_id, f)
     publish("artifact.created", m)
@@ -270,9 +278,21 @@ def export_artifact(project_id: str, name: str, body: ExportIn):
     dest = _unique(DOWNLOADS / f"{_slug(m['title'])}.{body.format}")
     proj = _projects().get(project_id, {}).get("name", "General")
     meta_line = f"{proj} · {m['type']} · actualizado {m['updated'][:10]}"
+    from .. import settings as _settings
+    from .projects import find_project_report_icon
+    import base64
+    import mimetypes
+    design = _settings.load().get("report")
+    proj_obj = _projects().get(project_id, {})
+    icon_file = find_project_report_icon(project_id, proj_obj.get("path", "")) if project_id != "general" else None
+    logo_data_uri = ""
+    if icon_file and icon_file.is_file():
+        mime = mimetypes.guess_type(str(icon_file))[0] or "image/png"
+        b64 = base64.b64encode(icon_file.read_bytes()).decode("ascii")
+        logo_data_uri = f"data:{mime};base64,{b64}"
     try:
         if body.format == "pdf":
-            export.to_pdf(m["content"], m["title"], dest, meta_line)
+            export.to_pdf(m["content"], m["title"], dest, meta_line, design=design, logo_data_uri=logo_data_uri)
         elif body.format == "docx":
             export.to_docx(m["content"], m["title"], dest, meta_line)
         else:

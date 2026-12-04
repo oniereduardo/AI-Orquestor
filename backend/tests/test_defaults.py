@@ -26,7 +26,12 @@ def _private_terms() -> list[str]:
 def test_seed_creates_missing_and_never_overwrites(tmp_path, monkeypatch):
     monkeypatch.setattr(defaults, "ORCH_ROOT", tmp_path)
     created = defaults.seed()
-    assert set(created) == {"core-rules/", "skills/", "ORCHESTRATOR.md", "mcps/mcps.json", "templates/flutter-clean/", "templates/spring-boot-modulo/"}
+    assert set(created) == {
+        "core-rules/", "skills/", "ORCHESTRATOR.md", "mcps/mcps.json",
+        "templates/flutter-clean/", "templates/spring-boot-modulo/",
+        "templates/react-vite-feature/", "templates/python-fastapi-module/",
+        "templates/node-express-module/", "templates/go-clean-package/",
+    }
     assert (tmp_path / "core-rules" / "00-orchestrator-protocol.md").exists()
     assert len([d for d in (tmp_path / "skills").iterdir() if d.is_dir()]) == 11
     (tmp_path / "ORCHESTRATOR.md").write_text("mío")
@@ -39,7 +44,7 @@ def test_defaults_have_no_personal_data():
     if not terms:
         pytest.skip("sin lista de términos privados (ORCH_PRIVATE_TERMS o ~/.ai-orchestrator/private-terms.txt)")
     PERSONAL = re.compile("|".join(re.escape(t) for t in terms), re.I)
-    REPO_URL = re.compile(r"https://(?:raw\.githubusercontent|github)\.com/[^/\s]+/AI-Orquestor(?:\.git)?", re.I)
+    REPO_URL = re.compile(r"https://(?:raw\.githubusercontent|github)\.com/[^/\s]+/(?:AI-Orquestor|Spec2Ship-AI-Assistant)(?:\.git)?", re.I)
     skip = {".git", "node_modules", ".venv", "dist", "__pycache__"}
     roots = [APP_ROOT / p for p in ("defaults", "docs", "backend/app", "frontend/src", "CHANGELOG.md", "CONTRIBUTING.md", "README.md", "README.en.md")]
     hits = []

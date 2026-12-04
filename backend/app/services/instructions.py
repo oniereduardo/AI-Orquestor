@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .. import settings
 from ..config import ORCH_ROOT
+from . import agent_profiles
 
 FILES = {
     "claude-hook": "~/.claude/CLAUDE.md",
@@ -25,7 +26,8 @@ FILES = {
 
 
 def target(delivery: str) -> Path | None:
-    rel = FILES.get(delivery)
+    prof = agent_profiles.get_profile(delivery)
+    rel = (prof or {}).get("instructions_file") or FILES.get(delivery)
     return Path(os.path.expanduser(rel)) if rel else None
 
 

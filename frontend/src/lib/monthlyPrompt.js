@@ -11,7 +11,7 @@ export function monthLabelFromArtifact(artifact) {
 }
 
 /**
- * Construye el mensaje que se envía a Claude Code para redactar el reporte mensual
+ * Construye el mensaje que se envía al agente seleccionado para redactar el reporte mensual
  * a partir de la materia prima guardada en un artefacto de tipo `monthly`.
  */
 export function buildMonthlyDraftPrompt(artifact) {
@@ -24,9 +24,9 @@ export function buildMonthlyDraftPrompt(artifact) {
     'Formato obligatorio:',
     `- Título principal: \`## 📅 Resumen de Tareas Realizadas — ${label}\``,
     '- Una sección por proyecto con encabezado: `### 🔹 Proyecto`',
-    '- Viñetas con formato: `* **Tarea (N h):** …`',
-    '- Redacción en pasado, clara y sin códigos de tarea (ni NP-xxx, ni NW-xxx, ni EZ-xxx).',
-    '- Tabla final de distribución de esfuerzo que sume exactamente **160 h**.',
+    '- Viñetas con formato: `* **Tarea (N h):** …` usando el tiempo estimado registrado en cada tarea.',
+    '- Redacción en pasado, clara y sin códigos de tarea internos.',
+    '- Tabla final de distribución de esfuerzo con la suma real de horas estimadas por proyecto.',
     '',
     `Al terminar, guarda el resultado con \`orch artifact save -t "Reporte mensual — ${label}" -f <archivo.md> --type monthly --general --name ${targetName} --overwrite\`.`,
   ].join('\n')

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { useToast } from '../lib/live'
 import { useT } from '../lib/i18n'
-import Icon, { PlayIcon, Spinner } from './Icons'
+import { useShake } from '../lib/motion'
+import Icon, { PlayIcon } from './Icons'
 import { Btn, Field, Modal, Seg, inputStyle } from './Form'
 import { Switch } from './Shared'
 import InfoNote from './InfoNote'
@@ -79,7 +80,9 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
   const [envText, setEnvText] = useState(() => envToText(action?.env))
   const [showEnv, setShowEnv] = useState(() => Object.keys(action?.env ?? {}).length > 0)
   const [err, setErr] = useState({})
+  const [errSeq, setErrSeq] = useState(0)
   const [busy, setBusy] = useState(false)
+  const formShake = useShake(err.form, errSeq)
 
   const insertVar = (token) => setArgsText((t) => (t ? `${t.trim()} ${token}` : token))
   const addParam = () => setParams((p) => [...p, { name: '', label: '', type: 'text', required: false, default: '', optionsText: '', placeholder: '', flag: '' }])
@@ -128,7 +131,7 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
     if (parsedEnv.error) er.env = parsedEnv.error
 
     setErr(er)
-    if (Object.keys(er).length) return
+    if (Object.keys(er).length) { setErrSeq((n) => n + 1); return }
 
     const payload = {
       name: name.trim(),
@@ -155,6 +158,7 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
       onClose()
     } catch (e2) {
       setErr({ form: e2.message })
+      setErrSeq((n) => n + 1)
     } finally { setBusy(false) }
   }
 
@@ -163,11 +167,11 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
       footer={<>
         <span style={{ marginLeft: 'auto' }} />
         <Btn type="button" onClick={onClose}>{L('Cancelar', 'Cancel')}</Btn>
-        <Btn primary type="submit" form="custom-action-form" disabled={busy}>{busy ? L('Guardando…', 'Saving…') : editing ? L('Guardar cambios', 'Save changes') : L('Crear acción', 'Create action')}</Btn>
+        <Btn primary type="submit" form="custom-action-form" loading={busy}>{editing ? L('Guardar cambios', 'Save changes') : L('Crear acción', 'Create action')}</Btn>
       </>}>
       <form id="custom-action-form" onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-          <Field label={L('Nombre', 'Name')} error={err.name}>
+          <Field label={L('Nombre', 'Name')} error={err.name} errorKey={errSeq}>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L('publicar-pruebas', 'deploy-staging')} style={inputStyle} />
           </Field>
           <Field label={L('Descripción', 'Description')}>
@@ -176,7 +180,7 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(150px, .7fr) minmax(220px, 1.3fr)', gap: 12 }}>
-          <Field label={L('Programa', 'Program')} error={err.command}>
+          <Field label={L('Programa', 'Program')} error={err.command} errorKey={errSeq}>
             <input className="mono" value={command} onChange={(e) => setCommand(e.target.value)} placeholder="python3" style={inputStyle} />
           </Field>
           <Field label={L('Argumentos', 'Arguments')} hint={L('usa comillas si un argumento lleva espacios', 'quote arguments containing spaces')}>
@@ -297,7 +301,7 @@ export function CustomActionModal({ action, projects, onClose, onSaved }) {
           </label>
         </div>
 
-        {err.form && <div role="alert" style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(240,82,82,.45)', background: 'rgba(240,82,82,.08)', color: '#F05252', fontSize: 12 }}>{err.form}</div>}
+        {err.form && <div role="alert" className={formShake || undefined} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(240,82,82,.45)', background: 'rgba(240,82,82,.08)', color: 'var(--bad)', fontSize: 12 }}>{err.form}</div>}
       </form>
     </Modal>
   )
@@ -435,15 +439,21 @@ export function RunActionModal({ action, projects, defaultProject, onClose, onRu
 export function PresetsModal({ projects, defaultProject, existingIds, onClose, onAdded, onCustomize }) {
   const { en, L } = useT()
   const toast = useToast()
-  const [pid, setPid] = useState(defaultProject || projects[0]?.id || '')
+  const [pid, setPid] = useState(() => (defaultProject && defaultProject !== 'all' ? defaultProject : ''))
   const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const [err, setErr] = useState('')
 
   useEffect(() => {
-    setData(null); setErr('')
-    const q = pid ? `?project_id=${encodeURIComponent(pid)}` : ''
-    api.get(`/api/custom-actions/presets${q}`).then(setData).catch((e) => setErr(e.message))
+    let alive = true
+    setLoading(true); setErr('')
+    const q = pid && pid !== 'all' ? `?project_id=${encodeURIComponent(pid)}` : ''
+    api.get(`/api/custom-actions/presets${q}`)
+      .then((res) => { if (alive) setData(res) })
+      .catch((e) => { if (alive) setErr(e.message) })
+      .finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
   }, [pid])
 
   const addPreset = async (item) => {
@@ -494,10 +504,10 @@ export function PresetsModal({ projects, defaultProject, existingIds, onClose, o
           <button type="button" className="hv" onClick={() => onCustomize({ ...item, source: 'preset', description: en ? (item.description_en || item.description) : item.description })} style={{ padding: '5px 9px', borderRadius: 6, border: '1px solid var(--line)', fontSize: 12 }}>
             {L('Personalizar', 'Customize')}
           </button>
-          <button type="button" className="btnp" disabled={already || busyId === item.id} onClick={() => addPreset(item)}
-            style={{ padding: '5px 10px', borderRadius: 6, background: already ? 'var(--elev)' : 'var(--acc)', color: already ? 'var(--muted)' : 'var(--accfg)', fontSize: 12, fontWeight: 500 }}>
-            {busyId === item.id ? <Spinner /> : already ? L('Añadida', 'Added') : L('Añadir', 'Add')}
-          </button>
+          <Btn primary={!already} type="button" disabled={already} loading={busyId === item.id} onClick={() => addPreset(item)}
+            style={{ padding: '5px 10px', borderRadius: 6, ...(already ? { background: 'var(--elev)', color: 'var(--muted)', border: 0 } : {}), fontSize: 12 }}>
+            {already ? L('Añadida', 'Added') : L('Añadir', 'Add')}
+          </Btn>
         </div>
       </div>
     )
@@ -514,12 +524,13 @@ export function PresetsModal({ projects, defaultProject, existingIds, onClose, o
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           {data?.analyzer && <span className="mono" style={{ fontSize: 11, padding: '2px 7px', borderRadius: 5, background: 'var(--elev)', color: 'var(--acc)' }}>{data.analyzer}</span>}
+          {loading && data && <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{L('actualizando…', 'updating…')}</span>}
         </div>
       )}
       {err && <div role="alert" style={{ fontSize: 12, color: '#F05252' }}>{err}</div>}
       {!data && !err && <div className="skel" style={{ height: 120 }} />}
       {data && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ opacity: loading ? 0.65 : 1, transition: 'opacity 140ms ease', display: 'flex', flexDirection: 'column', gap: 14 }}>
           {data.suggestions?.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span style={{ fontSize: 12, fontWeight: 600 }}>{L('Scripts detectados en el proyecto', 'Detected project scripts')}</span>
@@ -540,7 +551,7 @@ export function PresetsModal({ projects, defaultProject, existingIds, onClose, o
 export function ShareToRepoModal({ action, projects, defaultProject, onClose, onShared }) {
   const { L } = useT()
   const toast = useToast()
-  const [pid, setPid] = useState(action.project_id || defaultProject || projects[0]?.id || '')
+  const [pid, setPid] = useState(action.project_id || (defaultProject && defaultProject !== 'all' ? defaultProject : '') || projects[0]?.id || '')
   const [overwrite, setOverwrite] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -564,7 +575,7 @@ export function ShareToRepoModal({ action, projects, defaultProject, onClose, on
       footer={<>
         <span style={{ marginLeft: 'auto' }} />
         <Btn type="button" onClick={onClose}>{L('Cancelar', 'Cancel')}</Btn>
-        <Btn primary type="button" disabled={!pid || busy} onClick={share}>{busy ? L('Guardando…', 'Saving…') : L('Escribir en el repo', 'Write to repo')}</Btn>
+        <Btn primary type="button" disabled={!pid} loading={busy} onClick={share}>{L('Escribir en el repo', 'Write to repo')}</Btn>
       </>}>
       <InfoNote compact>
         {L('Se escribirá en .spec2ship/actions.json dentro del proyecto elegido para que puedas versionarla con git. No se copian las variables con nombre de credencial (TOKEN, PASSWORD…) ni las referencias secret: (en el repo no se permiten).', 'Writes to .spec2ship/actions.json inside the chosen project so your team can commit it. Variables named like credentials (TOKEN, PASSWORD…) and secret: references are not copied (they are not allowed in the repo).')}
@@ -638,7 +649,7 @@ export function ImportExportModal({ actions, onClose, onImported }) {
         <Btn type="button" onClick={onClose}>{L('Cerrar', 'Close')}</Btn>
         {tab === 'export'
           ? <Btn primary type="button" onClick={copyExport}><Icon name="copy" size={13} />{L('Copiar JSON', 'Copy JSON')}</Btn>
-          : <Btn primary type="button" disabled={busy || !text.trim()} onClick={runImport}>{busy ? L('Importando…', 'Importing…') : L('Importar', 'Import')}</Btn>}
+          : <Btn primary type="button" disabled={!text.trim()} loading={busy} onClick={runImport}>{L('Importar', 'Import')}</Btn>}
       </>}>
       <Seg label={L('Modo', 'Mode')} value={tab} onChange={setTab} options={[['export', L('Exportar JSON', 'Export JSON')], ['import', L('Importar JSON', 'Import JSON')]]} />
       {tab === 'export' ? (

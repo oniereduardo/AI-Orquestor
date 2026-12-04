@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { api, baseUrl, eventsUrl } from './api'
 import { useSettings } from './settings'
 import { getCurrentLang, statusLabel } from './i18n'
+import { usePresence } from './motion'
 
 // ---- Conexión en vivo (SSE) con pausa, último evento y «flash» de tareas ----
 const LiveContext = createContext(null)
@@ -208,30 +209,89 @@ export function useData(path, topics = []) {
 }
 
 // ---- Toasts ----
+const TOAST_MS = 3200
 const ToastContext = createContext(() => {})
+
+function ToastItem({ t, onDone }) {
+  const [open, setOpen] = useState(true)
+  const { mounted, state } = usePresence(open, 200)
+  const remRef = useRef(TOAST_MS)
+  const startRef = useRef(0)
+  const timerRef = useRef(null)
+
+  const arm = useCallback((ms) => {
+    clearTimeout(timerRef.current)
+    startRef.current = performance.now()
+    timerRef.current = setTimeout(() => setOpen(false), Math.max(80, ms))
+  }, [])
+
+  useEffect(() => {
+    arm(TOAST_MS)
+    return () => clearTimeout(timerRef.current)
+  }, [arm])
+
+  useEffect(() => {
+    if (!mounted) onDone(t.id)
+  }, [mounted, onDone, t.id])
+
+  const onEnter = () => {
+    clearTimeout(timerRef.current)
+    remRef.current = Math.max(200, remRef.current - (performance.now() - startRef.current))
+  }
+  const onLeave = () => {
+    if (open) arm(remRef.current)
+  }
+
+  if (!mounted) return null
+  return (
+    <div
+      className="toast-item glass"
+      data-state={state}
+      role="status"
+      onMouseEnter={onEnter}
+      onMouseLeave={onLeave}
+      onClick={() => setOpen(false)}
+      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px 12px', borderRadius: 10, minWidth: 260, maxWidth: 380, cursor: 'pointer' }}
+    >
+      <span style={{ width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', background: t.bad ? 'rgba(240,82,82,.18)' : 'rgba(47,182,124,.18)', color: t.bad ? 'var(--bad)' : 'var(--ok)', flex: 'none' }}>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d={t.bad ? 'M6 6l12 12M18 6L6 18' : 'M5 12l5 5 9-10'} /></svg>
+      </span>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+        <span style={{ fontWeight: 500 }}>{t.text}</span>
+        {t.sub && <span className="mono trunc" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{t.sub}</span>}
+      </span>
+      <span className="toast-bar" aria-hidden="true" style={{ background: t.bad ? 'var(--bad)' : 'var(--ok)', animationDuration: `${TOAST_MS}ms` }} />
+    </div>
+  )
+}
+
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([])
   const seq = useRef(0)
   const push = useCallback((text, sub = '', bad = false) => {
     const id = ++seq.current
     setToasts((t) => t.concat([{ id, text, sub, bad }]).slice(-4))
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2800)
+    if (typeof window !== 'undefined' && text) {
+      window.dispatchEvent(new CustomEvent('spec2ship:web-notification', {
+        detail: {
+          id: `web-${Date.now()}-${id}`,
+          kind: 'web',
+          title: String(text),
+          body: String(sub || ''),
+          agent: '',
+          level: bad ? 'error' : 'info',
+          read_at: null,
+          created_at: new Date().toISOString(),
+        },
+      }))
+    }
   }, [])
+  const remove = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), [])
   return (
     <ToastContext.Provider value={push}>
       {children}
       <div style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 70, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end', pointerEvents: 'none' }}>
-        {toasts.map((t) => (
-          <div key={t.id} className="pop" role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 10, background: 'var(--card)', border: '1px solid var(--line)', boxShadow: '0 12px 36px rgba(0,0,0,.35)', minWidth: 260 }}>
-            <span style={{ width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', background: t.bad ? 'rgba(240,82,82,.18)' : 'rgba(47,182,124,.18)', color: t.bad ? '#F05252' : '#2FB67C', flex: 'none' }}>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d={t.bad ? 'M6 6l12 12M18 6L6 18' : 'M5 12l5 5 9-10'} /></svg>
-            </span>
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-              <span style={{ fontWeight: 500 }}>{t.text}</span>
-              {t.sub && <span className="mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>{t.sub}</span>}
-            </span>
-          </div>
-        ))}
+        {toasts.map((t) => <ToastItem key={t.id} t={t} onDone={remove} />)}
       </div>
     </ToastContext.Provider>
   )

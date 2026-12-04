@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instalador de Spec2Ship AI Assistant para macOS y Linux.
 #
-#   curl -fsSL https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/oniereduardo/Spec2Ship-AI-Assistant/main/install.sh | bash
 #
 # Opciones (variables de entorno o argumentos):
 #   ORCH_ROOT=~/.ai-orchestrator   carpeta de datos (el código va en $ORCH_ROOT/app)
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 ORCH_ROOT="${ORCH_ROOT:-$HOME/.ai-orchestrator}"
-ORCH_REPO="${ORCH_REPO:-https://github.com/oniereduardo/AI-Orquestor.git}"
+ORCH_REPO="${ORCH_REPO:-https://github.com/oniereduardo/Spec2Ship-AI-Assistant.git}"
 BRANCH="main"; START=1; ADD_PATH=1
 while [[ $# -gt 0 ]]; do
   case "$1" in

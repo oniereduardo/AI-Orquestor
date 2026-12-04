@@ -42,6 +42,7 @@ class TaskIn(BaseModel):
     tags: list[str] = []
     files: list[str] = []
     sprint: str = ""
+    estimated_hours: Optional[float] = Field(None, ge=0, le=2000)
 
 
 class SubtaskIn(BaseModel):
@@ -52,6 +53,7 @@ class SubtaskIn(BaseModel):
     priority: Optional[Priority] = None
     agent: str = ""
     tags: list[str] = []
+    estimated_hours: Optional[float] = Field(None, ge=0, le=2000)
 
 
 class TaskPatch(BaseModel):
@@ -66,6 +68,8 @@ class TaskPatch(BaseModel):
     files: Optional[list[str]] = None
     sprint: Optional[str] = None
     parent_id: Optional[int] = None
+    estimated_hours: Optional[float] = Field(None, ge=0, le=2000)
+    commits: Optional[list[str]] = None
     note: Optional[str] = Field(None, description="mensaje que se guarda en el log junto al cambio")
 
 
@@ -81,6 +85,7 @@ class PlanIn(BaseModel):
     plan: str
     agent: str = ""
     set_status: bool = True
+    estimated_hours: Optional[float] = Field(None, ge=0, le=2000)
 
 
 class TestRunIn(BaseModel):
@@ -168,9 +173,11 @@ class HandoffIn(BaseModel):
 
 class MonthlyReportIn(BaseModel):
     month: str = Field(..., pattern=r"^\d{4}-\d{2}$")
+    project_id: Optional[str] = None
     project_ids: list[str] = []
 
 
 class NotifyIn(BaseModel):
     title: str
     message: str
+    store: bool = True

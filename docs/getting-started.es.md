@@ -20,13 +20,13 @@ Esta guía te lleva desde cero hasta tener tus proyectos registrados, tus agente
 ### macOS y Linux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/oniereduardo/Spec2Ship-AI-Assistant/main/install.sh | bash
 ```
 
 ### Windows (PowerShell 5.1+)
 
 ```powershell
-irm https://raw.githubusercontent.com/oniereduardo/AI-Orquestor/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/oniereduardo/Spec2Ship-AI-Assistant/main/install.ps1 | iex
 ```
 
 ### Qué instala y dónde

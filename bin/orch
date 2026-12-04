@@ -131,7 +131,8 @@ def hook_inbox(mode="auto", agent=None):
 
     - claude:      stdin {hook_event_name, cwd} → stdout {systemMessage, hookSpecificOutput} (vacío si no hay nada).
     - antigravity: stdin {hookEventName, cwd, workspacePaths} → stdout {injectSteps: [{systemMessage: {systemMessage}}]} (o {} si no hay nada).
-    - plain:       stdin {cwd} → stdout texto plano (vacío si no hay nada; usado por el plugin de OpenCode).
+    - plain:       stdin {cwd} → stdout texto plano (usado por el plugin de OpenCode).
+    - copilot:     stdin {cwd} → stdout JSON con additionalContext (hook de GitHub Copilot CLI).
 
     Nunca falla ni bloquea: sin backend, fuera de un proyecto registrado o sin mensajes → no interrumpe la sesión.
     """
@@ -159,7 +160,7 @@ def hook_inbox(mode="auto", agent=None):
             cwds.append(os.getcwd())
 
         def finish_empty():
-            if is_agy:
+            if is_agy or mode == "copilot":
                 print("{}")
 
         headers = {"X-Orchestrator-Client": "orch-cli", "X-Orchestrator-Agent": agent_name,
@@ -216,6 +217,8 @@ def hook_inbox(mode="auto", agent=None):
         req("POST", "/api/inbox/read", {"reader": agent_name, "ids": [m["id"] for m in msgs]})
         if mode == "plain":
             print(text)
+        elif mode == "copilot":
+            print(json.dumps({"additionalContext": text}, ensure_ascii=False))
         elif is_agy:
             print(json.dumps({
                 "injectSteps": [{"systemMessage": {"systemMessage": text}}],
@@ -226,7 +229,7 @@ def hook_inbox(mode="auto", agent=None):
                 "hookSpecificOutput": {"hookEventName": event, "additionalContext": text},
             }, ensure_ascii=False))
     except Exception:  # noqa: BLE001 — un hook nunca debe romper la sesión
-        if is_agy:
+        if is_agy or mode == "copilot":
             print("{}")
         return
 
@@ -294,13 +297,14 @@ def main():
     x = ts.add_parser("show"); x.add_argument("ref")
     x = ts.add_parser("new"); x.add_argument("title"); x.add_argument("-c", "--code"); x.add_argument("-d", "--description", default="")
     x.add_argument("--priority", default="medium"); x.add_argument("--agent", default=DEFAULT_AGENT); x.add_argument("--status", default="pending")
-    x.add_argument("--tags", default="")
-    x = ts.add_parser("sub"); x.add_argument("ref"); x.add_argument("title"); x.add_argument("--agent", default=""); x.add_argument("-c", "--code")
+    x.add_argument("--tags", default=""); x.add_argument("--files", default=""); x.add_argument("--hours", type=float, dest="estimated_hours")
+    x = ts.add_parser("sub"); x.add_argument("ref"); x.add_argument("title"); x.add_argument("--agent", default=""); x.add_argument("-c", "--code"); x.add_argument("--hours", type=float, dest="estimated_hours")
     x = ts.add_parser("status"); x.add_argument("ref"); x.add_argument("status"); x.add_argument("-m", "--message")
+    x.add_argument("--files", default=""); x.add_argument("--commits", default="")
     x = ts.add_parser("delete"); x.add_argument("ref")
 
     x = sub.add_parser("plan"); x.add_argument("ref"); x.add_argument("-f", "--file"); x.add_argument("-m", "--message")
-    x.add_argument("--agent", default=DEFAULT_AGENT)
+    x.add_argument("--agent", default=DEFAULT_AGENT); x.add_argument("--hours", type=float, dest="estimated_hours")
     x = sub.add_parser("log"); x.add_argument("ref"); x.add_argument("message"); x.add_argument("--level", default="info")
     x.add_argument("--kind", default="log"); x.add_argument("--agent", default=DEFAULT_AGENT)
     x = sub.add_parser("test"); x.add_argument("ref"); x.add_argument("status", choices=["passed", "failed", "error", "skipped"])
@@ -340,8 +344,42 @@ def main():
     x.add_argument("--param", action="append", default=[], help="parámetro clave=valor (repetible)")
     x.add_argument("--confirm", action="store_true", help="(obsoleto) las acciones externas o de repositorio solo se confirman desde el panel")
 
+    un = sub.add_parser("uninstall", help="desinstala hooks, instrucciones, arranque automático y secretos de Spec2Ship")
+    un.add_argument("--dry-run", action="store_true", help="muestra qué se eliminaría sin tocar nada")
+    un.add_argument("--keep-data", action="store_true", help="conserva la carpeta de datos ~/.ai-orchestrator")
+    un.add_argument("--yes", "-y", action="store_true", help="confirma sin preguntar")
+
     a = ap.parse_args()
     J = a.json
+
+    if a.cmd == "uninstall":
+        from pathlib import Path as _Path
+        backend_dir = _Path(__file__).resolve().parent.parent / "backend"
+        if str(backend_dir) not in sys.path:
+            sys.path.insert(0, str(backend_dir))
+        from app.services import uninstall as _un
+        if a.dry_run:
+            res = _un.run_uninstall(dry_run=True, keep_data=a.keep_data)
+            if J:
+                return out(res)
+            print("Simulación de desinstalación (--dry-run):")
+            print(f"  Hooks a retirar: {len(res['hooks'])}")
+            print(f"  Bloques de instrucciones: {len(res['instructions'])}")
+            print(f"  Arranque automático: {'sí' if res['autostart'] else 'no'}")
+            print(f"  Secretos a borrar: {len(res['secrets'])}")
+            print(f"  Carpeta de datos ({res['root']}): {'se borraría' if res['remove_root'] else 'se conserva'}")
+            return
+        if not a.yes:
+            ans = input("¿Desinstalar Spec2Ship de este equipo? [s/N] ").strip().lower()
+            if ans not in ("s", "si", "sí", "y", "yes"):
+                print("Cancelado.")
+                return
+        res = _un.run_uninstall(dry_run=False, keep_data=a.keep_data)
+        return out(res, None if J else (
+            f"✓ Desinstalación completada: {len(res['removed_hooks'])} hooks, "
+            f"{len(res['removed_instructions'])} bloques de instrucciones, "
+            f"{len(res['cleared_secrets'])} secretos borrados."
+        ))
 
     if a.cmd == "status":
         st = call("GET", "/api/actions/workflow-status")
@@ -381,23 +419,40 @@ def main():
         if a.action == "new":
             body = {"project_id": detect_project(project), "title": a.title, "code": a.code, "description": a.description,
                     "priority": a.priority, "agent": a.agent, "status": a.status,
-                    "tags": [x for x in a.tags.split(",") if x]}
+                    "tags": [x.strip() for x in a.tags.split(",") if x.strip()],
+                    "files": [x.strip() for x in a.files.split(",") if x.strip()]}
+            if a.estimated_hours is not None:
+                body["estimated_hours"] = a.estimated_hours
             r = call("POST", "/api/tasks", body)
             return out(r, None if J else f"✓ tarea {r['id']} {r['code'] or ''} creada")
         tid = task_id(a.ref, project)
         if a.action == "show":
             return out(call("GET", f"/api/tasks/{tid}"))
         if a.action == "sub":
-            r = call("POST", f"/api/tasks/{tid}/subtasks", {"title": a.title, "agent": a.agent, "code": a.code})
+            sub_body = {"title": a.title, "agent": a.agent, "code": a.code}
+            if a.estimated_hours is not None:
+                sub_body["estimated_hours"] = a.estimated_hours
+            r = call("POST", f"/api/tasks/{tid}/subtasks", sub_body)
             return out(r, None if J else f"✓ subtarea {r['id']} creada")
         if a.action == "status":
-            r = call("PATCH", f"/api/tasks/{tid}", {"status": a.status, "note": a.message})
+            patch: dict = {"status": a.status, "note": a.message}
+            new_files = [x.strip() for x in a.files.split(",") if x.strip()]
+            if new_files:
+                cur = call("GET", f"/api/tasks/{tid}")
+                patch["files"] = list(dict.fromkeys([*(cur.get("files") or []), *new_files]))
+            new_commits = [x.strip() for x in a.commits.split(",") if x.strip()]
+            if new_commits:
+                patch["commits"] = new_commits
+            r = call("PATCH", f"/api/tasks/{tid}", patch)
             return out(r, None if J else f"✓ {r['code'] or r['id']} → {r['status']}")
         if a.action == "delete":
             return out(call("DELETE", f"/api/tasks/{tid}"))
     if a.cmd == "plan":
         text = open(a.file, encoding="utf-8").read() if a.file else (a.message or sys.stdin.read())
-        r = call("POST", f"/api/tasks/{task_id(a.ref, project)}/plan", {"plan": text, "agent": a.agent})
+        plan_body = {"plan": text, "agent": a.agent}
+        if a.estimated_hours is not None:
+            plan_body["estimated_hours"] = a.estimated_hours
+        r = call("POST", f"/api/tasks/{task_id(a.ref, project)}/plan", plan_body)
         if not J and r.get("review_state") == "pending_review":
             print("⏸  Plan registrado: espera la aprobación del usuario. No implementes hasta que `orch inbox` muestre «APROBADO».")
             return

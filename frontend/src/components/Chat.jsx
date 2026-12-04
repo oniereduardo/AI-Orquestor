@@ -1,7 +1,31 @@
-import { useEffect, useRef, useState } from "react";
-import { ago } from "../lib/util";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ago, tint } from "../lib/util";
 import { useData, useToast } from "../lib/live";
 import { useT } from "../lib/i18n";
+import { Btn } from "./Form";
+import Icon from "./Icons";
+import { AgentLogo } from "./Shared";
+import { useConfirm } from "./Confirm";
+
+const ARTIFACT_LINE_RE = /^\[(?:Artefacto adjunto|Attached artifact):\s*(.+?)\s*\|\s*([^\s|]+)\s*(?:\|\s*(.+?))?\]$/;
+
+function parseMessageBody(body = "") {
+  const lines = String(body || "").split("\n");
+  const textLines = [];
+  const attachments = [];
+  for (const line of lines) {
+    const m = line.trim().match(ARTIFACT_LINE_RE);
+    if (m) {
+      attachments.push({ title: m[1].trim(), ref: m[2].trim(), path: (m[3] || "").trim() });
+    } else {
+      textLines.push(line);
+    }
+  }
+  return { text: textLines.join("\n").trim(), attachments };
+}
+
+const attachmentLine = (a) =>
+  `[Artefacto adjunto: ${a.title} | ${a.ref}${a.path ? ` | ${a.path}` : ""}]`;
 
 export const KIND = {
   changes: { label: "Cambios pedidos", en: "Changes requested", c: "#D29922" },
@@ -21,6 +45,11 @@ function DeliveryHint({ to, pending }) {
   const { lang, L } = useT();
   const { data } = useData("/api/agents", ["agent", "message"]);
   const toast = useToast();
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    try { setDismissed(localStorage.getItem(`orch-chat-hint:${to}`) === "1"); } catch { /* */ }
+  }, [to]);
+  if (dismissed) return null;
   if (!data || !to || to === "Usuario") return null;
   const copy = (text, what) => {
     try {
@@ -63,39 +92,117 @@ function DeliveryHint({ to, pending }) {
     ? L(` Tienes ${pending} sin leer.`, ` ${pending} unread.`)
     : "";
   if (to === "*")
-    return box(
-      pending ? "warn" : "info",
-      <>
-        {L(
-          "Lo leerá el primer agente que revise sus mensajes.",
-          "The first agent to check its inbox will read this.",
+    return (
+      <div style={{ position: "relative" }}>
+        {box(
+          pending ? "warn" : "info",
+          <>
+            {L(
+              "Lo leerá el primer agente que revise sus mensajes.",
+              "The first agent to check its inbox will read this.",
+            )}
+            {waiting}
+          </>,
         )}
-        {waiting}
-      </>,
+        <button
+          type="button"
+          onClick={() => {
+            try { localStorage.setItem(`orch-chat-hint:${to}`, "1"); } catch {}
+            setDismissed(true);
+          }}
+          style={{
+            padding: 0,
+            border: 0,
+            background: "transparent",
+            color: "var(--muted)",
+            fontSize: 14,
+            lineHeight: 1,
+            cursor: "pointer",
+            flex: "none",
+            position: "absolute",
+            top: 6,
+            right: 8,
+          }}
+        >
+          ×
+        </button>
+      </div>
     );
   const a = data.agents.find((x) => x.name === to);
   if (!a) return null;
   if (a.delivery === "none") {
-    return box(
-      "info",
-      <>
-        {L(
-          `${to} está configurado sin buzón. Lo que escribas aquí se guarda solo como nota local.`,
-          `${to} is configured without an inbox. Anything you write here is saved only as a local note.`,
+    return (
+      <div style={{ position: "relative" }}>
+        {box(
+          "info",
+          <>
+            {L(
+              `${to} está configurado sin buzón. Lo que escribas aquí se guarda solo como nota local.`,
+              `${to} is configured without an inbox. Anything you write here is saved only as a local note.`,
+            )}
+          </>,
         )}
-      </>,
+        <button
+          type="button"
+          onClick={() => {
+            try { localStorage.setItem(`orch-chat-hint:${to}`, "1"); } catch {}
+            setDismissed(true);
+          }}
+          style={{
+            padding: 0,
+            border: 0,
+            background: "transparent",
+            color: "var(--muted)",
+            fontSize: 14,
+            lineHeight: 1,
+            cursor: "pointer",
+            flex: "none",
+            position: "absolute",
+            top: 6,
+            right: 8,
+          }}
+        >
+          ×
+        </button>
+      </div>
     );
   }
   if (a.auto_delivery) {
-    return box(
-      "ok",
-      <>
-        {L(
-          `● Entrega automática · ${to} recibe tus mensajes al instante en su siguiente turno.`,
-          `● Automatic delivery · ${to} receives your messages automatically on its next turn.`,
+    return (
+      <div style={{ position: "relative" }}>
+        {box(
+          "ok",
+          <>
+            {L(
+              `● Entrega automática · ${to} recibe tus mensajes al instante en su siguiente turno.`,
+              `● Automatic delivery · ${to} receives your messages automatically on its next turn.`,
+            )}
+            {waiting}
+          </>,
         )}
-        {waiting}
-      </>,
+        <button
+          type="button"
+          onClick={() => {
+            try { localStorage.setItem(`orch-chat-hint:${to}`, "1"); } catch {}
+            setDismissed(true);
+          }}
+          style={{
+            padding: 0,
+            border: 0,
+            background: "transparent",
+            color: "var(--muted)",
+            fontSize: 14,
+            lineHeight: 1,
+            cursor: "pointer",
+            flex: "none",
+            position: "absolute",
+            top: 6,
+            right: 8,
+          }}
+        >
+          ×
+        </button>
+      </div>
     );
   }
   const seen =
@@ -119,58 +226,82 @@ function DeliveryHint({ to, pending }) {
     flex: "none",
   };
   return (
-    <div
-      role="note"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-        padding: "8px 10px",
-        borderRadius: 8,
-        border: `1px solid ${pending ? TONE.warn.c : "var(--line)"}`,
-        background: pending ? TONE.warn.bg : "var(--elev)",
-        fontSize: 12,
-        lineHeight: 1.45,
-      }}
-    >
-      <span>
-        {a.presence === "online" ? (
-          <>
-            {L(
-              `${to} está conectado, pero solo ve los mensajes cuando revisa su buzón.`,
-              `${to} is online, but only sees messages when it checks its inbox.`,
-            )}
-          </>
-        ) : (
-          <>
-            {L(
-              `${to} no está conectado (${seen}). El mensaje esperará a su próxima sesión.`,
-              `${to} is offline (${seen}). Your message will wait for its next session.`,
-            )}
-          </>
-        )}
-        {waiting} {L("Para que lo lea, escríbele:", "To prompt it, send:")}{" "}
-        <b>«{phrase}»</b>
-      </span>
-      <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        <button
-          type="button"
-          className="hv"
-          style={btn}
-          onClick={() => copy(phrase, L("Frase", "Prompt"))}
-        >
-          {L("Copiar frase", "Copy prompt")}
-        </button>
-        <button
-          type="button"
-          className="hv mono"
-          style={btn}
-          onClick={() => copy(cmd, L("Comando", "Command"))}
-          title={cmd}
-        >
-          {L("Copiar comando", "Copy command")}
-        </button>
-      </span>
+    <div style={{ position: "relative" }}>
+      <div
+        role="note"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 6,
+          padding: "8px 10px",
+          borderRadius: 8,
+          border: `1px solid ${pending ? TONE.warn.c : "var(--line)"}`,
+          background: pending ? TONE.warn.bg : "var(--elev)",
+          fontSize: 12,
+          lineHeight: 1.45,
+        }}
+      >
+        <span>
+          {a.presence === "online" ? (
+            <>
+              {L(
+                `${to} está conectado, pero solo ve los mensajes cuando revisa su buzón.`,
+                `${to} is online, but only sees messages when it checks its inbox.`,
+              )}
+            </>
+          ) : (
+            <>
+              {L(
+                `${to} no está conectado (${seen}). El mensaje esperará a su próxima sesión.`,
+                `${to} is offline (${seen}). Your message will wait for its next session.`,
+              )}
+            </>
+          )}
+          {waiting} {L("Para que lo lea, escríbele:", "To prompt it, send:")}{" "}
+          <b>«{phrase}»</b>
+        </span>
+        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="hv"
+            style={btn}
+            onClick={() => copy(phrase, L("Frase", "Prompt"))}
+          >
+            {L("Copiar frase", "Copy prompt")}
+          </button>
+          <button
+            type="button"
+            className="hv mono"
+            style={btn}
+            onClick={() => copy(cmd, L("Comando", "Command"))}
+            title={cmd}
+          >
+            {L("Copiar comando", "Copy command")}
+          </button>
+        </span>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          try { localStorage.setItem(`orch-chat-hint:${to}`, "1"); } catch {}
+          setDismissed(true);
+        }}
+        style={{
+          padding: 0,
+          border: 0,
+          background: "transparent",
+          color: "var(--muted)",
+          fontSize: 14,
+          lineHeight: 1,
+          cursor: "pointer",
+          flex: "none",
+          position: "absolute",
+          top: 6,
+          right: 8,
+        }}
+      >
+        ×
+      </button>
     </div>
   );
 }
@@ -191,6 +322,8 @@ const initials = (n, en) =>
 export default function Chat({
   messages,
   onSend,
+  onEdit = null,
+  onDelete = null,
   recipients,
   defaultRecipient,
   emptyText,
@@ -199,16 +332,127 @@ export default function Chat({
   submitLabel,
   placeholder,
   showTask = false,
+  projectId = null,
+  draftId = null,
+  onOpenArtifact = null,
 }) {
   const { lang, en, L } = useT();
-  const [text, setText] = useState("");
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [editingId, setEditingId] = useState(null);
+  const [editText, setEditText] = useState("");
+  const [messageBusy, setMessageBusy] = useState("");
+  // Borrador persistente: la clave es por proyecto y por tarea (draftId) si se
+  // proporciona, de modo que cada conversación conserva su propio borrador.
+  const draftKey = useMemo(
+    () =>
+      `orch-chat-draft:${projectId || "general"}:${
+        draftId != null ? `task:${draftId}` : String(defaultRecipient)
+      }`,
+    [projectId, draftId, defaultRecipient],
+  );
+  // Se inicializa leyendo localStorage en el primer render para no sobrescribir
+  // el borrador guardado con un valor vacío antes de recuperarlo.
+  const [text, setText] = useState(() => {
+    try {
+      return localStorage.getItem(draftKey) ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [to, setTo] = useState(defaultRecipient);
   const [busy, setBusy] = useState(false);
+  const draftLoadedRef = useRef(false);
+  // Si la clave cambia (otra tarea/destinatario) recarga su borrador guardado.
+  useEffect(() => {
+    if (!draftLoadedRef.current) {
+      draftLoadedRef.current = true;
+      return;
+    }
+    try {
+      setText(localStorage.getItem(draftKey) ?? "");
+    } catch {
+      setText("");
+    }
+  }, [draftKey]);
+  const savedKeyRef = useRef(draftKey);
+  useEffect(() => {
+    try {
+      if (savedKeyRef.current !== draftKey) {
+        savedKeyRef.current = draftKey;
+        return;
+      }
+      localStorage.setItem(draftKey, text);
+    } catch { /* */ }
+  }, [text, draftKey]);
+  const [attachments, setAttachments] = useState([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [artQuery, setArtQuery] = useState("");
+  const pickerRef = useRef(null);
+  const { data: allArtifacts } = useData("/api/artifacts", ["artifact"]);
   const end = useRef(null);
   const listRef = useRef(null);
   useEffect(() => {
     setTo(defaultRecipient);
-  }, [defaultRecipient]);
+    setEditingId(null);
+  }, [defaultRecipient, draftId]);
+
+  useEffect(() => {
+    if (!pickerOpen) return undefined;
+    const onDown = (e) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target)) {
+        setPickerOpen(false);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setPickerOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [pickerOpen]);
+
+  const artifactOptions = useMemo(() => {
+    const list = Array.isArray(allArtifacts) ? [...allArtifacts] : [];
+    const q = artQuery.trim().toLowerCase();
+    const filtered = q
+      ? list.filter((a) =>
+          `${a.title || ""} ${a.name || ""} ${a.project_id || ""} ${a.type || ""}`
+            .toLowerCase()
+            .includes(q),
+        )
+      : list;
+    // Prioriza los artefactos del proyecto actual, luego generales, luego el resto
+    filtered.sort((a, b) => {
+      const rank = (x) =>
+        projectId && x.project_id === projectId ? 0 : x.project_id === "general" ? 1 : 2;
+      const d = rank(a) - rank(b);
+      if (d !== 0) return d;
+      return String(b.updated || "").localeCompare(String(a.updated || ""));
+    });
+    return filtered;
+  }, [allArtifacts, artQuery, projectId]);
+
+  const toggleAttachment = (art) => {
+    const ref = `${art.project_id}/${art.name}`;
+    setAttachments((prev) =>
+      prev.some((x) => x.ref === ref)
+        ? prev.filter((x) => x.ref !== ref)
+        : [
+            ...prev,
+            {
+              ref,
+              title: art.title || art.name,
+              path: art.path || "",
+              type: art.type || "doc",
+              project_id: art.project_id,
+            },
+          ],
+    );
+  };
   // Pegado al final: mientras no subas a leer algo anterior, el chat muestra siempre el último mensaje,
   // también cuando el panel cambia de ancho o el contenido crece después de pintarse.
   const stick = useRef(true);
@@ -234,13 +478,74 @@ export default function Chat({
     return () => ro.disconnect();
   }, [messages?.length, fill, defaultRecipient]);
 
+  const beginEdit = (m) => {
+    setEditingId(m.id);
+    setEditText(parseMessageBody(m.body).text);
+  };
+
+  const saveEdit = async (m) => {
+    if (!onEdit || messageBusy) return;
+    const parsed = parseMessageBody(m.body);
+    const body = [editText.trim(), ...parsed.attachments.map(attachmentLine)]
+      .filter(Boolean)
+      .join("\n");
+    if (!body) return;
+    if (body === String(m.body || "").trim()) {
+      setEditingId(null);
+      return;
+    }
+    setMessageBusy(`edit:${m.id}`);
+    try {
+      await onEdit(m.id, body);
+      setEditingId(null);
+      toast(L("Mensaje actualizado", "Message updated"));
+    } catch (e) {
+      toast(L("No se pudo editar el mensaje", "Could not edit message"), e.message, true);
+    } finally {
+      setMessageBusy("");
+    }
+  };
+
+  const removeMessage = async (m) => {
+    if (!onDelete || messageBusy) return;
+    const parsed = parseMessageBody(m.body);
+    const excerpt = parsed.text || parsed.attachments[0]?.title || L("Mensaje", "Message");
+    const ok = await confirm({
+      always: true,
+      danger: true,
+      ok: L("Eliminar mensaje", "Delete message"),
+      title: L("¿Eliminar este mensaje?", "Delete this message?"),
+      detail: L(
+        "Desaparecerá de esta conversación y del buzón. Esta acción no se puede deshacer.",
+        "It will disappear from this conversation and the inbox. This action cannot be undone.",
+      ),
+      prefix: "✕",
+      command: excerpt.length > 180 ? `${excerpt.slice(0, 177)}…` : excerpt,
+    });
+    if (!ok) return;
+    setMessageBusy(`delete:${m.id}`);
+    try {
+      await onDelete(m.id);
+      if (editingId === m.id) setEditingId(null);
+      toast(L("Mensaje eliminado", "Message deleted"));
+    } catch (e) {
+      toast(L("No se pudo eliminar el mensaje", "Could not delete message"), e.message, true);
+    } finally {
+      setMessageBusy("");
+    }
+  };
+
   const send = async () => {
-    if (!text.trim() || busy) return;
+    if ((!text.trim() && attachments.length === 0) || busy) return;
     setBusy(true);
     stick.current = true; // al enviar, ve a tu mensaje y a la respuesta
     try {
-      await onSend(text.trim(), to);
+      const attLines = attachments.map(attachmentLine);
+      const body = [text.trim(), ...attLines].filter(Boolean).join("\n");
+      await onSend(body, to);
       setText("");
+      setAttachments([]);
+      setPickerOpen(false);
     } finally {
       setBusy(false);
     }
@@ -276,7 +581,7 @@ export default function Chat({
               flexDirection: "column",
               gap: 10,
             }
-          : { display: "flex", flexDirection: "column", gap: 10 }
+          : { display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }
       }
     >
       {!messages?.length && (
@@ -296,6 +601,8 @@ export default function Chat({
       {(messages ?? []).map((m) => {
         const mine = m.sender === "Usuario";
         const k = KIND[m.kind] ?? KIND.comment;
+        const parsed = parseMessageBody(m.body);
+        const editing = editingId === m.id;
         return (
           <div
             key={m.id}
@@ -304,6 +611,7 @@ export default function Chat({
               gap: 8,
               flexDirection: mine ? "row-reverse" : "row",
               alignItems: "flex-start",
+              minWidth: 0,
             }}
           >
             <span
@@ -321,13 +629,15 @@ export default function Chat({
                 background: mine ? "var(--acc)" : "var(--elev)",
                 color: mine ? "var(--accfg)" : "var(--fg)",
                 border: "1px solid var(--line)",
+                overflow: "hidden",
               }}
             >
-              {initials(m.sender, en)}
+              {mine ? initials(m.sender, en) : <AgentLogo name={m.sender} size={24} radius="50%" fallback={initials(m.sender, en)} />}
             </span>
             <div
               style={{
                 maxWidth: "85%",
+                minWidth: 0,
                 display: "flex",
                 flexDirection: "column",
                 gap: 4,
@@ -400,22 +710,166 @@ export default function Chat({
                     {L("● nuevo", "● new")}
                   </span>
                 )}
+                {!editing && ((mine && onEdit) || onDelete) && (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 2, marginLeft: 2 }}>
+                    {mine && onEdit && (
+                      <button
+                        type="button"
+                        className="hv"
+                        onClick={() => beginEdit(m)}
+                        disabled={!!messageBusy}
+                        aria-label={L("Editar mensaje", "Edit message")}
+                        title={L("Editar mensaje", "Edit message")}
+                        style={{ width: 22, height: 22, padding: 0, display: "grid", placeItems: "center", color: "var(--muted)" }}
+                      >
+                        <Icon name="edit" size={12} stroke={2} />
+                      </button>
+                    )}
+                    {onDelete && (
+                      <button
+                        type="button"
+                        className="hv"
+                        onClick={() => removeMessage(m)}
+                        disabled={!!messageBusy}
+                        aria-label={L("Eliminar mensaje", "Delete message")}
+                        title={L("Eliminar mensaje", "Delete message")}
+                        style={{ width: 22, height: 22, padding: 0, display: "grid", placeItems: "center", color: messageBusy === `delete:${m.id}` ? "var(--acc)" : "var(--muted)" }}
+                      >
+                        <Icon name="trash" size={12} stroke={2} />
+                      </button>
+                    )}
+                  </span>
+                )}
               </div>
-              <div
-                style={{
-                  padding: "8px 11px",
-                  borderRadius: mine
-                    ? "10px 2px 10px 10px"
-                    : "2px 10px 10px 10px",
-                  background: mine ? "rgba(124,124,240,.14)" : "var(--elev)",
-                  border: "1px solid var(--line)",
-                  whiteSpace: "pre-wrap",
-                  lineHeight: 1.5,
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {m.body}
-              </div>
+              {editing ? (
+                <div
+                  style={{
+                    width: "min(440px, 100%)",
+                    maxWidth: "100%",
+                    padding: 8,
+                    borderRadius: 9,
+                    border: "1px solid var(--acc)",
+                    background: "var(--bg)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                    boxSizing: "border-box",
+                  }}
+                >
+                  <textarea
+                    autoFocus
+                    value={editText}
+                    onChange={(e) => setEditText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setEditingId(null);
+                      } else if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                        e.preventDefault();
+                        saveEdit(m);
+                      }
+                    }}
+                    rows={4}
+                    aria-label={L("Editar mensaje", "Edit message")}
+                    style={{
+                      width: "100%",
+                      minHeight: 88,
+                      maxHeight: 240,
+                      resize: "vertical",
+                      padding: "7px 9px",
+                      borderRadius: 6,
+                      border: "1px solid var(--line)",
+                      background: "var(--card)",
+                      lineHeight: 1.5,
+                      boxSizing: "border-box",
+                    }}
+                  />
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 7, flexWrap: "wrap" }}>
+                    {parsed.attachments.length > 0 && (
+                      <span className="mono" style={{ marginRight: "auto", fontSize: 10.5, color: "var(--muted)" }}>
+                        {L(
+                          `${parsed.attachments.length} adjunto${parsed.attachments.length === 1 ? " conservado" : "s conservados"}`,
+                          `${parsed.attachments.length} attachment${parsed.attachments.length === 1 ? " kept" : "s kept"}`,
+                        )}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className="hv"
+                      onClick={() => setEditingId(null)}
+                      disabled={messageBusy === `edit:${m.id}`}
+                      style={{ padding: "4px 9px", borderRadius: 6, border: "1px solid var(--line)", fontSize: 11.5 }}
+                    >
+                      {L("Cancelar", "Cancel")}
+                    </button>
+                    <Btn
+                      primary
+                      type="button"
+                      onClick={() => saveEdit(m)}
+                      disabled={!editText.trim() && parsed.attachments.length === 0}
+                      loading={messageBusy === `edit:${m.id}`}
+                      style={{ padding: "4px 10px", borderRadius: 6, fontSize: 11.5 }}
+                    >
+                      {L("Guardar", "Save")}
+                    </Btn>
+                  </div>
+                </div>
+              ) : (
+                  <div
+                    style={{
+                      padding: "8px 11px",
+                      borderRadius: mine
+                        ? "10px 2px 10px 10px"
+                        : "2px 10px 10px 10px",
+                      background: mine ? "rgba(124,124,240,.14)" : "var(--elev)",
+                      border: "1px solid var(--line)",
+                      whiteSpace: "pre-wrap",
+                      lineHeight: 1.5,
+                      overflowWrap: "anywhere",
+                      maxWidth: "100%",
+                      minWidth: 0,
+                      boxSizing: "border-box",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: parsed.attachments.length ? 8 : 0,
+                    }}
+                  >
+                    {parsed.text && <span>{parsed.text}</span>}
+                    {parsed.attachments.length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, minWidth: 0, maxWidth: "100%" }}>
+                        {parsed.attachments.map((att) => (
+                          <button
+                            key={att.ref}
+                            type="button"
+                            className="hv"
+                            onClick={() => onOpenArtifact?.(att.ref)}
+                            disabled={!onOpenArtifact}
+                            title={L("Abrir artefacto", "Open artifact")}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 6,
+                              padding: "4px 9px",
+                              borderRadius: 7,
+                              border: `1px solid ${tint("#7C7CF0", 0.4)}`,
+                              background: "var(--card)",
+                              fontSize: 11.5,
+                              color: "var(--fg)",
+                              cursor: onOpenArtifact ? "pointer" : "default",
+                              maxWidth: "100%",
+                              minWidth: 0,
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            <Icon name="doc" size={12} stroke={2} style={{ color: "var(--acc)", flex: "none" }} />
+                            <span className="trunc" style={{ fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{att.title}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+              )}
             </div>
           </div>
         );
@@ -435,7 +889,7 @@ export default function Chat({
               display: "flex",
               flexDirection: "column",
               gap: 10,
-              background: "var(--card)",
+              background: "transparent",
             }
           : { display: "flex", flexDirection: "column", gap: 12 }
       }
@@ -446,9 +900,47 @@ export default function Chat({
           border: "1px solid var(--line)",
           borderRadius: 9,
           background: "var(--bg)",
-          overflow: "hidden",
+          position: "relative",
         }}
       >
+        {attachments.length > 0 && (
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 6,
+              padding: "8px 10px 2px",
+            }}
+          >
+            {attachments.map((att) => (
+              <span
+                key={att.ref}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "3px 8px",
+                  borderRadius: 99,
+                  background: "var(--acc-soft)",
+                  border: `1px solid ${tint("#7C7CF0", 0.4)}`,
+                  fontSize: 11.5,
+                  maxWidth: 260,
+                }}
+              >
+                <Icon name="doc" size={11} stroke={2} style={{ color: "var(--acc)", flex: "none" }} />
+                <span className="trunc">{att.title}</span>
+                <button
+                  type="button"
+                  onClick={() => setAttachments((prev) => prev.filter((x) => x.ref !== att.ref))}
+                  aria-label={L("Quitar adjunto", "Remove attachment")}
+                  style={{ display: "grid", placeItems: "center", color: "var(--muted)", marginLeft: 2 }}
+                >
+                  <Icon name="close" size={11} stroke={2.2} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
         <label className="sr-only" htmlFor={`chat-${defaultRecipient}`}>
           {L("Mensaje", "Message")}
         </label>
@@ -466,23 +958,28 @@ export default function Chat({
           placeholder={effectivePlaceholder}
           style={{
             width: "100%",
-            resize: "vertical",
+            resize: "none",
             border: 0,
             outline: "none",
             background: "transparent",
             padding: "9px 11px",
             lineHeight: 1.5,
             minHeight: compact ? 52 : 70,
+            maxHeight: 180,
+            overflowY: "auto",
           }}
         />
         <div
           style={{
             display: "flex",
             alignItems: "center",
+            flexWrap: "wrap",
             gap: 8,
             padding: "6px 8px",
             borderTop: "1px solid var(--line)",
             background: "var(--elev)",
+            borderBottomLeftRadius: 8,
+            borderBottomRightRadius: 8,
           }}
         >
           {recipients && (
@@ -516,32 +1013,132 @@ export default function Chat({
               </select>
             </label>
           )}
+
+          {/* Selector flotante para adjuntar artefactos */}
+          <div ref={pickerRef} style={{ position: "relative" }}>
+            <button
+              type="button"
+              className="hv"
+              onClick={() => setPickerOpen((o) => !o)}
+              title={L("Adjuntar artefacto al mensaje", "Attach artifact to message")}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                padding: "4px 8px",
+                borderRadius: 6,
+                border: `1px solid ${pickerOpen || attachments.length ? "var(--acc)" : "var(--line)"}`,
+                background: pickerOpen || attachments.length ? "var(--acc-soft)" : "var(--card)",
+                fontSize: 11.5,
+                color: pickerOpen || attachments.length ? "var(--fg)" : "var(--muted)",
+              }}
+            >
+              <Icon name="doc" size={12} stroke={2} />
+              <span>{L("Adjuntar artefacto", "Attach artifact")}</span>
+              {attachments.length > 0 && (
+                <span className="mono" style={{ fontSize: 10.5, fontWeight: 600, color: "var(--acc)" }}>
+                  {attachments.length}
+                </span>
+              )}
+            </button>
+
+            {pickerOpen && (
+              <div
+                className="glass-strong fade"
+                style={{
+                  position: "absolute",
+                  bottom: "calc(100% + 8px)",
+                  left: 0,
+                  width: 310,
+                  maxWidth: "calc(100vw - 48px)",
+                  borderRadius: 11,
+                  border: "1px solid var(--line)",
+                  boxShadow: "0 18px 42px rgba(0,0,0,.38)",
+                  padding: 8,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 7,
+                  zIndex: 40,
+                }}
+              >
+                <input
+                  value={artQuery}
+                  onChange={(e) => setArtQuery(e.target.value)}
+                  placeholder={L("Buscar artefacto…", "Search artifact…")}
+                  style={{
+                    width: "100%",
+                    padding: "6px 8px",
+                    borderRadius: 7,
+                    border: "1px solid var(--line)",
+                    background: "var(--bg)",
+                    fontSize: 12,
+                    outline: "none",
+                  }}
+                />
+                <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 220, overflowY: "auto" }}>
+                  {artifactOptions.length === 0 ? (
+                    <span style={{ fontSize: 11.5, color: "var(--muted)", padding: "12px 6px", textAlign: "center" }}>
+                      {L("No hay artefactos disponibles.", "No artifacts available.")}
+                    </span>
+                  ) : (
+                    artifactOptions.map((art) => {
+                      const ref = `${art.project_id}/${art.name}`;
+                      const active = attachments.some((x) => x.ref === ref);
+                      return (
+                        <button
+                          key={ref}
+                          type="button"
+                          className="hv"
+                          onClick={() => toggleAttachment(art)}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 8,
+                            padding: "6px 8px",
+                            borderRadius: 7,
+                            border: `1px solid ${active ? "var(--acc)" : "transparent"}`,
+                            background: active ? "var(--acc-soft)" : "transparent",
+                            textAlign: "left",
+                            minWidth: 0,
+                          }}
+                        >
+                          <Icon name={active ? "check" : "doc"} size={13} stroke={2} style={{ color: active ? "var(--acc)" : "var(--muted)", flex: "none" }} />
+                          <span style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
+                            <span className="trunc" style={{ fontSize: 12, fontWeight: 500 }}>{art.title || art.name}</span>
+                            <span className="mono trunc" style={{ fontSize: 10, color: "var(--muted)" }}>
+                              {art.project_id === "general" ? L("General", "General") : art.project_id} · {art.type || "doc"}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
           <span
             className="mono"
             style={{
               fontSize: 10.5,
               color: "var(--muted)",
               marginLeft: "auto",
+              whiteSpace: "nowrap",
             }}
           >
             {L("⌘↵ para enviar", "⌘↵ to send")}
           </span>
-          <button
+          <Btn
+            primary
             type="button"
-            className="btnp"
             onClick={send}
-            disabled={!text.trim() || busy}
-            style={{
-              padding: "5px 12px",
-              borderRadius: 6,
-              background: "var(--acc)",
-              color: "var(--accfg)",
-              fontWeight: 500,
-              fontSize: 12,
-            }}
+            disabled={!text.trim() && attachments.length === 0}
+            loading={busy}
+            style={{ padding: "5px 12px", borderRadius: 6, fontSize: 12 }}
           >
-            {busy ? L("Enviando…", "Sending…") : effectiveSubmit}
-          </button>
+            {effectiveSubmit}
+          </Btn>
         </div>
       </div>
     </div>
@@ -549,9 +1146,17 @@ export default function Chat({
 
   return (
     <div
+      className="liquid-glass liquid-glass--flat"
       style={
         fill
-          ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }
+          ? {
+              flex: 1,
+              minHeight: 0,
+              height: "100%",
+              display: "flex",
+              flexDirection: "column",
+              boxSizing: "border-box",
+            }
           : { display: "flex", flexDirection: "column", gap: 12 }
       }
     >
