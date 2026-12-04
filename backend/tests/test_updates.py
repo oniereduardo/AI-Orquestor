@@ -16,6 +16,13 @@ def test_semver_comparison():
     assert updater.is_newer("0.1.9", "0.2.0") is False
 
 
+def test_default_repo_url_is_returned_as_github_slug(monkeypatch):
+    monkeypatch.setattr(updater, "is_git_repo", lambda: False)
+    monkeypatch.setattr(updater, "DEFAULT_REPO_URL", "https://github.com/example/project")
+
+    assert updater._repo_slug() == "example/project"
+
+
 def test_health_includes_version_and_pid():
     r = client.get("/api/health")
     assert r.status_code == 200

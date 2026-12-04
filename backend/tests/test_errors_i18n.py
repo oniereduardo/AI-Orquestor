@@ -31,6 +31,7 @@ def test_every_error_message_has_an_english_translation():
 
 def test_templates_keep_values():
     assert to_en("Tarea 42 no existe") == "Task 42 does not exist"
+    assert to_en("La tarea 42 no existe") == "Task 42 does not exist"
     assert to_en("No existe el artefacto alpha/plan.md") == "Artifact alpha/plan.md does not exist"
     assert to_en("Un mensaje que no está en el catálogo") == "Un mensaje que no está en el catálogo"
 

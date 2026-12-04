@@ -12,12 +12,13 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from .. import events
 from ..config import APP_ROOT, ORCH_ROOT, app_version
 from . import notifications as notif_svc
 
-DEFAULT_REPO = "oniereduardo/Spec2Ship-AI-Assistant"
+DEFAULT_REPO_URL = "https://github.com/oniereduardo/Spec2Ship-AI-Assistant"
 STATE_FILE = ORCH_ROOT / "update_state.json"
 _LOCK = threading.Lock()
 _PCT_RE = re.compile(r"(\d{1,3})%")
@@ -78,7 +79,7 @@ def _repo_slug() -> str:
                 return m.group(1)
         except Exception:
             pass
-    return DEFAULT_REPO
+    return urlsplit(DEFAULT_REPO_URL).path.strip("/")
 
 
 def _read_state() -> dict[str, Any]:

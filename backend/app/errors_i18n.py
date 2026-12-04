@@ -213,6 +213,7 @@ TEMPLATES = [
     ("No se pudo exportar: {}", "Could not export: {0}"),
     ("Proyecto '{}' no existe", "Project '{0}' does not exist"),
     ("Tarea {} no existe", "Task {0} does not exist"),
+    ("La tarea {} no existe", "Task {0} does not exist"),
     ("Tipo no ejecutable: {}", "Type cannot be run: {0}"),
     ("Ya existe el agente {}", "Agent {0} already exists"),
     ("Ya existe la tarea {} en {}", "Task {0} already exists in {1}"),
