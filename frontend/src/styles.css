@@ -516,25 +516,28 @@ html.light .liquid-glass.panel-overlay--flush {
 .toast-item:hover .toast-bar { animation-play-state: paused; }
 
 /* ---- Centro de notificaciones: barrido escalonado de las tarjetas ----
-   Entran moviéndose hacia la izquierda (desde el borde derecho del panel) y
-   salen hacia la derecha, una detrás de otra. El retardo lo fija --notif-i. */
+   El barrido se hace con clip-path: la tarjeta se revela/entra desde su
+   borde derecho hacia la izquierda y se borra de izquierda a derecha al
+   salir, así el recorrido se ve completo aunque el panel recorte el
+   desplazamiento. El retardo por tarjeta lo fija --notif-i. */
 @keyframes notif-sweep-in {
-  from { opacity: 0; transform: translateX(46px); }
-  to   { opacity: 1; transform: translateX(0); }
+  from { opacity: 1; clip-path: inset(0 0 0 100%); }
+  to   { opacity: 1; clip-path: inset(0 0 0 0); }
 }
 @keyframes notif-sweep-out {
-  from { opacity: 1; transform: translateX(0); }
-  to   { opacity: 0; transform: translateX(32px); }
+  from { opacity: 1; clip-path: inset(0 0 0 0); }
+  60%  { opacity: 1; }
+  to   { opacity: 0; clip-path: inset(0 0 0 100%); }
 }
 .notif-item {
   animation: notif-sweep-in 360ms cubic-bezier(.2,.8,.2,1) both;
   animation-delay: calc(var(--notif-i, 0) * 45ms);
-  will-change: transform, opacity;
+  will-change: clip-path, opacity;
 }
 .notif-item[data-state="exiting"] {
   animation-name: notif-sweep-out;
   animation-duration: 380ms;
-  /* Salida más suave: recorrido corto y desaceleración progresiva. */
+  /* Salida más suave: barrido con desaceleración progresiva. */
   animation-timing-function: cubic-bezier(.22,.61,.36,1);
   animation-delay: calc(var(--notif-i, 0) * 40ms);
 }
