@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useData } from '../lib/live'
+import { usePresence } from '../lib/motion'
 import { ago } from '../lib/util'
 import { useT } from '../lib/i18n'
 import Icon from './Icons'
@@ -20,6 +21,13 @@ const KIND_ICON = {
   system: 'bell',
   web: 'spark',
 }
+
+// Animación escalonada de las tarjetas: barrido hacia la izquierda al entrar y
+// hacia la derecha al salir, una detrás de otra. Los valores deben coincidir con
+// los de .notif-item en styles.css.
+const NOTIF_STAGGER_MAX = 12
+const NOTIF_OUT_MS = 240
+const NOTIF_OUT_STEP = 32
 
 /** Botón de campana en el AppBar + panel flotante estilo barra de notificaciones Android/iOS. */
 export default function NotificationCenter({ go }) {
@@ -76,6 +84,13 @@ export default function NotificationCenter({ go }) {
     if (filter === 'web') return merged.filter((n) => n.kind === 'web' || n.kind === 'system')
     return merged
   }, [merged, filter])
+
+  // Mantiene el panel montado durante el barrido de salida. El tiempo cubre la
+  // última tarjeta de la lista, así el panel no desaparece antes que sus filas.
+  const exitMs = visible.length
+    ? NOTIF_OUT_MS + Math.min(visible.length - 1, NOTIF_STAGGER_MAX) * NOTIF_OUT_STEP + 40
+    : 120
+  const { mounted, state } = usePresence(open, exitMs)
 
   const markRead = async (n) => {
     if (n._local) {
@@ -166,10 +181,10 @@ export default function NotificationCenter({ go }) {
         )}
       </button>
 
-      {open && (
+      {mounted && (
         <div
-          className="menu-pop glass-strong"
-          data-state="open"
+          className="menu-pop glass-strong notif-panel"
+          data-state={state}
           role="dialog"
           aria-label={L('Centro de notificaciones', 'Notification center')}
           style={{
@@ -234,7 +249,7 @@ export default function NotificationCenter({ go }) {
           </div>
 
           {/* Lista de tarjetas tipo Android / iOS */}
-          <div className="scroll-shadows" style={{ flex: 1, overflowY: 'auto', padding: '10px 12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="scroll-shadows" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '10px 12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
             {visible.length === 0 ? (
               <div style={{ padding: '44px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center' }}>
                 <span style={{ width: 42, height: 42, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'var(--elev)', color: 'var(--muted)' }}>
@@ -246,18 +261,21 @@ export default function NotificationCenter({ go }) {
                 </span>
               </div>
             ) : (
-              visible.map((n) => {
+              visible.map((n, idx) => {
                 const unread = !n.read_at
                 const accent = LEVEL_COLOR[n.level] ?? LEVEL_COLOR.info
                 const iconName = KIND_ICON[n.kind] ?? 'bell'
                 return (
                   <div
                     key={n.id}
+                    className="notif-item"
+                    data-state={state}
                     role="button"
                     tabIndex={0}
                     onClick={() => openNotification(n)}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNotification(n) } }}
                     style={{
+                      '--notif-i': Math.min(idx, NOTIF_STAGGER_MAX),
                       display: 'flex',
                       alignItems: 'flex-start',
                       gap: 11,

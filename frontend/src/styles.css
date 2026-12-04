@@ -233,7 +233,7 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .flash, .slide, .pop, .fade, .flow, .pulse, .skel, .spin { animation: none !important; }
+  .flash, .slide, .pop, .fade, .flow, .pulse, .skel, .spin, .notif-item { animation: none !important; }
 }
 
 /* ---- Utilidades compartidas de vidrio líquido (reutilizan la estética de .side) ---- */
@@ -514,6 +514,37 @@ html.light .liquid-glass.panel-overlay--flush {
   animation: toast-bar 3200ms linear forwards;
 }
 .toast-item:hover .toast-bar { animation-play-state: paused; }
+
+/* ---- Centro de notificaciones: barrido escalonado de las tarjetas ----
+   Entran moviéndose hacia la izquierda (desde el borde derecho del panel) y
+   salen hacia la derecha, una detrás de otra. El retardo lo fija --notif-i. */
+@keyframes notif-sweep-in {
+  from { opacity: 0; transform: translateX(46px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes notif-sweep-out {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(46px); }
+}
+.notif-item {
+  animation: notif-sweep-in 360ms cubic-bezier(.2,.8,.2,1) both;
+  animation-delay: calc(var(--notif-i, 0) * 45ms);
+  will-change: transform, opacity;
+}
+.notif-item[data-state="exiting"] {
+  animation-name: notif-sweep-out;
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(.4,0,.2,1);
+  animation-delay: calc(var(--notif-i, 0) * 32ms);
+}
+/* El panel permanece visible mientras las tarjetas terminan de salir; luego
+   usePresence lo desmonta. */
+.menu-pop.notif-panel[data-state="exiting"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: none;
+  pointer-events: none;
+}
 
 /* Estados nuevos del diseño: sin conexión (último estado conocido), densidad compacta, interruptores. */
 .stale { opacity: .5; filter: saturate(.4); pointer-events: none; user-select: none; }
