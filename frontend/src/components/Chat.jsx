@@ -889,7 +889,7 @@ export default function Chat({
               display: "flex",
               flexDirection: "column",
               gap: 10,
-              background: "var(--card)",
+              background: "transparent",
             }
           : { display: "flex", flexDirection: "column", gap: 12 }
       }
@@ -1146,7 +1146,7 @@ export default function Chat({
 
   return (
     <div
-      className="liquid-glass"
+      className="liquid-glass liquid-glass--flat"
       style={
         fill
           ? {

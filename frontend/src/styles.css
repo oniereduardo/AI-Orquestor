@@ -310,6 +310,13 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
     0 8px 24px rgba(20,23,28,.16),
     0 2px 6px rgba(20,23,28,.08);
 }
+/* Variante plana: mantiene el vidrio translúcido pero sin borde ni elevación
+   (útil para paneles embebidos como el área de conversación). */
+.liquid-glass.liquid-glass--flat {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
 
 /* ---- Modales: escala entrada/salida y desenfoque progresivo del fondo (Fase 2) ---- */
 .modal-backdrop {
