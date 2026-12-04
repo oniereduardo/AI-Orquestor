@@ -359,6 +359,8 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
   z-index: 31;
   transform: translateX(100%);
   opacity: 0;
+  /* Encajado en el borde derecho: esquinas izquierdas redondeadas, derechas rectas. */
+  border-radius: 12px 0 0 12px;
   transition:
     transform var(--dur-slow) var(--ease-out),
     opacity var(--dur) var(--ease-out);
@@ -387,7 +389,8 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
   border-top: 0;
   border-right: 0;
   border-bottom: 0;
-  border-radius: 0;
+  /* Izquierda redondeada, derecha recta (pegada al borde de la pantalla). */
+  border-radius: 12px 0 0 12px;
   box-shadow: -18px 0 48px rgba(0, 0, 0, .38);
 }
 .orch.light .liquid-glass.panel-overlay--flush,
