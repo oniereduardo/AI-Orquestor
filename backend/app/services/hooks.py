@@ -2,6 +2,7 @@
 
 - claude-hook: hooks SessionStart y UserPromptSubmit en ~/.claude/settings.json (se fusiona, no se reemplaza).
 - antigravity-hook: clave «ai-orchestrator-inbox» en ~/.gemini/config/hooks.json.
+- copilot-hook: hook userPromptSubmitted en ~/.copilot/hooks/orch-inbox.json.
 - opencode-plugin: plugin ~/.config/opencode/plugins/orch-inbox.js.
 
 Antes de modificar un archivo existente se guarda una copia «<archivo>.orch-bak». Todo es idempotente.
@@ -207,6 +208,20 @@ def _render(delivery: str, agent: str, install: bool) -> str | None:
             hooks["beforeSubmitPrompt"] = ev_list
         else:
             hooks.pop("beforeSubmitPrompt", None)
+        return json.dumps(cfg, indent=2, ensure_ascii=False) + "\n"
+    if strategy == "copilot-json":
+        if not install:
+            return None
+        cfg = {
+            "version": 1,
+            "hooks": {
+                "userPromptSubmitted": [{
+                    "type": "command",
+                    "command": _cmd(agent, flag or "=copilot"),
+                    "timeoutSec": 5,
+                }],
+            },
+        }
         return json.dumps(cfg, indent=2, ensure_ascii=False) + "\n"
     if strategy == "opencode-plugin":
         return opencode_plugin(agent) if install else None

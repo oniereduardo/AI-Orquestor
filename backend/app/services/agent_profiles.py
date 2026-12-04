@@ -21,7 +21,7 @@ from typing import Any
 
 from ..config import ORCH_ROOT
 
-VALID_STRATEGIES = ("claude-json", "antigravity-json", "cursor-json", "opencode-plugin", "shell-hook", "none")
+VALID_STRATEGIES = ("claude-json", "antigravity-json", "cursor-json", "copilot-json", "opencode-plugin", "shell-hook", "none")
 PROFILE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,40}$")
 
 BUILTIN_PROFILES: dict[str, dict[str, Any]] = {
@@ -117,11 +117,11 @@ BUILTIN_PROFILES: dict[str, dict[str, Any]] = {
         "name": "GitHub Copilot",
         "role": "Asistencia en código y revisiones",
         "color": "#8B93A1",
-        "hook_file": "~/.copilot/hooks/orch-inbox.sh",
-        "hook_strategy": "shell-hook",
-        "hook_flag": "=plain",
+        "hook_file": "~/.copilot/hooks/orch-inbox.json",
+        "hook_strategy": "copilot-json",
+        "hook_flag": "=copilot",
         "instructions_file": "~/.copilot/copilot-instructions.md",
-        "detect_files": ["~/.copilot/hooks/orch-inbox.sh"],
+        "detect_files": ["~/.copilot/hooks/orch-inbox.json"],
         "builtin": True,
     },
 }

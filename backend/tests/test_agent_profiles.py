@@ -39,10 +39,51 @@ def test_cursor_and_codex_hooks_install_and_uninstall(monkeypatch, tmp_path):
     assert sh_file.exists()
     assert "inbox --hook=plain" in sh_file.read_text(encoding="utf-8")
 
+    # GitHub Copilot CLI discovers JSON hook files, not standalone shell scripts.
+    copilot = hooks.apply("copilot-hook", "GitHub Copilot", install=True)
+    assert copilot["changes"] is True
+    copilot_file = tmp_path / ".copilot" / "hooks" / "orch-inbox.json"
+    data = json.loads(copilot_file.read_text(encoding="utf-8"))
+    hook = data["hooks"]["userPromptSubmitted"][0]
+    assert data["version"] == 1
+    assert hook["type"] == "command"
+    assert "inbox --hook=copilot" in hook["command"]
+    assert hook["timeoutSec"] == 5
+
+    removed = hooks.apply("copilot-hook", "GitHub Copilot", install=False)
+    assert removed["changes"] is True
+    assert not copilot_file.exists()
+    assert copilot_file.with_name(copilot_file.name + ".orch-bak").exists()
+
     # Instructions for Codex CLI
     ins = instructions.apply("codex-hook", "Codex CLI", install=True)
     assert ins["status"] == "installed"
     assert (tmp_path / ".codex" / "AGENTS.md").exists()
+
+
+def test_copilot_delivery_status_requires_valid_copilot_hook(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    added = client.post("/api/agents/config", json={
+        "name": "GitHub Copilot",
+        "role": "Asistencia en código y revisiones",
+        "color": "#8B93A1",
+        "delivery": "copilot-hook",
+    })
+    assert added.status_code == 201
+
+    def copilot_status():
+        return next(a for a in client.get("/api/agents").json()["agents"] if a["name"] == "GitHub Copilot")
+
+    legacy = tmp_path / ".copilot" / "hooks" / "orch-inbox.sh"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text("orch inbox --hook=plain\n", encoding="utf-8")
+    assert copilot_status()["auto_delivery"] is False
+
+    hooks.apply("copilot-hook", "GitHub Copilot", install=True)
+    assert copilot_status()["auto_delivery"] is True
+
+    (tmp_path / ".copilot" / "hooks" / "orch-inbox.json").write_text("{}", encoding="utf-8")
+    assert copilot_status()["auto_delivery"] is False
 
 
 def test_custom_declarative_profile_crud_via_api(client, monkeypatch, tmp_path):

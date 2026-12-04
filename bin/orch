@@ -131,7 +131,8 @@ def hook_inbox(mode="auto", agent=None):
 
     - claude:      stdin {hook_event_name, cwd} → stdout {systemMessage, hookSpecificOutput} (vacío si no hay nada).
     - antigravity: stdin {hookEventName, cwd, workspacePaths} → stdout {injectSteps: [{systemMessage: {systemMessage}}]} (o {} si no hay nada).
-    - plain:       stdin {cwd} → stdout texto plano (vacío si no hay nada; usado por el plugin de OpenCode).
+    - plain:       stdin {cwd} → stdout texto plano (usado por el plugin de OpenCode).
+    - copilot:     stdin {cwd} → stdout JSON con additionalContext (hook de GitHub Copilot CLI).
 
     Nunca falla ni bloquea: sin backend, fuera de un proyecto registrado o sin mensajes → no interrumpe la sesión.
     """
@@ -159,7 +160,7 @@ def hook_inbox(mode="auto", agent=None):
             cwds.append(os.getcwd())
 
         def finish_empty():
-            if is_agy:
+            if is_agy or mode == "copilot":
                 print("{}")
 
         headers = {"X-Orchestrator-Client": "orch-cli", "X-Orchestrator-Agent": agent_name,
@@ -216,6 +217,8 @@ def hook_inbox(mode="auto", agent=None):
         req("POST", "/api/inbox/read", {"reader": agent_name, "ids": [m["id"] for m in msgs]})
         if mode == "plain":
             print(text)
+        elif mode == "copilot":
+            print(json.dumps({"additionalContext": text}, ensure_ascii=False))
         elif is_agy:
             print(json.dumps({
                 "injectSteps": [{"systemMessage": {"systemMessage": text}}],
@@ -226,7 +229,7 @@ def hook_inbox(mode="auto", agent=None):
                 "hookSpecificOutput": {"hookEventName": event, "additionalContext": text},
             }, ensure_ascii=False))
     except Exception:  # noqa: BLE001 — un hook nunca debe romper la sesión
-        if is_agy:
+        if is_agy or mode == "copilot":
             print("{}")
         return
 

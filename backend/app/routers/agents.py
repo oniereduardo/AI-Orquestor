@@ -1,4 +1,5 @@
 """Agentes (estado, tarea actual, relevos) y buzón de mensajes entre el usuario y los agentes."""
+import json
 import os
 import time
 from datetime import datetime, timezone
@@ -50,13 +51,26 @@ def _auto_delivery(name: str) -> bool:
     """True si el agente recibe los mensajes solo, sin ejecutar `orch inbox` (hook o plugin instalado)."""
     cfg = next((a for a in configured() if a["name"] == name), None)
     paths = [os.path.expanduser(p) for p in _delivery_files().get((cfg or {}).get("delivery", ""), [])]
+    profile = agent_profiles.get_profile((cfg or {}).get("delivery", ""))
     for p in paths:
         try:
             with open(p, encoding="utf-8") as fh:
                 txt = fh.read()
-                if "inbox" in txt and "--hook" in txt:
+                if profile and profile.get("hook_strategy") == "copilot-json":
+                    data = json.loads(txt)
+                    hooks = data.get("hooks", {}) if isinstance(data, dict) else {}
+                    entries = hooks.get("userPromptSubmitted", []) if isinstance(hooks, dict) else []
+                    if isinstance(entries, list) and any(
+                            isinstance(hook, dict)
+                            and hook.get("type") == "command"
+                            and isinstance(hook.get("command"), str)
+                            and "inbox --hook=copilot" in hook["command"]
+                            for hook in entries
+                    ):
+                        return True
+                elif "inbox" in txt and "--hook" in txt:
                     return True
-        except OSError:
+        except (OSError, json.JSONDecodeError):
             continue
     return False
 
@@ -191,7 +205,7 @@ class AgentProfileIn(BaseModel):
     role: str = Field("", max_length=120)
     color: str = Field("#8B93A1", pattern=r"^#[0-9A-Fa-f]{6}$")
     hook_file: Optional[str] = None
-    hook_strategy: Literal["claude-json", "antigravity-json", "cursor-json", "opencode-plugin", "shell-hook", "none"] = "shell-hook"
+    hook_strategy: Literal["claude-json", "antigravity-json", "cursor-json", "copilot-json", "opencode-plugin", "shell-hook", "none"] = "shell-hook"
     hook_flag: str = "=plain"
     instructions_file: Optional[str] = None
     detect_files: list[str] = Field(default_factory=list)

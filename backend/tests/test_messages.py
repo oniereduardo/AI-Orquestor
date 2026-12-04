@@ -4,8 +4,11 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 import time
+import urllib.parse
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -165,6 +168,69 @@ def test_hook_antigravity_and_opencode_plain(client, live_server, root):
     assert again_oc.returncode == 0 and again_oc.stdout.strip() == ""
     read_oc = client.get("/api/inbox", params={"agent": "OpenCode", "unread": "false"}).json()
     assert next(x for x in read_oc if x["id"] == m_oc["id"])["read_by"] == "OpenCode"
+
+
+def test_copilot_user_prompt_hook_delivers_and_marks_web_chat_messages(root):
+    pending = [{
+        "id": 821,
+        "kind": "comment",
+        "body": "MENSAJE WEB PARA COPILOT",
+        "project_id": "alpha",
+        "task_id": None,
+    }]
+    read_events = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def _json(self, data):
+            payload = json.dumps(data).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def do_GET(self):
+            path = urllib.parse.urlsplit(self.path).path
+            if path == "/api/projects":
+                self._json([{"id": "alpha", "path": str(root / "repos" / "alpha")}])
+            elif path == "/api/inbox":
+                self._json(pending)
+            else:
+                self._json([])
+
+        def do_POST(self):
+            size = int(self.headers.get("Content-Length", "0"))
+            read_events.append(json.loads(self.rfile.read(size)))
+            pending.clear()
+            self._json({"marked": 1})
+
+        def log_message(self, _format, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    event = json.dumps({
+        "sessionId": "copilot-test",
+        "timestamp": "2026-12-04T00:00:00Z",
+        "cwd": str(root / "repos" / "alpha"),
+        "prompt": "continúa",
+    })
+    try:
+        out = _orch(url, "inbox", "--hook=copilot", stdin=event, agent="GitHub Copilot")
+        assert out.returncode == 0, out.stderr
+        data = json.loads(out.stdout)
+        assert "MENSAJE WEB PARA COPILOT" in data["additionalContext"]
+        assert read_events == [{"reader": "GitHub Copilot", "ids": [821]}]
+
+        again = _orch(url, "inbox", "--hook=copilot", stdin=event, agent="GitHub Copilot")
+        assert again.returncode == 0
+        assert json.loads(again.stdout) == {}
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
 
 
 def test_hook_from_parent_folder_of_projects(client, live_server, root, tmp_path):
