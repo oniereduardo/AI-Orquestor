@@ -15,6 +15,13 @@ def test_next_code_follows_latest_prefix(client):
     assert client.get("/api/tasks/next-code", params={"project_id": "alpha"}).json()["code"] == "AL-011"
 
 
+def test_next_code_supports_digits_in_prefix(client):
+    _new(client, code="S2S-001")
+    _new(client, code="S2S-025")
+    r = client.get("/api/tasks/next-code", params={"project_id": "alpha"}).json()
+    assert r["code"] == "S2S-026" and r["prefix"] == "S2S-"
+
+
 def test_duplicate_code_is_rejected(client):
     _new(client, code="DUP-001")
     assert client.post("/api/tasks", json={"project_id": "alpha", "title": "x", "code": "DUP-001"}).status_code == 409

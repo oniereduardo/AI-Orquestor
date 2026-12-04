@@ -112,7 +112,7 @@ export default function TaskForm({ task, projects, agentsList = AGENTS, defaultP
                 </select>
               </Field>}
           <Field label={L('Código', 'Code')} error={err.code} errorKey={errSeq} hint={!editing && suggested ? L('sugerido', 'suggested') : undefined}>
-            <input className="mono" value={f.code} onChange={set('code')} placeholder={suggested || 'NP-001'} style={inputStyle} />
+            <input className="mono" value={f.code} onChange={set('code')} placeholder={suggested || 'PRJ-001'} style={inputStyle} />
           </Field>
         </div>
         <Field label={L('Título', 'Title')} error={err.title} errorKey={errSeq}>

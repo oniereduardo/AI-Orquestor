@@ -159,7 +159,7 @@ def next_code(project_id: str):
         codes = [r[0] for r in conn.execute(
             "SELECT code FROM tasks WHERE project_id=? AND parent_id IS NULL AND deleted_at IS NULL AND code IS NOT NULL AND code!='' "
             "ORDER BY created_at DESC, id DESC", (project_id,))]
-    parsed = [m.groups() for c in codes if (m := re.fullmatch(r"([A-Za-z]+-)(\d+)", c))]
+    parsed = [m.groups() for c in codes if (m := re.fullmatch(r"([A-Za-z0-9]+-)(\d+)", c))]
     if not parsed:
         prefix = re.sub(r"[^A-Z]", "", project_id.upper())[:3] or "T"
         return {"code": f"{prefix}-001", "prefix": f"{prefix}-"}
