@@ -15,6 +15,7 @@ if (-not (Test-Path $Uvicorn)) {
   & $py -m venv (Join-Path $Backend '.venv')
   & (Join-Path $Backend '.venv\Scripts\python.exe') -m pip install -q -r (Join-Path $Backend 'requirements.txt')
 }
+if (-not (Test-Path $Uvicorn)) { throw "No se encontró $Uvicorn. Vuelve a ejecutar el instalador." }
 
 if (Test-OrchHealth) {
   Write-Host "• Backend ya escuchando en :$($env:ORCH_PORT)"
@@ -36,5 +37,20 @@ if ($Dev) {
   Write-Host '✓ Frontend → http://localhost:5173'
 }
 
-for ($i = 0; $i -lt 20; $i++) { if (Test-OrchHealth 1) { break }; Start-Sleep -Milliseconds 500 }
-if (Test-OrchHealth) { Write-Host '✓ API saludable' } else { Write-Host "✗ La API no respondió; revisa $Logs\backend.err.log"; exit 1 }
+# En un Windows lento (antivirus, primera importación de FastAPI) 10 s no bastan: se espera hasta 60 s.
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+while ($sw.Elapsed.TotalSeconds -lt 60) {
+  if (Test-OrchHealth 1) { break }
+  Start-Sleep -Milliseconds 1000
+}
+if (Test-OrchHealth) {
+  Write-Host '✓ API saludable'
+} else {
+  $ErrLog = Join-Path $Logs 'backend.err.log'
+  if (Test-Path $ErrLog) {
+    Write-Host '--- últimas líneas de backend.err.log ---'
+    Get-Content $ErrLog -Tail 25 | ForEach-Object { Write-Host $_ }
+  }
+  # «throw» en vez de «exit»: si el instalador invoca este script, no cierra la consola del usuario.
+  throw "La API no respondió en 60 s; revisa $ErrLog"
+}
