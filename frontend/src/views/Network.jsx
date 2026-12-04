@@ -361,7 +361,7 @@ function Inspector({ panel, sel, nodes, nodeById, edges, tasks, pOf, onSelect, o
   }
 
   return (
-    <aside data-panel className="slide" style={{ position: 'absolute', top: 14, right: 14, bottom: 14, width: panel.width, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 12, display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,.35)', overflow: 'hidden', cursor: 'default' }}>
+    <aside data-panel className="slide liquid-glass" style={{ position: 'absolute', top: 14, right: 14, bottom: 14, width: panel.width, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'default' }}>
       <ResizeHandle panel={panel} offset={0} label={L('Cambiar el ancho del inspector', 'Resize inspector')} />
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 14, borderBottom: '1px solid var(--line)' }}>
         <span style={{ width: 10, height: 10, borderRadius: '50%', background: insp.color, marginTop: 5, flex: 'none', boxShadow: `0 0 12px ${insp.color}` }} />

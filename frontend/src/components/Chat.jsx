@@ -1146,6 +1146,7 @@ export default function Chat({
 
   return (
     <div
+      className="liquid-glass"
       style={
         fill
           ? {

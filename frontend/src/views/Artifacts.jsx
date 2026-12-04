@@ -166,7 +166,7 @@ export default function Artifacts({ project, projects, byId, configuredAgents = 
         </div>
       </div>
 
-      {showPreview && <div className="resizable-col" style={{ flex: 'none', width: panel.width, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--card)', minHeight: 0, position: 'relative' }}>
+      {showPreview && <div className="resizable-col liquid-glass" style={{ flex: 'none', width: panel.width, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative', overflow: 'hidden' }}>
         <ResizeHandle panel={panel} label={L('Cambiar el ancho de la vista previa', 'Resize preview panel')} />
         {sel ? <Preview key={sel.path} a={sel} p={projOf(sel.project_id)} agents={configuredAgents} publishers={publishIntegrations} go={go} toast={toast} exportArt={exportArt} isBusy={isBusy} onEdit={() => setEditor({ artifact: sel })} onDelete={() => remove(sel)} onPublish={async (pub) => {
           if ((pub.provider || pub.id) === 'basecamp') { setBc(sel); return }

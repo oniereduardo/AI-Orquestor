@@ -587,7 +587,7 @@ function TaskDrawer({ id, initialTab, byId, allTasks, agentsList = AGENTS, onOpe
   return (
     <>
       <div className="fade" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(5,6,9,.5)', zIndex: 50 }} />
-      <aside className="slide" role="dialog" aria-label={L('Detalle de tarea', 'Task details')} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: `min(${panel.width}px, 100vw)`, minWidth: `min(${DRAWER_MIN_WIDTH}px, 100vw)`, background: 'var(--card)', borderLeft: '1px solid var(--line)', zIndex: 51, display: 'flex', flexDirection: 'column', boxShadow: '-24px 0 60px rgba(0,0,0,.35)' }}>
+      <aside className="slide liquid-glass" role="dialog" aria-label={L('Detalle de tarea', 'Task details')} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: `min(${panel.width}px, 100vw)`, minWidth: `min(${DRAWER_MIN_WIDTH}px, 100vw)`, zIndex: 51, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <ResizeHandle panel={panel} label={L('Cambiar el ancho del detalle de la tarea', 'Resize task drawer')} />
         <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
