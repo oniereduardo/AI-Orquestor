@@ -233,7 +233,7 @@ body button { font: inherit; color: inherit; cursor: pointer; background: none; 
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .flash, .slide, .pop, .fade, .flow, .pulse, .skel, .spin, .notif-item { animation: none !important; }
+  .flash, .slide, .pop, .fade, .flow, .pulse, .skel, .spin, .notif-item, .notif-btn.has-unread > svg { animation: none !important; }
 }
 
 /* ---- Utilidades compartidas de vidrio líquido (reutilizan la estética de .side) ---- */
@@ -1341,6 +1341,17 @@ html.light .liquid-glass.panel-overlay--flush {
     0 0 18px rgba(124,124,240,.32),
     0 3px 10px rgba(0,0,0,.24);
 }
+/* La campana pulsa suavemente mientras haya notificaciones sin leer. */
+@keyframes notif-bell-pulse {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.16); }
+}
+.orch .notif-btn.has-unread > svg {
+  transform-origin: center;
+  animation: notif-bell-pulse 1.6s cubic-bezier(.4,0,.2,1) infinite;
+  will-change: transform;
+}
+
 .orch.light .notif-btn {
   background:
     linear-gradient(180deg, rgba(255,255,255,.92) 0%, rgba(255,255,255,.55) 56%, rgba(124,124,240,.12) 100%),

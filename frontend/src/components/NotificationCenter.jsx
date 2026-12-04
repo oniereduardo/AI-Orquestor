@@ -149,7 +149,7 @@ export default function NotificationCenter({ go }) {
     <div ref={wrapRef} style={{ position: 'relative', flex: 'none' }}>
       <button
         type="button"
-        className={`notif-btn ${open ? 'is-open' : ''}`.trim()}
+        className={`notif-btn ${open ? 'is-open' : ''} ${unreadCount > 0 ? 'has-unread' : ''}`.trim()}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={L('Notificaciones', 'Notifications')}
