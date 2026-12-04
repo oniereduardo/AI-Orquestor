@@ -5,40 +5,6 @@ import { useT } from "../lib/i18n"
 import { Btn, Modal } from "./Form"
 import Icon, { Spinner } from "./Icons"
 
-const ALLOWED_TYPES = ["md", "pdf", "doc", "docx"]
-
-const fileToMarkdown = async (file) => {
-  const ext = file.name.split(".").pop().toLowerCase()
-  if (ext === "md") {
-    const text = await file.text()
-    return { content: text, type: "md" }
-  }
-  if (ext === "pdf") {
-    // Placeholder: en producción se usaría pdfjs-dist o un endpoint backend
-    return {
-      content: "Conversión de PDF a MD requiere servidor backend o pdfjs-dist",
-      type: "md",
-      needsBackend: true,
-    }
-  }
-  if (ext === "doc" || ext === "docx") {
-    // Placeholder: en producción se usaría docx-lib o un endpoint backend
-    return {
-      content: "Conversión de Word a MD requiere servidor backend o docx-lib",
-      type: "md",
-      needsBackend: true,
-    }
-  }
-  return { content: "Tipo de archivo no soportado", type: "md", needsBackend: true }
-}
-
-const IMPORT_TYPES = [
-  ["md", L("Markdown", "Markdown"), "md"],
-  ["pdf", L("PDF", "PDF"), "pdf"],
-  ["doc", L("Word (.doc)", "Word (.doc)"), "doc"],
-  ["docx", L("Word (.docx)", "Word (.docx)"), "docx"],
-]
-
 export default function ImportArtifactModal({
   open,
   onOpenChange,
@@ -52,9 +18,16 @@ export default function ImportArtifactModal({
   type,
   tags,
   busy,
-  L,
 }) {
-  const toast = useToast()
+  const { L } = useT()
+
+  const IMPORT_TYPES = [
+    ["md", L("Markdown", "Markdown")],
+    ["pdf", L("PDF", "PDF")],
+    ["doc", L("Word (.doc)", "Word (.doc)")],
+    ["docx", L("Word (.docx)", "Word (.docx)")],
+  ]
+
   const [importFile, setImportFile] = useState(file)
   const [importProject, setImportProject] = useState(project)
   const [importType, setImportType] = useState(type)
@@ -75,7 +48,6 @@ export default function ImportArtifactModal({
       const { content, type: mdType, needsBackend } = await fileToMarkdown(importFile)
       if (needsBackend) {
         toast(L("Conversión en progreso", "Conversion in progress"), L("El archivo se procesará en el servidor. Por favor, espere.", "The file will be processed on the server. Please wait."), "info")
-        // En producción, se llamaría al endpoint real aquí
         const body = {
           title: importFile.name.replace(/\.[^/.]+$/, "") || L("Nuevo artefacto", "New artifact"),
           type: importType,
@@ -158,8 +130,8 @@ export default function ImportArtifactModal({
           onChange={(e) => onTypeChange(e.target.value)}
           style={{width: "100%", padding: 8, borderRadius: 6, border: "1px solid var(--line)"}}
         >
-          {IMPORT_TYPES.map(([key, label, ext]) => (
-            <option key={key} value={ext}>
+          {IMPORT_TYPES.map(([key, label]) => (
+            <option key={key} value={key}>
               {label}
             </option>
           ))}
@@ -172,7 +144,6 @@ export default function ImportArtifactModal({
           onChange={(e) => onTagsChange(e.target.value)}
           value={importTags}
           style={{width: "100%", padding: 8, borderRadius: 6, border: "1px solid var(--line)"}}
-          placeholder={L("Separado por comas", "Comma-separated")}
         />
       </div>
       <div style={{display: "flex", gap: 16, justifyContent: "flex-end"}}>
@@ -185,4 +156,27 @@ export default function ImportArtifactModal({
       </div>
     </Modal>
   ) : null
+}
+
+const fileToMarkdown = async (file) => {
+  const ext = file.name.split(".").pop().toLowerCase()
+  if (ext === "md") {
+    const text = await file.text()
+    return { content: text, type: "md" }
+  }
+  if (ext === "pdf") {
+    return {
+      content: "Conversión de PDF a MD requiere servidor backend o pdfjs-dist",
+      type: "md",
+      needsBackend: true,
+    }
+  }
+  if (ext === "doc" || ext === "docx") {
+    return {
+      content: "Conversión de Word a MD requiere servidor backend o docx-lib",
+      type: "md",
+      needsBackend: true,
+    }
+  }
+  return { content: "Tipo de archivo no soportado", type: "md", needsBackend: true }
 }
